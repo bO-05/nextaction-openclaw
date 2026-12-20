@@ -1,0 +1,414 @@
+[
+ {
+  "source_msg_id": "f001",
+  "person": "Amara Osei",
+  "company": "Osei Textiles",
+  "amount": 4100,
+  "currency": "USD",
+  "uncertain_fields": [
+   "amount"
+  ],
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "f002",
+  "person": "Amara Osei",
+  "company": "Osei Textiles",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f003",
+  "person": "Amara Osei",
+  "email": "amara@oseitextiles.example",
+  "company": "Osei Textiles",
+  "amount": 4750,
+  "currency": "USD",
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f004",
+  "person": "Amara O.",
+  "next_action": "Send revised quote",
+  "due_date": "2026-12-18",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f005",
+  "person": "Amara Osei",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f006",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f007",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "aliases": [
+   "Bruno"
+  ],
+  "amount": 8200,
+  "currency": "USD",
+  "stage": "qualified",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f008",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "next_action": "Visit boatyard for survey",
+  "due_date": "2026-12-30",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f009",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "next_action": "Visit boatyard for survey",
+  "due_date": "2026-12-30",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f010",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f011",
+  "person": "Clara Duarte",
+  "email": "clara@duartehotels.example",
+  "company": "Duarte Hotels",
+  "deal_title": "Guest request reminders",
+  "amount": 18400,
+  "stage": "discovery",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f012",
+  "person": "Clara Duarte",
+  "email": "clara@duartehotels.example",
+  "company": "Duarte Hotels",
+  "deal_title": "Guest request reminders",
+  "amount": 15900,
+  "stage": "negotiation",
+  "next_action": "Argue terms",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f013",
+  "person": "Clara Duarte",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-20",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f014",
+  "person": "Clara Duarte",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-27",
+  "correction": true,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f015",
+  "person": "Clara Duarte",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-27",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f016",
+  "person": "Devika Rao",
+  "company": "Rao Catering",
+  "deal_title": "Crew scheduling app",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f017",
+  "person": "Devika Rao",
+  "email": "devika@raocatering.example",
+  "company": "Rao Catering",
+  "deal_title": "Crew scheduling app",
+  "amount": 6350,
+  "stage": "proposal",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f018",
+  "person": "Devika Rao",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f019",
+  "person": "Devika Rao",
+  "next_action": "Follow up on proposal",
+  "due_date": "2026-12-19",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f020",
+  "person": "Devika Rao",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f021",
+  "person": "Emil Novak",
+  "company": "Novak Joinery",
+  "amount": 10100,
+  "stage": "discovery",
+  "next_action": "Chase client documents",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f022",
+  "person": "Emil Novak",
+  "company": "Novak Joinery",
+  "stage": "discovery",
+  "next_action": "Call Emil Novak",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f023",
+  "person": "Emil Novak",
+  "next_action": "Intro call",
+  "due_date": "2026-12-16",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f024",
+  "person": "Emil Novak",
+  "next_action": "Intro call",
+  "due_date": "2026-01-04",
+  "correction": true,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f025",
+  "person": "Emil Novak",
+  "next_action": "Intro call",
+  "due_date": "2026-01-04",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f026",
+  "person": "Farah Aziz",
+  "company": "Aziz Florists",
+  "next_action": "Book delivery slot",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f027",
+  "person": "Farah Aziz",
+  "company": "Aziz Florists",
+  "amount": 5700,
+  "stage": "proposal",
+  "next_action": "Sent proposal",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f028",
+  "person": "Farah Aziz",
+  "company": "Aziz Florists",
+  "stage": "won",
+  "next_action": null,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f029",
+  "person": "Farah Aziz",
+  "company": "Aziz Florists",
+  "stage": "won",
+  "next_action": "Kickoff",
+  "due_date": "2026-01-06",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f030",
+  "person": "Farah Aziz",
+  "company": "Aziz Florists",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f031",
+  "person": "Gustav Lind",
+  "company": "Lind Printworks",
+  "amount": 2900,
+  "currency": "USD",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f032",
+  "person": "Gustav Lind",
+  "next_action": "Send proposal",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f033",
+  "person": "Gustav Lind",
+  "stage": "lost",
+  "lost_reason": "Chose cheaper vendor",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f034",
+  "person": "Gustav Lind",
+  "stage": "lost",
+  "lost_reason": "Chose cheaper vendor",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f035",
+  "person": "Gustav Lind",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f036",
+  "person": "Hilda Mensah",
+  "company": "Mensah Optics",
+  "amount": 10950,
+  "currency": "USD",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f037",
+  "person": "Hilda Mensah",
+  "stage": "qualified",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f038",
+  "person": "Hilda Mensah",
+  "amount": 11800,
+  "currency": "USD",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f039",
+  "person": "Hilda Mensah",
+  "next_action": "Send stock-count pilot plan",
+  "due_date": "2026-12-29",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f040",
+  "person": "Hilda Mensah",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f041",
+  "person": "Ivan Sokolov",
+  "email": "ivan@sokolovinteriors.example",
+  "company": "Sokolov Interiors",
+  "deal_title": "Project intake by email threads",
+  "amount": 14600,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f042",
+  "person": "Ivan Sokolov",
+  "aliases": [
+   "Ivan S."
+  ],
+  "stage": "discovery",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f043",
+  "person": "Ivan Sokolov",
+  "next_action": "Review intake workflow",
+  "due_date": "2027-01-08",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f044",
+  "person": "Ivan Sokolov",
+  "next_action": "Review intake workflow",
+  "due_date": "2027-01-08",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f045",
+  "person": "Ivan Sokolov",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f046",
+  "person": "June Whitaker",
+  "email": "june@whitakerelectrical.example",
+  "company": "Whitaker Electrical",
+  "deal_title": "Quote-chasing system",
+  "amount": 17300,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f047",
+  "person": "June Whitaker",
+  "aliases": [
+   "June W."
+  ],
+  "stage": "negotiation",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f048",
+  "person": "June Whitaker",
+  "next_action": "Owner decision call",
+  "due_date": "2026-12-15",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f049",
+  "person": "June Whitaker",
+  "next_action": "Owner decision call",
+  "due_date": "2026-12-22",
+  "correction": true,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f050",
+  "person": "June Whitaker",
+  "next_action": "Owner decision call",
+  "due_date": "2026-12-22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f051",
+  "person": "Kenji Mori",
+  "email": "kenji@morigrooming.example",
+  "company": "Mori Grooming",
+  "deal_title": "Appointment reminders and records across 3 salons",
+  "amount": 9300,
+  "stage": "discovery",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f052",
+  "person": "Kenji Mori",
+  "next_action": "Send proposal",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f053",
+  "person": "Kenji Mori",
+  "stage": "qualified",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f054",
+  "person": "Kenji Mori",
+  "next_action": "Send onboarding checklist",
+  "due_date": "2026-12-20",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f055",
+  "person": "Kenji Mori",
+  "confidence": 0.9
+ }
+]

@@ -27,17 +27,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def _load_engine():
     # Explicit path load: scripts/nextaction.py is the CLI wrapper, so a
     # plain `import nextaction` from this folder would run the wrapper.
-    for cand in (os.environ.get("NEXTACTION_ENGINE"),
-                 os.path.join(HERE, "..", "..", "..", "nextaction.py"),
-                 os.path.join(HERE, "..", "nextaction.py"),
-                 os.path.join(os.getcwd(), "nextaction.py")):
+    # Bundled engine only: never the cwd or an env-supplied path, so a
+    # stray nextaction.py cannot be executed by pointing the scorer at it.
+    for cand in (os.path.join(HERE, "..", "nextaction.py"),
+                 os.path.join(HERE, "..", "..", "..", "nextaction.py")):
         if cand and os.path.isfile(cand):
             spec = importlib.util.spec_from_file_location(
                 "nextaction_engine", os.path.abspath(cand))
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             return mod
-    sys.exit("nextaction engine not found; set NEXTACTION_ENGINE to its path")
+    sys.exit("nextaction engine not found beside the skill")
 
 
 _engine = _load_engine()
@@ -80,12 +80,17 @@ def _tokens(s):
     return set(norm(s).split())
 
 
+NEGATIONS = {"not", "no", "never", "cancel", "cancelled", "dont", "stop"}
+
+
 def _next_action_match(got, want):
     if want is None:
         return got is None
     if not got:
         return False
     a, b = _tokens(got), _tokens(want)
+    if bool(a & NEGATIONS) != bool(b & NEGATIONS):
+        return False  # "Do not send the quote" is not "Send the quote"
     return len(a & b) / max(1, len(a | b)) >= 0.5
 
 
@@ -142,6 +147,10 @@ def score(events, expected):
         **{f"{k}_accuracy": round(v / n, 4) for k, v in hits.items()},
         "core_accuracy": round(sum(hits[k] for k in
                                    ("entity", "stage", "next_action", "date")) / (4 * n), 4),
+        # Headline gate (Droid H1): core alone can hit 1.0 with every
+        # amount missing, so the claim gate also requires amount accuracy
+        # and zero duplicate people / extra deals.
+        "all_field_accuracy": round(sum(hits.values()) / (5 * n), 4),
         "alias_merge_rate": round(alias_merged / alias_total, 4) if alias_total else 1.0,
         "aliases_merged": f"{alias_merged}/{alias_total}",
         "duplicate_people": len(people) - len(matched_person_ids),
@@ -149,6 +158,11 @@ def score(events, expected):
         "queued_questions": questions,
         "rejected_events": rejected,
         "false_alarms": questions + rejected + extra_deals,
+        "claim_gate_pass": bool(
+            sum(hits[k] for k in ("entity", "stage", "next_action", "date")) / (4 * n) >= 0.9
+            and hits["amount"] / n >= 0.9
+            and len(people) - len(matched_person_ids) == 0
+            and extra_deals == 0),
         "sourced_fact_rate": round(
             sum(1 for f in facts if f.get("source_msg_id")) / len(facts), 4) if facts else 0.0,
         "facts": len(facts),

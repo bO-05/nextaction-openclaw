@@ -1,0 +1,391 @@
+{
+ "mock": true,
+ "note": "SIMULATED fresh fixture messages, invented people and deals.",
+ "messages": [
+  {
+   "id": "f001",
+   "channel": "telegram",
+   "from": "Amara Osei",
+   "text": "hi, Amara from Osei Textiles. wholesale orders arrive by phone and get lost. budget around $4,100 to fix the ordering page?",
+   "ts": "2026-12-03T09:04"
+  },
+  {
+   "id": "f002",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Amara wants dye-stock visibility added too, scope growing",
+   "ts": "2026-12-04T15:20"
+  },
+  {
+   "id": "f003",
+   "channel": "email",
+   "from": "amara@oseitextiles.example",
+   "text": "With stock visibility included we approved $4,750 total. Please send the revised quote.",
+   "ts": "2026-12-06T10:12"
+  },
+  {
+   "id": "f004",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "promised Amara O. revised quote by Dec 18",
+   "ts": "2026-12-09T08:41"
+  },
+  {
+   "id": "f005",
+   "channel": "telegram",
+   "from": "Amara Osei",
+   "text": "any news on that revised quote? wholesalers asking",
+   "ts": "2026-12-21T16:02"
+  },
+  {
+   "id": "f006",
+   "channel": "whatsapp-forward",
+   "from": "Bruno Keller",
+   "text": "Bruno Keller, Keller Boatyard. Parts inventory across two sheds is a mess. Is there a system for that?",
+   "ts": "2026-12-05T11:31"
+  },
+  {
+   "id": "f007",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Bruno (Bruno Keller) qualified, budget approved $8,200, two sheds confirmed fit",
+   "ts": "2026-12-07T09:15"
+  },
+  {
+   "id": "f008",
+   "channel": "email",
+   "from": "bruno@kellerboatyard.example",
+   "text": "Site survey sounds right. Can we do Dec 30 morning at the north shed?",
+   "ts": "2026-12-10T14:50"
+  },
+  {
+   "id": "f009",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next: visit boatyard for survey with Bruno Keller Dec 30",
+   "ts": "2026-12-11T12:00"
+  },
+  {
+   "id": "f010",
+   "channel": "telegram",
+   "from": "Bruno Keller",
+   "text": "shed manager asked if barcode labels print from it, probably yes?",
+   "ts": "2026-12-19T10:26"
+  },
+  {
+   "id": "f011",
+   "channel": "email",
+   "from": "clara@duartehotels.example",
+   "text": "Clara Duarte, Duarte Hotels. Guest request reminders for 6 properties. Initial budget $18,400.",
+   "ts": "2026-12-02T09:47"
+  },
+  {
+   "id": "f012",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Clara pushed on price, phase 1 only, $15,900, negotiation stage, terms being argued",
+   "ts": "2026-12-05T17:03"
+  },
+  {
+   "id": "f013",
+   "channel": "telegram",
+   "from": "Clara Duarte",
+   "text": "legal sent contract comments, can you return them by Dec 20?",
+   "ts": "2026-12-12T13:22"
+  },
+  {
+   "id": "f014",
+   "channel": "email",
+   "from": "clara@duartehotels.example",
+   "text": "Correction to my last note: compliance needs another pass, contract comments due Dec 27 instead, not Dec 20.",
+   "ts": "2026-12-14T08:19"
+  },
+  {
+   "id": "f015",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next action Clara: return contract comments Dec 27",
+   "ts": "2026-12-15T11:45"
+  },
+  {
+   "id": "f016",
+   "channel": "telegram",
+   "from": "Devika Rao",
+   "text": "Devika Rao, Rao Catering. Crew scheduling by whiteboard photo every night. What would an app cost?",
+   "ts": "2026-12-04T18:12"
+  },
+  {
+   "id": "f017",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "sent Devika R. proposal, $6,350, crew scheduling v1",
+   "ts": "2026-12-07T10:30"
+  },
+  {
+   "id": "f018",
+   "channel": "telegram",
+   "from": "Devika Rao",
+   "text": "got the proposal, showing my partner this weekend",
+   "ts": "2026-12-10T09:02"
+  },
+  {
+   "id": "f019",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next: follow up on proposal with Devika Rao Dec 19 if no reply",
+   "ts": "2026-12-12T16:44"
+  },
+  {
+   "id": "f020",
+   "channel": "telegram",
+   "from": "Devika Rao",
+   "text": "partner liked the crew view, still deciding on start date",
+   "ts": "2026-12-20T11:18"
+  },
+  {
+   "id": "f021",
+   "channel": "email",
+   "from": "emil@novakjoinery.example",
+   "text": "Emil Novak, Novak Joinery. Chasing client documents eats my Fridays. Budget $10,100 if it can be automated.",
+   "ts": "2026-12-03T08:15"
+  },
+  {
+   "id": "f022",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Emil discovery stage, document chasing automation, fit unclear until call",
+   "ts": "2026-12-06T14:02"
+  },
+  {
+   "id": "f023",
+   "channel": "telegram",
+   "from": "Emil Novak",
+   "text": "intro call Monday works for me",
+   "ts": "2026-12-13T10:40"
+  },
+  {
+   "id": "f024",
+   "channel": "email",
+   "from": "emil@novakjoinery.example",
+   "text": "Correction: Monday is out, intro call Jan 4 instead please.",
+   "ts": "2026-12-15T09:31"
+  },
+  {
+   "id": "f025",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next action Emil Novak: intro call Jan 4",
+   "ts": "2026-12-16T12:20"
+  },
+  {
+   "id": "f026",
+   "channel": "telegram",
+   "from": "Farah Aziz",
+   "text": "Farah Aziz, Aziz Florists. Delivery slot bookings by phone, double bookings weekly. Help?",
+   "ts": "2026-12-02T13:14"
+  },
+  {
+   "id": "f027",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "sent Farah proposal $5,700 delivery bookings",
+   "ts": "2026-12-05T10:05"
+  },
+  {
+   "id": "f028",
+   "channel": "email",
+   "from": "farah@azizflorists.example",
+   "text": "Signed and paid the deposit. We are in.",
+   "ts": "2026-12-11T15:47"
+  },
+  {
+   "id": "f029",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Farah Aziz won, kickoff Jan 6",
+   "ts": "2026-12-12T09:00"
+  },
+  {
+   "id": "f030",
+   "channel": "telegram",
+   "from": "Farah Aziz",
+   "text": "team is excited, see you at kickoff",
+   "ts": "2026-12-18T17:22"
+  },
+  {
+   "id": "f031",
+   "channel": "email",
+   "from": "gustav@lindprintworks.example",
+   "text": "Gustav Lind, Lind Printworks. Job ticket forms still on paper. Budget $2,900.",
+   "ts": "2026-12-04T09:26"
+  },
+  {
+   "id": "f032",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "sent Gustav proposal for job ticket forms",
+   "ts": "2026-12-07T13:38"
+  },
+  {
+   "id": "f033",
+   "channel": "telegram",
+   "from": "Gustav Lind",
+   "text": "we went with a cheaper vendor in the end, sorry",
+   "ts": "2026-12-14T11:51"
+  },
+  {
+   "id": "f034",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Gustav Lind lost, chose cheaper vendor",
+   "ts": "2026-12-14T12:30"
+  },
+  {
+   "id": "f035",
+   "channel": "telegram",
+   "from": "Gustav Lind",
+   "text": "thanks anyway, maybe next year",
+   "ts": "2026-12-16T10:10"
+  },
+  {
+   "id": "f036",
+   "channel": "whatsapp-forward",
+   "from": "Hilda Mensah",
+   "text": "Hilda Mensah, Mensah Optics. Stock counts across 4 shops, expiry dates on lens solution missed. Budget $10,950.",
+   "ts": "2026-12-03T12:44"
+  },
+  {
+   "id": "f037",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Hilda qualified, four shops confirmed, pilot scope agreed",
+   "ts": "2026-12-06T16:18"
+  },
+  {
+   "id": "f038",
+   "channel": "email",
+   "from": "hilda@mensahoptics.example",
+   "text": "Board approved $11,800 for the pilot with expiry alerts included.",
+   "ts": "2026-12-10T09:57"
+  },
+  {
+   "id": "f039",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next: send stock-count pilot plan to Hilda Mensah Dec 29",
+   "ts": "2026-12-12T10:12"
+  },
+  {
+   "id": "f040",
+   "channel": "telegram",
+   "from": "Hilda Mensah",
+   "text": "shop managers asked about offline mode, probably fine?",
+   "ts": "2026-12-20T14:03"
+  },
+  {
+   "id": "f041",
+   "channel": "email",
+   "from": "ivan@sokolovinteriors.example",
+   "text": "Ivan Sokolov, Sokolov Interiors. Project intake by email threads, things slip. Budget $14,600.",
+   "ts": "2026-12-05T10:21"
+  },
+  {
+   "id": "f042",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "Ivan S. discovery stage, intake workflow, decision maker is Ivan",
+   "ts": "2026-12-08T15:36"
+  },
+  {
+   "id": "f043",
+   "channel": "telegram",
+   "from": "Ivan Sokolov",
+   "text": "can we review the intake workflow together Jan 8?",
+   "ts": "2026-12-14T09:48"
+  },
+  {
+   "id": "f044",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next action Ivan Sokolov: review intake workflow Jan 8",
+   "ts": "2026-12-15T13:27"
+  },
+  {
+   "id": "f045",
+   "channel": "telegram",
+   "from": "Ivan Sokolov",
+   "text": "sending sample intake emails this week",
+   "ts": "2026-12-19T16:40"
+  },
+  {
+   "id": "f046",
+   "channel": "telegram",
+   "from": "June Whitaker",
+   "text": "June Whitaker, Whitaker Electrical. Chasing quotes by phone, half never answered. Budget $17,300.",
+   "ts": "2026-12-02T11:06"
+  },
+  {
+   "id": "f047",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "June W. negotiation stage, quote-chasing system, terms with her accountant",
+   "ts": "2026-12-06T09:44"
+  },
+  {
+   "id": "f048",
+   "channel": "telegram",
+   "from": "June Whitaker",
+   "text": "decision call Thursday works",
+   "ts": "2026-12-15T10:17"
+  },
+  {
+   "id": "f049",
+   "channel": "email",
+   "from": "june@whitakerelectrical.example",
+   "text": "Correction: Thursday is out, owner decision call Dec 22 instead.",
+   "ts": "2026-12-17T08:52"
+  },
+  {
+   "id": "f050",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next action June Whitaker: owner decision call Dec 22",
+   "ts": "2026-12-18T12:14"
+  },
+  {
+   "id": "f051",
+   "channel": "email",
+   "from": "kenji@morigrooming.example",
+   "text": "Kenji Mori, Mori Grooming. Appointment reminders and records across 3 salons. Budget $9,300.",
+   "ts": "2026-12-03T14:29"
+  },
+  {
+   "id": "f052",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "sent Kenji M. proposal, reminders and records migration",
+   "ts": "2026-12-07T11:11"
+  },
+  {
+   "id": "f053",
+   "channel": "telegram",
+   "from": "Kenji Mori",
+   "text": "proposal looks good, salon leads reviewing",
+   "ts": "2026-12-12T15:05"
+  },
+  {
+   "id": "f054",
+   "channel": "owner note",
+   "from": "owner note",
+   "text": "next: send onboarding checklist to Kenji Mori Dec 20",
+   "ts": "2026-12-14T09:39"
+  },
+  {
+   "id": "f055",
+   "channel": "telegram",
+   "from": "Kenji Mori",
+   "text": "any update on that checklist?",
+   "ts": "2026-12-21T13:56"
+  }
+ ]
+}

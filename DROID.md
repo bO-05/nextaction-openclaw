@@ -1,6 +1,6 @@
 # NextAction: Droid review packet
 
-Bounded attack brief. Muse built NextAction; Droid reviews near the end with fresher eyes and less product context. Gilang relays this packet himself. Nothing in this packet authorizes sending, posting, pushing, or submitting anything.
+Bounded attack brief. NextAction was built with AI assistance; Droid reviews near the end with fresher eyes and less product context. Use Google Neon only for this review. If Neon is not available in the model selector, stop and report instead of substituting another model. Nothing in this packet authorizes sending, posting, pushing, or submitting anything.
 
 ## Purpose, in 3 lines
 
@@ -202,3 +202,7 @@ Then work the attack list in DROID-REVIEW.md: identity merge edge cases, stage r
 
 Rules: every finding needs severity, file and line, the claim it breaks, and a failing test or minimal reproduction. Distinguish bug from stated design limit. Do not tune to fixture expected answers or edit expected.json. Rank by severity, falsification first. One focused pass, about 90 minutes. End with a three-line verdict: does the claim survive, worst finding, what must be fixed before any public claim.
 ```
+
+## Post-review status, 2026-12-20 night
+
+This brief was run as written against commit 1579b28 (Droid, Gemini 4 Neon Medium). It falsified the claim as shipped: 6 critical, 7 high, 7 medium, 2 low, including both sharpest targets confirmed. Baseline drift it found first: this brief expected 20 engine tests, the commit already had 26, plus run 4, and SPEC.md / BUILD-LOG.md / benchmark/run_extraction.py are not in the public repo. Confirmed defects were then fixed locally with regression tests (44 engine, 4 scorer), stacked unpushed. Current rescoring under the hardened engine: run 1 core 0.9167 (4 questions), run 2 0.8542 (2), run 3 0.9375 (4), run 4 0.9792 (0, claim gate pass), held-out 0.9773 (0, claim gate pass). A future review should start from the fixed tree and attack the fixes, plus the standing limits: batch-of-10 context leak, prompt injection with no live model test, single-message accuracy unmeasured.

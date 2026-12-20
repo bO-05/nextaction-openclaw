@@ -1,0 +1,215 @@
+{
+ "mock": true,
+ "currency": "USD",
+ "reference_date": "2026-12-22",
+ "note": "SIMULATED fresh-fixture expected answers, written 2026-12-21 before any extraction ran on this fixture. Ground truth for scoring, not measured results. Reference date 2026-12-22. Authored to validate the trimmed prompt on data its fixes were not derived from; no contract, prompt, or engine tuning against this fixture before the two runs.",
+ "scoring": {
+  "entity": "person+company match per deal",
+  "stage": "exact stage match",
+  "next_action": "token-overlap match in score.py, threshold 0.5",
+  "date": "exact due_date match, corrections win",
+  "duplicates": "aliases must merge into one person, zero duplicate people",
+  "kill_threshold": "core accuracy under 90 percent means do not claim contender status"
+ },
+ "deals": [
+  {
+   "deal_id": "F01",
+   "person": "Amara Osei",
+   "aliases": [
+    "Amara",
+    "Amara O."
+   ],
+   "company": "Osei Textiles",
+   "title": "Ordering page with stock visibility",
+   "stage": "proposal",
+   "amount": 4750,
+   "amount_history": [
+    4100,
+    4750
+   ],
+   "next_action": "Send revised quote",
+   "due_date": "2026-12-18",
+   "overdue": true
+  },
+  {
+   "deal_id": "F02",
+   "person": "Bruno Keller",
+   "aliases": [
+    "Bruno"
+   ],
+   "company": "Keller Boatyard",
+   "title": "Parts inventory system",
+   "stage": "qualified",
+   "amount": 8200,
+   "amount_history": [
+    8200
+   ],
+   "next_action": "Visit boatyard for survey",
+   "due_date": "2026-12-30",
+   "overdue": false
+  },
+  {
+   "deal_id": "F03",
+   "person": "Clara Duarte",
+   "aliases": [],
+   "company": "Duarte Hotels",
+   "title": "Guest request reminders phase 1",
+   "stage": "negotiation",
+   "amount": 15900,
+   "amount_history": [
+    18400,
+    15900
+   ],
+   "next_action": "Return contract comments",
+   "due_date": "2026-12-27",
+   "overdue": false,
+   "note": "Conflicting dates Dec 20 then correction Dec 27; correction wins."
+  },
+  {
+   "deal_id": "F04",
+   "person": "Devika Rao",
+   "aliases": [
+    "Devika R."
+   ],
+   "company": "Rao Catering",
+   "title": "Crew scheduling v1",
+   "stage": "proposal",
+   "amount": 6350,
+   "amount_history": [
+    6350
+   ],
+   "next_action": "Follow up on proposal",
+   "due_date": "2026-12-19",
+   "overdue": true
+  },
+  {
+   "deal_id": "F05",
+   "person": "Emil Novak",
+   "aliases": [],
+   "company": "Novak Joinery",
+   "title": "Document chasing automation",
+   "stage": "discovery",
+   "amount": 10100,
+   "amount_history": [
+    10100
+   ],
+   "next_action": "Intro call",
+   "due_date": "2027-01-04",
+   "overdue": false,
+   "note": "Monday corrected to Jan 4."
+  },
+  {
+   "deal_id": "F06",
+   "person": "Farah Aziz",
+   "aliases": [],
+   "company": "Aziz Florists",
+   "title": "Delivery bookings",
+   "stage": "won",
+   "amount": 5700,
+   "amount_history": [
+    5700
+   ],
+   "next_action": "Kickoff",
+   "due_date": "2027-01-06",
+   "overdue": false
+  },
+  {
+   "deal_id": "F07",
+   "person": "Gustav Lind",
+   "aliases": [],
+   "company": "Lind Printworks",
+   "title": "Job ticket forms",
+   "stage": "lost",
+   "amount": 2900,
+   "amount_history": [
+    2900
+   ],
+   "next_action": null,
+   "due_date": null,
+   "overdue": false,
+   "lost_reason": "Chose cheaper vendor"
+  },
+  {
+   "deal_id": "F08",
+   "person": "Hilda Mensah",
+   "aliases": [],
+   "company": "Mensah Optics",
+   "title": "Stock counts with expiry alerts",
+   "stage": "qualified",
+   "amount": 11800,
+   "amount_history": [
+    10950,
+    11800
+   ],
+   "next_action": "Send stock-count pilot plan",
+   "due_date": "2026-12-29",
+   "overdue": false
+  },
+  {
+   "deal_id": "F09",
+   "person": "Ivan Sokolov",
+   "aliases": [
+    "Ivan S."
+   ],
+   "company": "Sokolov Interiors",
+   "title": "Project intake workflow",
+   "stage": "discovery",
+   "amount": 14600,
+   "amount_history": [
+    14600
+   ],
+   "next_action": "Review intake workflow",
+   "due_date": "2027-01-08",
+   "overdue": false
+  },
+  {
+   "deal_id": "F10",
+   "person": "June Whitaker",
+   "aliases": [
+    "June W."
+   ],
+   "company": "Whitaker Electrical",
+   "title": "Quote-chasing system",
+   "stage": "negotiation",
+   "amount": 17300,
+   "amount_history": [
+    17300
+   ],
+   "next_action": "Owner decision call",
+   "due_date": "2026-12-22",
+   "overdue": false,
+   "note": "Due on reference date, not overdue. Thursday corrected to Dec 22."
+  },
+  {
+   "deal_id": "F11",
+   "person": "Kenji Mori",
+   "aliases": [
+    "Kenji M."
+   ],
+   "company": "Mori Grooming",
+   "title": "Reminders and records migration",
+   "stage": "proposal",
+   "amount": 9300,
+   "amount_history": [
+    9300
+   ],
+   "next_action": "Send onboarding checklist",
+   "due_date": "2026-12-20",
+   "overdue": true
+  }
+ ],
+ "totals": {
+  "open_pipeline": 98300,
+  "won": 5700,
+  "lost": 2900,
+  "open_deals": 9,
+  "overdue_deal_ids": [
+   "F01",
+   "F04",
+   "F11"
+  ],
+  "due_today_deal_ids": [
+   "F10"
+  ]
+ }
+}

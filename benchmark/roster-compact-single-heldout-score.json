@@ -1,0 +1,38 @@
+{
+ "expected_deals": 11,
+ "events": 55,
+ "entity_accuracy": 0.9091,
+ "stage_accuracy": 0.8182,
+ "next_action_accuracy": 0.9091,
+ "date_accuracy": 0.9091,
+ "amount_accuracy": 0.9091,
+ "core_accuracy": 0.8864,
+ "all_field_accuracy": 0.8909,
+ "alias_merge_rate": 0.3333,
+ "aliases_merged": "2/6",
+ "duplicate_people": 3,
+ "extra_deals": 3,
+ "queued_questions": 0,
+ "rejected_events": 3,
+ "false_alarms": 6,
+ "claim_gate_pass": false,
+ "sourced_fact_rate": 1.0,
+ "facts": 121,
+ "totals": {
+  "open_pipeline": 106500.0,
+  "won": 17050.0,
+  "lost": 3400.0,
+  "open_deals": 9,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 106500.0,
+    "won": 17050.0,
+    "lost": 3400.0
+   }
+  }
+ },
+ "misses": [
+  "H06 Kwame Asante: no matching deal",
+  "H08 Yusuf Karim: stage got 'won' want 'qualified'"
+ ]
+}

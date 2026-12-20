@@ -58,3 +58,20 @@ class TestScorer(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDroidScorerFixes(unittest.TestCase):
+    def test_negated_next_action_does_not_match(self):  # H1
+        self.assertFalse(scorer._next_action_match(
+            "Do not send revised quote", "Send revised quote"))
+        self.assertTrue(scorer._next_action_match(
+            "Send revised quote", "Send revised quote"))
+
+    def test_degenerate_no_amounts_fails_claim_gate(self):  # H1
+        events = copy.deepcopy(scorer.expected_events(EXPECTED))
+        for e in events:
+            e.pop("amount", None)
+            e.pop("aliases", None)
+        r = scorer.score(events, EXPECTED)
+        self.assertEqual(r["amount_accuracy"], 0.0)
+        self.assertFalse(r["claim_gate_pass"])

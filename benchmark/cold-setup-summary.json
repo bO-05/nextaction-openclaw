@@ -1,0 +1,43 @@
+{
+ "measured_at_wib": "2026-12-20 evening",
+ "openclaw": "2026.12.16 existing ~/.local/openclaw-test install, isolated state dir, no gateway credentials, no onboarding, no channel",
+ "steps": [
+  {
+   "step": "copy_skill_alone",
+   "seconds": 0.06,
+   "detail": "/tmp/nextaction-cold-setup/nextaction"
+  },
+  {
+   "step": "openclaw_skills_install_isolated",
+   "seconds": 43.043,
+   "detail": "rc=0 out= opening a websocket\nFix: configure gateway.auth token/password, pair this device, or pass --token/--password.\nConfig: /tmp/nextaction-cold-setup/state/openclaw.json. Restart the Gateway to refresh skills.\nInstalled nextaction from path -> /tmp/nextaction-cold-setup/state/workspace/skills/nextaction err=openclaw-cold--test-2026-12-20.log): Directory \"/tmp/nextaction-cold-setup/state\" is writable by group or others and has no sticky bit. Have its owner run chmod go-w '/tmp/nextaction-col"
+  },
+  {
+   "step": "openclaw_skills_list_check",
+   "seconds": 48.975,
+   "detail": "rc=0 match=['\u2502 \u2713 ready       \u2502 nextaction               \u2502 Chat-first CRM in OpenClaw. Forward a message, get   \u2502 openclaw-workspace \u2502'] tail=st skills install`, and `openclaw --profile cold-test skills update` for ClawHub-backed skills.\nopenclaw: SECURITY WARNING: Node.js 24.22.1 is below the recommended security patch level: it lacks the December 9, 2026 Node.js security fixes. Upgrade to Node 24.24.0+ on the 24.x line or Node 26.15.1+."
+  },
+  {
+   "step": "first_apply",
+   "seconds": 0.428,
+   "detail": "rc=0 {\"ok\": true, \"person_id\": \"p001\", \"deal_id\": \"d002\", \"applied\": [\"amount\", \"stage\", \"next_action\", \"due_date\"], \"queued\": []} "
+  },
+  {
+   "step": "queue",
+   "seconds": 0.512,
+   "detail": "rc=0 [\n {\n  \"deal_id\": \"d002\",\n  \"person\": \"Beatriz Lima\",\n  \"company\": \"Lima Ceramics\",\n  \"title\": \"Untitled deal\",\n  \"stage\": \"proposal\",\n  \"amount\": 6100.0,\n  \"next_action\": \"Send revised proposal\",\n  \"due_date\": \"2026-12-17\",\n  \"days_overdue\": 4\n }\n] "
+  },
+  {
+   "step": "totals",
+   "seconds": 0.478,
+   "detail": "rc=0 {\"open_pipeline\": 6100.0, \"won\": 0.0, \"lost\": 0.0, \"open_deals\": 1} "
+  }
+ ],
+ "total_seconds": 93.496,
+ "note": "Excludes OpenClaw download/install itself (already installed), gateway/model/channel configuration by owner, and model extraction time. Simulated event labelled cold-001.",
+ "first_attempt": {
+  "total_seconds": 91.297,
+  "result": "apply/queue/totals failed rc=1 engine not found: skill source folder lacked nextaction.py beside SKILL.md (repo copy already had it). Fixed by copying identical engine (md5 4348e6b5df539341eeaf20990f99c7fb) into skill/nextaction/nextaction.py, then re-ran from clean state. Second run is the steps/total in this file."
+ },
+ "engine_steps_seconds": 1.418
+}

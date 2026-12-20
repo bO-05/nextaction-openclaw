@@ -1,0 +1,23 @@
+{
+ "model": "ministral-8b-2512",
+ "batch_size": 1,
+ "roster_intake": true,
+ "fixture": "fixture-heldout",
+ "messages": 55,
+ "messages_total": 55,
+ "events": 53,
+ "prompt_tokens": 191737,
+ "completion_tokens": 4540,
+ "seconds": 94.33,
+ "list_price_usd_per_1m": [
+  0.15,
+  0.15
+ ],
+ "cost_usd_list_price": 0.029442,
+ "cost_per_message_usd": 0.000535,
+ "roster_chars_mean": 545.6,
+ "roster_chars_max": 1035,
+ "roster_est_tokens_mean": 136.4,
+ "cap_usd": 0.045,
+ "aborted_at_cap": false
+}

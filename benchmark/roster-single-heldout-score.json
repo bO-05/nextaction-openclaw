@@ -1,0 +1,40 @@
+{
+ "expected_deals": 11,
+ "events": 53,
+ "entity_accuracy": 1.0,
+ "stage_accuracy": 0.8182,
+ "next_action_accuracy": 0.9091,
+ "date_accuracy": 0.9091,
+ "amount_accuracy": 1.0,
+ "core_accuracy": 0.9091,
+ "all_field_accuracy": 0.9273,
+ "alias_merge_rate": 0.1667,
+ "aliases_merged": "1/6",
+ "duplicate_people": 0,
+ "extra_deals": 0,
+ "queued_questions": 0,
+ "rejected_events": 0,
+ "false_alarms": 0,
+ "claim_gate_pass": true,
+ "sourced_fact_rate": 1.0,
+ "facts": 108,
+ "totals": {
+  "open_pipeline": 108050.0,
+  "won": 6600.0,
+  "lost": 3400.0,
+  "open_deals": 9,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 108050.0,
+    "won": 6600.0,
+    "lost": 3400.0
+   }
+  }
+ },
+ "misses": [
+  "H04 Diego Fuentes: next_action got 'Follow-up' want 'Follow up on proposal'",
+  "H04 Diego Fuentes: date got '2026-12-21' want '2026-12-16'",
+  "H08 Yusuf Karim: stage got 'proposal' want 'qualified'",
+  "H11 Hana Kimura: stage got 'discovery' want 'proposal'"
+ ]
+}

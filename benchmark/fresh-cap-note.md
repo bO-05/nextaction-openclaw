@@ -1,0 +1,1 @@
+Fresh fixture lane cap note, 2026-12-21: hard cap $0.05 this lane, ministral-8b-2512, batches of 10, temperature 0, existing custom.mistral route. Two runs: full current EXTRACTION.md contract vs benchmark/trimmed-prompt.md. Cumulative before lane about $0.112 of $0.50 cap (lane 1 figure). Ground truth written before extraction; no tuning to fixture-fresh.

@@ -1,0 +1,402 @@
+[
+ {
+  "source_msg_id": "h001",
+  "person": "Beatriz Lima",
+  "company": "Lima Ceramics",
+  "amount": 5200,
+  "confidence": 0.85
+ },
+ {
+  "source_msg_id": "h003",
+  "person": "Beatriz Lima",
+  "email": "beatriz@limaceramics.example",
+  "company": "Lima Ceramics",
+  "amount": 6100,
+  "stage": "proposal",
+  "next_action": "Send revised proposal",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h004",
+  "person": "Beatriz Lima",
+  "next_action": "Send revised proposal",
+  "due_date": "2026-12-17",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h005",
+  "person": "Beatriz Lima",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h006",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h007",
+  "person": "Henrik Voss",
+  "email": "henrik@vossmarine.example",
+  "company": "Voss Marine Repair",
+  "amount": 12400,
+  "stage": "qualified",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h008",
+  "person": "Henrik Voss",
+  "next_action": "Run workshop demo",
+  "due_date": "2026-12-24",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h009",
+  "person": "Henrik Voss",
+  "next_action": "Run workshop demo",
+  "due_date": "2026-12-24",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h010",
+  "person": "Henrik Voss",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h011",
+  "person": "Fatima Noor",
+  "email": "fatima@noorpharmacy.example",
+  "company": "Noor Pharmacy Group",
+  "deal_title": "Prescription refill reminders",
+  "amount": 21750,
+  "stage": "discovery",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h012",
+  "person": "Fatima Noor",
+  "deal_title": "Prescription refill reminders",
+  "amount": 19800,
+  "stage": "negotiation",
+  "uncertain_fields": [
+   "lost_reason"
+  ],
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h013",
+  "person": "Fatima Noor",
+  "deal_title": "Prescription refill reminders",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-18",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h014",
+  "person": "Fatima Noor",
+  "deal_title": "Prescription refill reminders",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-23",
+  "correction": true,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h015",
+  "person": "Fatima Noor",
+  "deal_title": "Prescription refill reminders",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-23",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h016",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "deal_title": "Crew scheduling app",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h017",
+  "person": "Diego Fuentes",
+  "deal_title": "Crew scheduling app",
+  "amount": 7300,
+  "stage": "proposal",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h018",
+  "person": "Diego Fuentes",
+  "deal_title": "Crew scheduling app",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h019",
+  "person": "Diego Fuentes",
+  "deal_title": "Crew scheduling app",
+  "next_action": "Follow up on proposal",
+  "due_date": "2026-12-16",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h020",
+  "person": "Diego Fuentes",
+  "deal_title": "Crew scheduling app",
+  "next_action": "Follow up on proposal",
+  "due_date": "2026-12-16",
+  "correction": true,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h021",
+  "person": "Ingrid Solberg",
+  "email": "ingrid@solbergaccounting.example",
+  "company": "Solberg Accounting",
+  "amount": 9800,
+  "stage": "discovery",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h023",
+  "person": "Ingrid Solberg",
+  "next_action": "Intro call",
+  "due_date": "2026-12-15",
+  "uncertain_fields": [
+   "due_date"
+  ],
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "h024",
+  "person": "Ingrid Solberg",
+  "next_action": "Intro call",
+  "due_date": "2026-12-29",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h025",
+  "person": "Ingrid Solberg",
+  "next_action": "Intro call",
+  "due_date": "2026-12-29",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h026",
+  "person": "Kwame Asante",
+  "company": "Asante Events",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h027",
+  "person": "Kwame Asante",
+  "amount": 6600,
+  "stage": "proposal",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h028",
+  "person": "Kwame Asante",
+  "stage": "won",
+  "next_action": "Kickoff",
+  "due_date": "2027-01-05",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h030",
+  "person": "Kwame Asante",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h031",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h032",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "amount": 3400,
+  "stage": "qualified",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h033",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "stage": "lost",
+  "lost_reason": "Building in-house with a part-time developer",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h034",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "stage": "lost",
+  "lost_reason": "Owner building in-house",
+  "correction": true,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h035",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h036",
+  "person": "Yusuf Karim",
+  "company": "Karim Grocers",
+  "deal_title": "Stock counts in exercise books across 3 shops",
+  "amount": 8900,
+  "stage": "discovery",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h037",
+  "person": "Yusuf Karim",
+  "company": "Karim Grocers",
+  "stage": "qualified",
+  "uncertain_fields": [
+   "deal_title"
+  ],
+  "confidence": 0.85
+ },
+ {
+  "source_msg_id": "h038",
+  "person": "Yusuf Karim",
+  "company": "Karim Grocers",
+  "amount": 10450,
+  "stage": "proposal",
+  "next_action": "Send stock-count pilot plan",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h039",
+  "person": "Yusuf Karim",
+  "company": "Karim Grocers",
+  "next_action": "Send stock-count pilot plan",
+  "due_date": "2026-12-22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h040",
+  "person": "Yusuf Karim",
+  "company": "Karim Grocers",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h041",
+  "person": "Elena Vasquez",
+  "email": "elena@vasquezarchitecture.example",
+  "company": "Vasquez Architecture",
+  "amount": 14200,
+  "stage": "discovery",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h042",
+  "person": "Elena V.",
+  "aliases": [
+   "Elena Vasquez"
+  ],
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h043",
+  "person": "Elena Vasquez",
+  "stage": "discovery",
+  "next_action": "Review intake workflow",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h044",
+  "person": "Elena V.",
+  "next_action": "Review intake workflow",
+  "due_date": "2026-12-28",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h045",
+  "person": "Elena Vasquez",
+  "next_action": "Review intake workflow",
+  "due_date": "2026-12-28",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h046",
+  "person": "Peter Lindqvist",
+  "email": "peter@lindqvisticheating.example",
+  "company": "Lindqvist Heating",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h047",
+  "person": "Peter Lindqvist",
+  "amount": 16750,
+  "stage": "negotiation",
+  "uncertain_fields": [
+   "deal_title"
+  ],
+  "confidence": 0.85
+ },
+ {
+  "source_msg_id": "h048",
+  "person": "Peter Lindqvist",
+  "next_action": "Call partner",
+  "due_date": "2026-12-15",
+  "uncertain_fields": [
+   "due_date"
+  ],
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "h049",
+  "person": "Peter Lindqvist",
+  "next_action": "Owner decision call",
+  "due_date": "2026-12-21",
+  "correction": true,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h050",
+  "person": "Peter Lindqvist",
+  "next_action": "Owner decision call",
+  "due_date": "2026-12-21",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h051",
+  "person": "Hana Kimura",
+  "email": "hana@kimuraveterinary.example",
+  "company": "Kimura Veterinary",
+  "deal_title": "Appointment reminders and records migration",
+  "amount": 11250,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h052",
+  "person": "Hana Kimura",
+  "stage": "proposal",
+  "next_action": "Send migration detail",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h053",
+  "person": "Hana Kimura",
+  "next_action": "Send data migration checklist",
+  "due_date": "2026-12-19",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h054",
+  "person": "Hana Kimura",
+  "next_action": "Send data migration checklist",
+  "due_date": "2026-12-19",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h055",
+  "person": "Hana Kimura",
+  "confidence": 0.9
+ }
+]

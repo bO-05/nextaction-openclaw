@@ -1,0 +1,47 @@
+{
+ "deals": 500,
+ "store_bytes": 564654,
+ "results": {
+  "queue": {
+   "median_s": 0.2175,
+   "min_s": 0.1967,
+   "max_s": 0.29,
+   "stdout_bytes": 127876
+  },
+  "digest_md": {
+   "median_s": 0.2107,
+   "min_s": 0.1865,
+   "max_s": 0.3019,
+   "stdout_bytes": 31681
+  },
+  "totals": {
+   "median_s": 0.1261,
+   "min_s": 0.1216,
+   "max_s": 0.1785,
+   "stdout_bytes": 150
+  },
+  "export_md": {
+   "median_s": 0.1771,
+   "min_s": 0.1541,
+   "max_s": 0.2126,
+   "stdout_bytes": 40038
+  },
+  "export_csv": {
+   "median_s": 0.1773,
+   "min_s": 0.129,
+   "max_s": 0.2722,
+   "stdout_bytes": 37072
+  },
+  "search": {
+   "median_s": 0.1839,
+   "min_s": 0.1421,
+   "max_s": 0.3069,
+   "stdout_bytes": 500
+  },
+  "apply_one_insert": {
+   "median_s": 0.3791,
+   "min_s": 0.3061,
+   "max_s": 0.4121
+  }
+ }
+}

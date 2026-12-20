@@ -1,0 +1,439 @@
+[
+ {
+  "source_msg_id": "m001",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "deal_title": "Website Redesign",
+  "amount": 3000,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "confidence": 0.85
+ },
+ {
+  "source_msg_id": "m002",
+  "person": "Maya C.",
+  "next_action": "Call Maya C.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m003",
+  "person": "Maya Chen",
+  "email": "maya@northwindbakery.example",
+  "company": "Northwind Bakery",
+  "amount": 4500,
+  "currency": "USD",
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m004",
+  "person": "Maya",
+  "next_action": "Send revised quote",
+  "due_date": "2026-12-18",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m005",
+  "person": "Maya Chen",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m006",
+  "person": "Jonah Park",
+  "company": "Park Dental",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m007",
+  "person": "Jon",
+  "company": "Park Dental",
+  "deal_title": "qualified deal",
+  "stage": "qualified",
+  "amount": 8000,
+  "uncertain_fields": [
+   "company"
+  ],
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m008",
+  "person": "Jonah Park",
+  "email": "jonah@parkdental.example",
+  "next_action": "Schedule demo",
+  "due_date": "2026-12-22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m009",
+  "person": "Jonah Park",
+  "next_action": "Demo call",
+  "due_date": "2026-12-22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m010",
+  "person": "Jonah Park",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m011",
+  "person": "Priya Nair",
+  "email": "priya@nairlogistics.example",
+  "company": "Nair Logistics",
+  "deal_title": "Dispatch dashboard",
+  "amount": 18000,
+  "currency": "USD",
+  "stage": "discovery",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m012",
+  "person": "Priya",
+  "amount": 15000,
+  "stage": "negotiation",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m013",
+  "person": "Priya Nair",
+  "next_action": "Return contract redlines",
+  "due_date": "2026-12-19",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m014",
+  "person": "Priya Nair",
+  "email": "priya@nairlogistics.example",
+  "next_action": "Send contract redlines",
+  "due_date": "2026-12-21",
+  "correction": true,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m015",
+  "person": "Priya",
+  "next_action": "Send contract redlines",
+  "due_date": "2026-12-21",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m016",
+  "person": "Sam Ortiz",
+  "company": "Ortiz Fitness",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m017",
+  "person": "Sam O.",
+  "deal_title": "member app v1",
+  "amount": 6000,
+  "stage": "proposal",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m018",
+  "person": "Sam Ortiz",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m019",
+  "person": "Sam",
+  "next_action": "Follow up",
+  "due_date": "2026-12-15",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m020",
+  "person": "Sam",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m021",
+  "person": "Lena Hoffmann",
+  "email": "lena@hoffmannlegal.example",
+  "company": "Hoffmann Legal",
+  "deal_title": "Client intake automation",
+  "amount": 9500,
+  "currency": "USD",
+  "stage": "discovery",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m022",
+  "person": "Lena",
+  "stage": "discovery",
+  "next_action": "Intro call",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m023",
+  "person": "Lena Hoffmann",
+  "email": "lena@hoffmannlegal.example",
+  "next_action": "Intro call",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m024",
+  "person": "Lena Hoffmann",
+  "email": "lena@hoffmannlegal.example",
+  "next_action": "Schedule call",
+  "due_date": "2026-12-23",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m025",
+  "person": "Lena Hoffmann",
+  "next_action": "Intro call",
+  "due_date": "2026-12-23",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m026",
+  "person": "David Okafor",
+  "company": "Okafor Realty",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m027",
+  "person": "David",
+  "deal_title": "proposal",
+  "amount": 4000,
+  "stage": "won",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m028",
+  "person": "David Okafor",
+  "email": "david@okaforrealty.example",
+  "deal_title": "Signed Agreement",
+  "amount": 4000,
+  "stage": "won",
+  "next_action": "Kickoff",
+  "uncertain_fields": [
+   "next_action",
+   "due_date"
+  ],
+  "confidence": 0.85
+ },
+ {
+  "source_msg_id": "m029",
+  "person": "Okafor",
+  "stage": "won",
+  "next_action": "Kickoff meeting",
+  "due_date": "2026-12-28",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m030",
+  "person": "David Okafor",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m031",
+  "person": "Grace Liu",
+  "company": "Liu Tutoring",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m032",
+  "person": "Grace",
+  "amount": 2500,
+  "stage": "proposal",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m033",
+  "person": "Grace",
+  "email": "grace@liututoring.example",
+  "next_action": null,
+  "stage": null,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m034",
+  "person": "Grace Liu",
+  "stage": "lost",
+  "lost_reason": "Budget freeze",
+  "next_action": "Revisit deal",
+  "due_date": "2027-03-01",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m035",
+  "person": "Grace Liu",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m036",
+  "person": "Omar Haddad",
+  "company": "Haddad Foods",
+  "uncertain_fields": [
+   "amount"
+  ],
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "m038",
+  "person": "Omar Haddad",
+  "email": "omar@haddadfoods.example",
+  "amount": 7200,
+  "stage": "qualified",
+  "next_action": "Send sample import file",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m040",
+  "person": "Omar Haddad",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m041",
+  "person": "Nina Petrova",
+  "email": "nina@petrovastudio.example",
+  "company": "Petrova Studio",
+  "deal_title": "Portfolio site refresh",
+  "amount": 3800,
+  "currency": "USD",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m042",
+  "person": "Nina P.",
+  "uncertain_fields": [
+   "person"
+  ],
+  "confidence": 0.5
+ },
+ {
+  "source_msg_id": "m043",
+  "person": "Nina",
+  "stage": "discovery",
+  "next_action": "Schedule portfolio review call",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m044",
+  "person": "Nina P.",
+  "next_action": "Review",
+  "due_date": "2026-12-22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m046",
+  "person": "Tom Becker",
+  "company": "Becker Plumbing",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m047",
+  "person": "Tom",
+  "deal_title": "negotiation, $11,000 quote follow-up system",
+  "uncertain_fields": [
+   "person"
+  ],
+  "confidence": 0.6
+ },
+ {
+  "source_msg_id": "m048",
+  "person": "Tom Becker",
+  "email": "tom@beckerplumbing.example",
+  "next_action": "Call brother",
+  "due_date": "2026-12-19",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m049",
+  "person": "Tom Becker",
+  "email": "tom@beckerplumbing.example",
+  "next_action": "Owner approval call",
+  "due_date": "2026-12-20",
+  "correction": true,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m050",
+  "person": "Tom Becker",
+  "next_action": "Owner approval call",
+  "due_date": "2026-12-20",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m051",
+  "person": "Aisha Rahman",
+  "email": "aisha@rahmanclinics.example",
+  "company": "Rahman Clinics",
+  "deal_title": "Patient reminders",
+  "amount": 13500,
+  "currency": "USD",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m052",
+  "person": "owner note",
+  "stage": "proposal",
+  "next_action": "IT security review",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m053",
+  "person": "Aisha Rahman",
+  "email": "aisha@rahmanclinics.example",
+  "next_action": "Return security questionnaire",
+  "due_date": "2026-12-19",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m054",
+  "person": "Aisha",
+  "next_action": "Submit security questionnaire",
+  "due_date": "2026-12-19",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m055",
+  "person": "Aisha Rahman",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m056",
+  "person": "Leo Martins",
+  "company": "Martins Coffee",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m057",
+  "person": "Leo Martin",
+  "company": "coffee",
+  "deal_title": "coffee",
+  "stage": "qualified",
+  "amount": 5400,
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m058",
+  "person": "Leo Martins",
+  "aliases": [
+   "Leo Martin"
+  ],
+  "uncertain_fields": [
+   "person"
+  ],
+  "next_action": "Schedule pricing discussion and tasting",
+  "due_date": "2026-12-27",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m059",
+  "person": "Leo",
+  "next_action": "Host tasting and pricing",
+  "due_date": "2026-12-27",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m060",
+  "person": "Leo Martins",
+  "confidence": 0.9
+ }
+]

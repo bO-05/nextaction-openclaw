@@ -277,3 +277,449 @@ class TestPiece5QuestionCuts(unittest.TestCase):
         s.apply_event(ev(stage="lost", lost_reason="Budget freeze"))
         s.apply_event(ev(source_msg_id="m2", stage="proposal"))
         self.assertEqual(len(s.data["questions"]), 1)
+
+
+class TestDroidReviewFixes(unittest.TestCase):
+    """2026-12-20 bounded Droid review: confirmed defects, fixed locally."""
+
+    def test_ambiguous_question_survives_cli_exit(self):  # C1
+        import subprocess, sys, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s.json")
+            for name, co in (("Sam Ortiz", "Ortiz Fitness"), ("Sam Lee", "Lee Studio")):
+                Store(path).apply_event({"source_msg_id": name, "person": name,
+                                         "company": co, "deal_title": "App"})
+            r = subprocess.run(
+                [sys.executable, os.path.join(HERE, "nextaction.py"),
+                 "--store", path, "apply"],
+                input='{"source_msg_id":"m3","person":"Sam","amount":6000}',
+                capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(len(Store(path).data["questions"]), 1)
+
+    def test_uncertain_person_held_not_stored(self):  # C2
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "Maybe Sam",
+                           "company": "Uncertain Corp",
+                           "email": "guess@example.com", "amount": 5000,
+                           "uncertain_fields": ["person", "company", "email"]})
+        self.assertTrue(r["held"])
+        self.assertEqual(s.data["people"], [])
+        self.assertEqual(s.data["deals"], [])
+        self.assertEqual(len(s.data["questions"]), 1)
+        # Owner answers by re-applying the same message confirmed.
+        s.apply_event({"source_msg_id": "m1", "person": "Sam Ortiz",
+                       "company": "Uncertain Corp", "amount": 5000})
+        self.assertEqual(len(s.data["questions"]), 0)
+        self.assertEqual(s.totals()["open_pipeline"], 5000)
+
+    def test_uncertain_company_email_lost_reason_not_stored(self):  # C2
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "Alex",
+                           "company": "Guess Co", "email": "g@example.com",
+                           "amount": 100,
+                           "uncertain_fields": ["company", "email"]})
+        p = s.data["people"][0]
+        self.assertIsNone(p["company"])
+        self.assertIsNone(p["email"])
+        self.assertIn("company", r["queued"])
+        s.apply_event({"source_msg_id": "m2", "person": "Alex",
+                       "stage": "lost", "lost_reason": "Maybe budget",
+                       "uncertain_fields": ["lost_reason"]})
+        self.assertIsNone(s.data["deals"][0]["lost_reason"])
+
+    def test_low_confidence_held_not_stored(self):  # C2
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "Alex Guess",
+                           "amount": 9000, "stage": "proposal",
+                           "next_action": "Send quote",
+                           "due_date": "2026-12-25", "confidence": 0.4})
+        self.assertIn("low_confidence", r["queued"])
+        self.assertEqual(s.data["deals"], [])
+        self.assertEqual(s.totals()["open_pipeline"], 0)
+
+    def test_non_latin_names_do_not_collide(self):  # C4
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "张伟",
+                       "company": "Alpha", "amount": 1000})
+        s.apply_event({"source_msg_id": "m2", "person": "李娜",
+                       "company": "Beta", "amount": 2000})
+        self.assertEqual(len(s.data["people"]), 2)
+        s.apply_event({"source_msg_id": "m3", "person": "José",
+                       "company": "Gamma", "amount": 300})
+        s.apply_event({"source_msg_id": "m4", "person": "Jose",
+                       "company": "Gamma", "amount": 300})
+        self.assertEqual(len(s.data["people"]), 3)  # José == Jose, not Jos
+
+    def test_concurrent_applies_lose_nothing(self):  # C5
+        import subprocess, sys, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s.json")
+            Store(path).apply_event({"source_msg_id": "m0", "person": "Seed",
+                                     "amount": 100})
+            procs = [subprocess.Popen(
+                [sys.executable, os.path.join(HERE, "nextaction.py"),
+                 "--store", path, "apply"], stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE, text=True) for _ in range(10)]
+            for i, proc in enumerate(procs):
+                proc.communicate(json.dumps(
+                    {"source_msg_id": f"m{i+1}", "person": f"Person {i+1}",
+                     "amount": 1000}))
+            s = Store(path)
+            self.assertEqual(len(s.data["people"]), 11)
+            self.assertEqual(s.totals()["open_pipeline"], 10100)
+
+    def test_question_resolution_scoped_to_deal(self):  # C6
+        s = Store()
+        s.apply_event(ev(deal_title="Website", amount=9999,
+                         uncertain_fields=["amount"]))
+        s.apply_event(ev(source_msg_id="m2", deal_title="SEO Retainer",
+                         amount=1200))
+        self.assertEqual(len(s.data["questions"]), 1)  # Website still open
+        s.apply_event(ev(source_msg_id="m3", deal_title="Website", amount=4500))
+        self.assertEqual(len(s.data["questions"]), 0)
+
+    def test_validation_question_resolves_on_confirm(self):  # C6
+        s = Store()
+        s.apply_event(ev(amount=-500, due_date="bad-date"))
+        self.assertEqual(len(s.data["questions"]), 1)
+        s.apply_event(ev(source_msg_id="m2", amount=500,
+                         due_date="2026-12-25"))
+        self.assertEqual(len(s.data["questions"]), 0)
+
+    def test_shared_email_and_company_conflicts_queue(self):  # H3
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Alice Smith",
+                       "email": "sales@shared.example", "company": "Alpha",
+                       "amount": 1000})
+        r = s.apply_event({"source_msg_id": "m2", "person": "Bob Jones",
+                           "email": "sales@shared.example", "company": "Beta",
+                           "amount": 5000})
+        self.assertFalse(r["ok"])
+        self.assertEqual(len(s.data["people"]), 1)
+        s.apply_event({"source_msg_id": "m3", "person": "Alex Kim",
+                       "company": "Northwind", "amount": 1000})
+        r = s.apply_event({"source_msg_id": "m4", "person": "Alex Kim",
+                           "company": "Southwind", "amount": 9000})
+        self.assertFalse(r["ok"])
+
+    def test_terminal_deal_frozen_against_stale_event(self):  # H4
+        s = Store()
+        s.apply_event(ev(stage="won", amount=4000))
+        r = s.apply_event(ev(source_msg_id="m2", stage="discovery",
+                             amount=100, next_action="Old step",
+                             due_date="2026-12-01"))
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"]), ("won", 4000))
+        self.assertIsNone(deal["next_action"])
+        self.assertIn("stage_reopen_terminal", r["queued"])
+        r = s.apply_event(ev(source_msg_id="m3", amount=100))
+        self.assertEqual(s.data["deals"][0]["amount"], 4000)
+        self.assertIn("terminal_deal_change", r["queued"])
+
+    def test_type_validation_before_mutation(self):  # H5, H6, M6
+        s = Store()
+        for bad in ({"source_msg_id": "m1", "person": "Alice", "email": 123},
+                    {"source_msg_id": "m1", "person": "Jonah Park",
+                     "aliases": "Jon"},
+                    {"source_msg_id": "m1", "person": "Alice",
+                     "uncertain_fields": "amount", "amount": 5},
+                    {"source_msg_id": "m1", "person": "Alice", "amout": 5},
+                    {"source_msg_id": "m1", "person": "Alice",
+                     "confidence": float("nan"), "amount": 5}):
+            self.assertFalse(s.apply_event(bad)["ok"], bad)
+        self.assertEqual(s.data["people"], [])
+        for amt in (float("nan"), float("inf"), True, "4,500"):
+            r = s.apply_event({"source_msg_id": f"a{amt}", "person": "Alice",
+                               "amount": amt})
+            self.assertIn("amount_invalid", r["queued"])
+        self.assertEqual(s.totals()["open_pipeline"], 0)
+
+    def test_duplicate_event_idempotent(self):  # M2
+        s = Store()
+        e = ev(amount=9999, uncertain_fields=["amount"],
+               next_action="Send quote", due_date="2026-12-18")
+        s.apply_event(e)
+        facts = len(s.data["deals"][0]["facts"])
+        r = s.apply_event(dict(e))
+        self.assertTrue(r["duplicate"])
+        self.assertEqual(len(s.data["deals"][0]["facts"]), facts)
+        self.assertEqual(len(s.data["questions"]), 1)
+
+    def test_alias_of_existing_person_not_poisoned(self):  # M3
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Jonah Park"})
+        s.apply_event({"source_msg_id": "m2", "person": "Jonathan Lee"})
+        r = s.apply_event({"source_msg_id": "m3", "person": "Jonah Park",
+                           "aliases": ["Jonathan Lee"]})
+        self.assertIn("alias_conflict", r["queued"])
+        r = s.apply_event({"source_msg_id": "m4", "person": "Jonathan Lee",
+                           "amount": 100})
+        self.assertTrue(r["ok"])
+
+    def test_exports_escape_injection_and_show_unscheduled(self):  # M1, M5
+        s = Store()
+        s.apply_event({"source_msg_id": "m1",
+                       "person": '=HYPERLINK("http://evil","Click")',
+                       "company": "+cmd", "amount": 5000,
+                       "next_action": "Pay | now\n| Fake | Row |"})
+        csv_out = s.export_csv()
+        self.assertIn("'=HYPERLINK", csv_out)
+        self.assertIn("'+cmd", csv_out)
+        md = s.export_markdown("2026-12-20")
+        self.assertIn("Unscheduled open deals", md)
+        self.assertNotIn("\n| Fake | Row |", md)
+
+    def test_untitled_event_with_two_deals_queues(self):  # L1
+        s = Store()
+        s.apply_event(ev(deal_title="Website", amount=1000))
+        s.apply_event(ev(source_msg_id="m2", deal_title="SEO Retainer",
+                         amount=2000))
+        e = ev(source_msg_id="m3", amount=7777)
+        del e["deal_title"]
+        r = s.apply_event(e)
+        self.assertFalse(r["ok"])
+        self.assertEqual(s.totals()["open_pipeline"], 3000)
+
+    def test_email_whitespace_and_strict_dates(self):  # L1, L2
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Alice",
+                       "email": "alice@ex.com"})
+        s.apply_event({"source_msg_id": "m2", "person": "Alice",
+                       "email": " alice@ex.com ", "amount": 10})
+        self.assertEqual(len(s.data["people"]), 1)
+        r = s.apply_event({"source_msg_id": "m3", "person": "Alice",
+                           "due_date": "20261220"})
+        self.assertIn("due_date_invalid", r["queued"])
+        s.apply_event({"source_msg_id": "m4", "person": "Alice",
+                       "stage": " Proposal "})
+        self.assertEqual(s.data["deals"][0]["stage"], "proposal")
+
+    def test_delete_requires_exact_id_via_method(self):  # M4
+        s = Store()
+        s.apply_event(ev(amount=100))
+        pid = s.data["people"][0]["id"]
+        self.assertTrue(s.delete(person_id=pid)["ok"])
+        self.assertEqual(s.data["people"], [])
+        self.assertEqual(s.data["deals"], [])
+
+    def test_identity_facts_sourced(self):  # H1
+        s = Store()
+        s.apply_event(ev(amount=100))
+        fields = {f["field"] for f in s.data["deals"][0]["facts"]}
+        self.assertTrue({"person", "company", "deal_title", "stage"} <= fields)
+        self.assertIn("mX", s.export_csv())
+
+
+class TestDigestSearchUndo(unittest.TestCase):
+    def setUp(self):
+        self.s = Store()
+
+    def test_digest_buckets_and_stale_excludes_listed(self):
+        s = self.s
+        s.apply_event(ev(source_msg_id="a", amount=1000, stage="proposal",
+                         next_action="Send quote", due_date="2026-12-18"),
+                      today="2026-12-01")
+        s.apply_event(ev(source_msg_id="b", person="Sam Okafor",
+                         company="Okafor Studio", deal_title="Logo",
+                         amount=2000, stage="qualified",
+                         next_action="Call Sam", due_date="2026-12-21"),
+                      today="2026-12-20")
+        s.apply_event(ev(source_msg_id="c", person="Priya Nair",
+                         company="Nair Labs", deal_title="Audit",
+                         amount=9000, stage="negotiation",
+                         next_action="Review terms", due_date="2026-12-28"),
+                      today="2026-12-01")
+        d = s.digest("2026-12-21", stale_days=14)
+        self.assertEqual([r["person"] for r in d["overdue"]], ["Maya Chen"])
+        self.assertEqual(d["overdue"][0]["days_overdue"], 3)
+        self.assertEqual([r["person"] for r in d["due_today"]], ["Sam Okafor"])
+        # Priya: due later but untouched 20 days -> stale. Maya is also
+        # untouched 20 days but already listed overdue, never double-listed.
+        self.assertEqual([r["person"] for r in d["stale"]], ["Priya Nair"])
+        self.assertEqual(d["stale"][0]["days_since_touch"], 20)
+        self.assertEqual(d["totals"]["open_pipeline"], 12000)
+        md = s.digest_markdown("2026-12-21", stale_days=14)
+        for needle in ("Morning digest 2026-12-21", "Overdue (1)",
+                       "Due today (1)", "Stale", "Questions waiting (0)"):
+            self.assertIn(needle, md)
+
+    def test_digest_legacy_store_without_touch_is_stale(self):
+        self.s.apply_event(ev(amount=500, stage="discovery"))
+        del self.s.data["deals"][0]["last_touched"]  # pre-digest store file
+        d = self.s.digest("2026-12-21")
+        self.assertEqual(len(d["stale"]), 1)
+        self.assertIsNone(d["stale"][0]["days_since_touch"])
+        self.assertIn("never touched on record",
+                      self.s.digest_markdown("2026-12-21"))
+
+    def test_search_partial_alias_company_and_miss(self):
+        s = self.s
+        s.apply_event(ev(amount=4500, stage="proposal", aliases=["May"],
+                         email="maya@northwind.example",
+                         next_action="Send revised quote",
+                         due_date="2026-12-22"))
+        s.apply_event(ev(source_msg_id="m2", person="Sam Okafor",
+                         company="Okafor Studio", deal_title="Logo", amount=800))
+        self.assertEqual([r["person"] for r in s.search("may")], ["Maya Chen"])
+        self.assertIn("company", s.search("northwind")[0]["matched_on"])
+        self.assertEqual(s.search("logo")[0]["person"], "Sam Okafor")
+        self.assertEqual(s.search("revised quote")[0]["person"], "Maya Chen")
+        self.assertEqual(s.search("zzz nobody"), [])
+        self.assertEqual(s.search("  "), [])
+        hit = s.search("Maya Chen")[0]
+        self.assertEqual(hit["deals"][0]["amount"], 4500)
+        self.assertEqual(hit["deals"][0]["stage"], "proposal")
+
+    def test_undo_apply_restores_and_does_not_resurrect(self):
+        s = self.s
+        s.apply_event(ev(amount=3000, stage="discovery"))
+        s.apply_event(ev(source_msg_id="m2", amount=4500, stage="proposal"))
+        self.assertEqual(s.totals()["open_pipeline"], 4500)
+        r = s.undo()
+        self.assertTrue(r["ok"])
+        self.assertIn("m2", r["undone"])
+        self.assertEqual(s.totals()["open_pipeline"], 3000)
+        self.assertTrue(s.undo()["ok"])
+        self.assertEqual(s.data["people"], [])
+        self.assertFalse(s.undo()["ok"])  # consumed entries stay consumed
+
+    def test_undo_delete_and_duplicate_takes_no_snapshot(self):
+        s = self.s
+        s.apply_event(ev(amount=100))
+        s.apply_event(ev(amount=100))  # exact duplicate: no undo entry
+        pid = s.data["people"][0]["id"]
+        self.assertTrue(s.delete(person_id=pid)["ok"])
+        self.assertEqual(s.data["people"], [])
+        self.assertTrue(s.undo()["ok"])  # brings the person back
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertTrue(s.undo()["ok"])  # undoes the one real apply
+        self.assertFalse(s.undo()["ok"])
+
+    def test_undo_stack_capped(self):
+        s = self.s
+        for i in range(25):
+            s.apply_event(ev(source_msg_id=f"m{i}", amount=100 + i))
+        self.assertEqual(len(s.data["undo_stack"]), Store.UNDO_LIMIT)
+
+
+class TestRoster(unittest.TestCase):
+    def setUp(self):
+        self.s = Store()
+
+    def test_roster_empty_store(self):
+        self.assertEqual(self.s.roster(),
+                         {"people": [], "total_people": 0,
+                          "truncated": False})
+
+    def test_roster_aliases_company_open_titles_only(self):
+        s = self.s
+        s.apply_event(ev(amount=4500, stage="proposal", aliases=["May"]),
+                      today="2026-12-11")
+        s.apply_event(ev(source_msg_id="m2", person="Sam Okafor",
+                         company="Okafor Studio", deal_title="Logo",
+                         amount=800, stage="won"), today="2026-12-12")
+        r = s.roster()
+        self.assertEqual(r["total_people"], 2)
+        self.assertFalse(r["truncated"])
+        maya = next(p for p in r["people"] if p["name"] == "Maya Chen")
+        self.assertEqual(maya["aliases"], ["May"])
+        self.assertEqual(maya["company"], "Northwind Bakery")
+        self.assertEqual(maya["open_deals"], ["Website redesign"])
+        sam = next(p for p in r["people"] if p["name"] == "Sam Okafor")
+        self.assertNotIn("open_deals", sam)  # won deal title excluded
+        self.assertNotIn("aliases", sam)
+
+    def test_roster_bounded_most_recent_first(self):
+        s = self.s
+        for i in range(60):
+            s.apply_event(ev(source_msg_id=f"m{i}", person=f"Person {i:02d}",
+                             company=None, deal_title=None),
+                          today=f"2026-11-{(i % 28) + 1:02d}")
+        s.apply_event(ev(source_msg_id="mX", person="Person 00",
+                         company=None, deal_title=None),
+                      today="2026-12-20")
+        r = s.roster()
+        self.assertEqual(len(r["people"]), 50)
+        self.assertEqual(r["total_people"], 60)
+        self.assertTrue(r["truncated"])
+        self.assertEqual(r["people"][0]["name"], "Person 00")
+        self.assertEqual(len(s.roster(5)["people"]), 5)
+        self.assertEqual(s.roster(0)["people"], [])
+        with self.assertRaises(ValueError):
+            s.roster(-1)
+
+
+class TestSurnameQuestion(unittest.TestCase):
+    def setUp(self):
+        self.s = Store()
+
+    def short(self, **kw):
+        base = {"source_msg_id": "s1", "person": "David",
+                "company": "Okafor Studio", "deal_title": "Listing alerts",
+                "amount": 6000, "stage": "qualified"}
+        base.update(kw)
+        return base
+
+    def test_short_form_first_contact_queues_without_blocking(self):
+        r = self.s.apply_event(self.short(), today="2026-12-10")
+        self.assertTrue(r["ok"])
+        self.assertIn("person_full_name", r["queued"])
+        self.assertIn("David's full name", r["queued_question"])
+        # Storage is not blocked: person, deal, amount all landed.
+        self.assertEqual(self.s.totals()["open_pipeline"], 6000)
+        qs = [q for q in self.s.data["questions"]
+              if q.get("fields") == ["person_full_name"]]
+        self.assertEqual(len(qs), 1)
+        # A later short-form update does not re-ask or clear it.
+        self.s.apply_event(self.short(source_msg_id="s2", amount=6500),
+                           today="2026-12-11")
+        qs = [q for q in self.s.data["questions"]
+              if q.get("fields") == ["person_full_name"]]
+        self.assertEqual(len(qs), 1)
+
+    def test_confirmed_answer_merges_and_registers_alias(self):
+        self.s.apply_event(self.short(), today="2026-12-10")
+        r = self.s.apply_event(
+            {"source_msg_id": "s9", "person": "David Okafor",
+             "company": "Okafor Studio", "deal_title": "Listing alerts",
+             "correction": True, "confidence": 0.95}, today="2026-12-12")
+        self.assertTrue(r["ok"])
+        self.assertEqual(len(self.s.data["people"]), 1)
+        p = self.s.data["people"][0]
+        self.assertEqual(p["name"], "David Okafor")
+        self.assertIn("David", p["aliases"])
+        self.assertEqual(self.s.data["questions"], [])
+        # Later short-form messages now resolve to the full record.
+        self.s.apply_event(self.short(source_msg_id="s10", amount=7000),
+                           today="2026-12-13")
+        self.assertEqual(len(self.s.data["people"]), 1)
+        self.assertEqual(self.s.totals()["open_pipeline"], 7000)
+
+    def test_alias_answer_merges_without_correction(self):
+        self.s.apply_event(self.short(), today="2026-12-10")
+        self.s.apply_event(
+            {"source_msg_id": "s9", "person": "David Okafor",
+             "aliases": ["David"], "company": "Okafor Studio",
+             "deal_title": "Listing alerts"}, today="2026-12-12")
+        self.assertEqual(len(self.s.data["people"]), 1)
+        self.assertEqual(self.s.data["people"][0]["name"], "David Okafor")
+        self.assertEqual(self.s.data["questions"], [])
+
+    def test_no_question_with_email_full_name_or_terminal(self):
+        s = self.s
+        s.apply_event(self.short(email="david@okafor.example"))
+        s.apply_event(self.short(source_msg_id="s2", person="Omar Haddad"))
+        s.apply_event(self.short(source_msg_id="s3", person="Sam",
+                                 stage="won"))
+        self.assertEqual(
+            [q for q in s.data["questions"]
+             if q.get("fields") == ["person_full_name"]], [])
+
+    def test_email_later_clears_question(self):
+        self.s.apply_event(self.short(), today="2026-12-10")
+        self.assertEqual(len(self.s.data["questions"]), 1)
+        self.s.apply_event(self.short(source_msg_id="s2",
+                                      email="david@okafor.example"),
+                           today="2026-12-11")
+        self.assertEqual(self.s.data["questions"], [])

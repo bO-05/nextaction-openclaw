@@ -1,0 +1,41 @@
+{
+ "expected_deals": 12,
+ "events": 58,
+ "entity_accuracy": 0.8333,
+ "stage_accuracy": 0.75,
+ "next_action_accuracy": 0.8333,
+ "date_accuracy": 0.8333,
+ "amount_accuracy": 0.6667,
+ "core_accuracy": 0.8125,
+ "all_field_accuracy": 0.7833,
+ "alias_merge_rate": 0.1667,
+ "aliases_merged": "1/6",
+ "duplicate_people": 3,
+ "extra_deals": 3,
+ "queued_questions": 6,
+ "rejected_events": 1,
+ "false_alarms": 10,
+ "claim_gate_pass": false,
+ "sourced_fact_rate": 1.0,
+ "facts": 118,
+ "totals": {
+  "open_pipeline": 68700.0,
+  "won": 4000.0,
+  "lost": 2500.0,
+  "open_deals": 11,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 68700.0,
+    "won": 4000.0,
+    "lost": 2500.0
+   }
+  }
+ },
+ "misses": [
+  "D02 Jonah Park: amount got None want 8000",
+  "D06 David Okafor: no matching deal",
+  "D08 Omar Haddad: no matching deal",
+  "D12 Leo Martins: stage got 'discovery' want 'qualified'",
+  "D12 Leo Martins: amount got None want 5400"
+ ]
+}
