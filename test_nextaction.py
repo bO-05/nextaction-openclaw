@@ -1167,3 +1167,70 @@ class TestRealUserQA(unittest.TestCase):
                        "amount": 4500}, today="2026-12-01")
         self.assertIn("across 1 deal.", s.totals_markdown())
         self.assertEqual(s.data["deals"][0]["last_touched"], "2026-12-01")
+
+
+class TestBarkFixes(unittest.TestCase):
+    """Real-user QA barks: id sequences and the stray .lock file."""
+
+    def test_first_person_and_deal_ids_start_at_one(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                           "amount": 100})
+        self.assertEqual(r["person_id"], "p001")
+        self.assertEqual(r["deal_id"], "d001")
+        r2 = s.apply_event({"source_msg_id": "m2", "person": "Jonah Park",
+                            "amount": 200})
+        self.assertEqual((r2["person_id"], r2["deal_id"]), ("p002", "d002"))
+
+    def test_legacy_shared_seq_migrates_without_reuse(self):
+        import tempfile, os, json
+        legacy = {
+            "people": [{"id": "p001", "name": "Ana Ruiz", "aliases": [],
+                        "email": None, "company": None, "sources": [],
+                        "last_touched": "2026-12-20"}],
+            "deals": [{"id": "d002", "person_id": "p001", "title": "T",
+                       "stage": "lead", "amount": 1, "amount_history": [],
+                       "next_action": None, "due_date": None,
+                       "lost_reason": None, "currency": "USD", "facts": [],
+                       "last_touched": "2026-12-20"}],
+            "questions": [], "seq": 2, "applied_events": [],
+            "undo_stack": []}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            with open(path, "w") as f:
+                json.dump(legacy, f)
+            s = Store(path)
+            # Existing ids untouched; counters at the legacy floor.
+            self.assertEqual(s.data["people"][0]["id"], "p001")
+            self.assertEqual(s.data["deals"][0]["id"], "d002")
+            r = s.apply_event({"source_msg_id": "m9",
+                               "person": "New Person", "amount": 5})
+            self.assertNotIn(r["person_id"], ("p001", "p002"))
+            self.assertNotIn(r["deal_id"], ("d001", "d002"))
+            ids = [p["id"] for p in s.data["people"]] + \
+                  [x["id"] for x in s.data["deals"]]
+            self.assertEqual(len(ids), len(set(ids)))
+            # Counters survive a reload and keep climbing separately.
+            s2 = Store(path)
+            r2 = s2.apply_event({"source_msg_id": "m10",
+                                 "person": "Third Person", "amount": 7})
+            self.assertEqual(r2["person_id"], "p004")
+            self.assertEqual(r2["deal_id"], "d004")
+
+    def test_no_lock_file_left_beside_store(self):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            # A legacy sidecar from an older version is cleaned up too.
+            open(path + ".lock", "w").close()
+            s = Store(path)
+            s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                           "amount": 100})
+            self.assertEqual(sorted(os.listdir(d)), ["store.json"])
+            s.undo()
+            self.assertEqual(sorted(os.listdir(d)), ["store.json"])
+            s.apply_event({"source_msg_id": "m2", "person": "Maya Chen",
+                           "amount": 100})
+            s.delete(deal_id=s.data["deals"][0]["id"],
+                     )
+            self.assertEqual(sorted(os.listdir(d)), ["store.json"])

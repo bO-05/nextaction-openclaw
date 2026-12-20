@@ -195,6 +195,7 @@ class Store:
         # Resolve symlinks so save() replaces the real file, not the link.
         self.path = os.path.realpath(path) if path else None
         self.data = {"people": [], "deals": [], "questions": [], "seq": 0,
+                     "seq_p": 0, "seq_d": 0,
                      "applied_events": [], "undo_stack": []}
         self._existed = bool(self.path and os.path.exists(self.path))
         if self._existed:
@@ -215,6 +216,23 @@ class Store:
                              ("questions", []), ("seq", 0),
                              ("applied_events", []), ("undo_stack", [])):
             data.setdefault(key, default)
+        # Separate person/deal id sequences. Legacy stores carry one
+        # shared "seq"; migrate each counter to at least that value so
+        # no previously issued id (even a deleted record's) is reused,
+        # and at least the highest surviving suffix of its prefix.
+        # Existing ids never change.
+        legacy = data["seq"] if isinstance(data["seq"], int) else 0
+        for counter, prefix, rows in (("seq_p", "p", data["people"]),
+                                      ("seq_d", "d", data["deals"])):
+            highest = legacy
+            for row in rows if isinstance(rows, list) else []:
+                rid = row.get("id") if isinstance(row, dict) else None
+                if isinstance(rid, str) and rid.startswith(prefix) \
+                        and rid[1:].isdigit():
+                    highest = max(highest, int(rid[1:]))
+            current = data.get(counter)
+            data[counter] = max(highest, current) \
+                if isinstance(current, int) else highest
         self.data = data
 
     def save(self):
@@ -248,10 +266,23 @@ class Store:
         so concurrent CLI applies cannot silently overwrite each other."""
         if not self.path or fcntl is None:
             return fn()
-        os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
-        with open(self.path + ".lock", "a+") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        parent = os.path.dirname(os.path.abspath(self.path))
+        os.makedirs(parent, exist_ok=True)
+        # Lock the parent directory, not a sidecar file: flock on the
+        # directory fd serializes writers the same way and leaves no
+        # stray .lock file beside the store after normal use. Stores
+        # sharing a directory serialize against each other too, which
+        # costs a little contention and nothing in correctness.
+        lock_fd = os.open(parent, os.O_RDONLY)
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
             try:
+                # Remove a legacy sidecar left by older versions. Safe
+                # under the directory lock: current code never locks it.
+                try:
+                    os.unlink(self.path + ".lock")
+                except OSError:
+                    pass
                 if os.path.exists(self.path):
                     self._load()
                     self._existed = True
@@ -264,11 +295,19 @@ class Store:
                         "refusing to resurrect it")
                 return fn()
             finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        finally:
+            os.close(lock_fd)
 
     def _id(self, prefix):
-        self.data["seq"] += 1
-        return f"{prefix}{self.data['seq']:03d}"
+        # One sequence per prefix: first person p001, first deal d001.
+        counter = "seq_" + prefix
+        self.data[counter] = self.data.get(counter, 0) + 1
+        # Keep legacy "seq" at the high-water mark so an older engine
+        # reading this store still issues ids past every existing one.
+        self.data["seq"] = max(self.data.get("seq", 0),
+                               self.data[counter])
+        return f"{prefix}{self.data[counter]:03d}"
 
     # --- identity -------------------------------------------------------
     def find_person(self, name=None, email=None, company=None):

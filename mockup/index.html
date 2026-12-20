@@ -169,6 +169,19 @@
   .roster{font-family:var(--mono);font-size:12.5px;color:var(--muted);
     border:1px dashed var(--rule);border-radius:4px;padding:8px 10px;margin-top:12px;word-break:break-word}
   .roster b{color:var(--red-ink);letter-spacing:.06em}
+  /* ---------- sticky section nav ---------- */
+  nav.sections{position:sticky;top:0;z-index:20;display:flex;gap:4px;align-items:stretch;
+    background:var(--paper);border-bottom:2px solid var(--ink);
+    margin:14px -16px 0;padding:6px 16px;overflow-x:auto;scrollbar-width:none}
+  nav.sections::-webkit-scrollbar{display:none}
+  nav.sections a{display:flex;align-items:center;min-height:48px;padding:6px 12px;white-space:nowrap;
+    color:var(--ink);text-decoration:none;font-weight:600;border:1px solid transparent;border-radius:4px}
+  nav.sections a:hover{border-color:var(--rule);background:var(--paper-2)}
+  nav.sections a .no{font-family:var(--mono);font-size:12px;color:var(--red-ink);margin-right:6px}
+  nav.sections .spacer{flex:1;min-width:8px}
+  #resetBtn{min-height:48px;white-space:nowrap}
+  section[id]{scroll-margin-top:76px}
+  html{scroll-behavior:smooth}
   footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font-size:14px;max-width:80ch}
 
   @media (max-width:860px){
@@ -197,6 +210,7 @@
           Zero forms, one local file.</p>
       </div>
       <span class="sim-badge">Simulated data</span>
+      <button class="btn secondary" id="resetBtn" type="button">Reset mock data</button>
     </div>
 
     <div class="totals" aria-label="Pipeline totals, recomputed from the mock state">
@@ -211,13 +225,22 @@
     </div>
     <p class="truth"><strong>How to read this page:</strong> everything below is a mockup with invented people.
       Totals, queue order and stage moves recompute live from the mock state, but no model ran here and
-      nothing on this page is a measured result.</p>
+      nothing on this page is a measured result. Your mock changes are saved in this browser only, so a
+      refresh keeps them; “Reset mock data” restores the starting ledger.</p>
   </header>
+
+  <nav class="sections" aria-label="Sections">
+    <a href="#sec-intake"><span class="no">1</span>Intake</a>
+    <a href="#sec-ledger"><span class="no">2</span>Ledger</a>
+    <a href="#sec-digest"><span class="no">3</span>Digest</a>
+    <a href="#sec-deals"><span class="no">4</span>Deals</a>
+    <a href="#sec-draft"><span class="no">5</span>Draft</a>
+  </nav>
 
   <div class="grid">
     <div class="col">
 
-      <section class="panel" aria-labelledby="h-intake">
+      <section class="panel" id="sec-intake" aria-labelledby="h-intake">
         <h2 id="h-intake"><span class="no">1</span>Chat intake</h2>
         <p class="hint">Pick a forwarded message, or type your own messy update, then extract.
           The structured event lands in the ledger with its source id and the deal card updates.</p>
@@ -241,7 +264,7 @@
         </div>
       </section>
 
-      <section class="panel" aria-labelledby="h-ledger">
+      <section class="panel" id="sec-ledger" aria-labelledby="h-ledger">
         <h2 id="h-ledger"><span class="no">2</span>Ledger of extracted events</h2>
         <p class="hint">Newest first. The red stamp is the source message id every fact points back to.</p>
         <ol class="ledger" id="ledger"></ol>
@@ -251,7 +274,7 @@
     </div>
     <div class="col">
 
-      <section class="panel" aria-labelledby="h-queue">
+      <section class="panel" id="sec-digest" aria-labelledby="h-queue">
         <h2 id="h-queue"><span class="no">3</span>Morning digest — Sun 20 Dec 2026</h2>
         <p class="needs" id="needsLine" role="status"></p>
         <p class="hint">Overdue first, then due today, then stale deals nobody touched,
@@ -260,7 +283,7 @@
         <p class="clear-line" id="clearLine"></p>
       </section>
 
-      <section aria-labelledby="h-deals">
+      <section id="sec-deals" aria-labelledby="h-deals">
         <h2 id="h-deals" style="font-size:21px;margin-bottom:12px">
           <span class="mono" style="font-size:13px;color:var(--red-ink);margin-right:8px">4</span>Deals</h2>
         <div class="searchrow">
@@ -272,7 +295,7 @@
         <div class="deals" id="deals"></div>
       </section>
 
-      <section class="panel" aria-labelledby="h-draft">
+      <section class="panel" id="sec-draft" aria-labelledby="h-draft">
         <h2 id="h-draft"><span class="no">5</span>Draft follow-up — approval-gated</h2>
         <p class="draft-for">Draft for <strong id="draftFor">—</strong>. Generate it, edit it, then decide.
           The agent never sends; approval only queues it for you.</p>
@@ -335,6 +358,99 @@ var searchQuery = "";
 var msgSeq = 60;      /* next forwarded message id */
 var folioSeq = 0;     /* ledger margin numbers */
 var pendingQuestion = null;
+var INITIAL_DEALS = JSON.stringify(deals);
+var STORE_KEY = "nextaction-mockup-v1";
+
+function saveState(){
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      deals: deals, selectedId: selectedId, undoStack: undoStack,
+      msgSeq: msgSeq, folioSeq: folioSeq, pendingQuestion: pendingQuestion,
+      ledgerHtml: $("ledger").innerHTML,
+      draftText: $("draftText").value,
+      draftState: $("draftState").innerHTML,
+      approveDisabled: $("approveBtn").disabled,
+      searchQuery: searchQuery,
+      intakeStatus: $("intakeStatus").textContent
+    }));
+  } catch (e) { /* storage unavailable: mockup still works for the session */ }
+}
+function loadState(){
+  var raw;
+  try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return false; }
+  if (!raw) return false;
+  try {
+    var s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.deals) || !s.deals.length) return false;
+    deals = s.deals;
+    selectedId = s.selectedId || deals[0].id;
+    undoStack = Array.isArray(s.undoStack) ? s.undoStack : [];
+    msgSeq = s.msgSeq || 60;
+    folioSeq = s.folioSeq || 0;
+    pendingQuestion = s.pendingQuestion || null;
+    searchQuery = s.searchQuery || "";
+    if (s.ledgerHtml){
+      $("ledger").innerHTML = s.ledgerHtml;
+      $("ledgerEmpty").hidden = true;
+    }
+    $("draftText").value = s.draftText || "";
+    $("draftState").innerHTML = s.draftState || "";
+    $("approveBtn").disabled = s.approveDisabled !== false;
+    $("rejectBtn").disabled = s.approveDisabled !== false;
+    $("searchInput").value = searchQuery;
+    if (s.intakeStatus) $("intakeStatus").textContent = s.intakeStatus;
+    if (undoStack.length){
+      $("undoBtn").disabled = false;
+      $("undoBtn").textContent = "Undo: " + undoStack[undoStack.length-1].label;
+    }
+    if (pendingQuestion) showQuestion(pendingQuestion);
+    return true;
+  } catch (e) { return false; }
+}
+function resetMock(){
+  try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+  deals = JSON.parse(INITIAL_DEALS);
+  selectedId = "D02"; undoStack = []; searchQuery = "";
+  msgSeq = 60; folioSeq = 0; pendingQuestion = null;
+  $("ledger").innerHTML = "";
+  $("ledgerEmpty").hidden = false;
+  $("questionBox").hidden = true;
+  $("msgInput").value = ""; delete $("msgInput").dataset.preset;
+  $("searchInput").value = "";
+  $("draftText").value = ""; $("draftState").innerHTML = "";
+  $("approveBtn").disabled = true; $("rejectBtn").disabled = true;
+  $("undoBtn").disabled = true; $("undoBtn").textContent = "Undo last change";
+  $("intakeStatus").textContent = "Mock data reset to the starting ledger.";
+  renderAll(null);
+  saveState();
+}
+function showQuestion(q){
+  var btns = $("questionBtns"); btns.innerHTML = "";
+  if (q.surnameDeal){
+    $("questionText").textContent =
+      "What is Ravi's full name? A surname stops a later message splitting Ravi into two contacts.";
+    $("questionWhy").textContent =
+      "The deal is stored either way. Answering only completes the contact record. Source: " + q.srcId + ".";
+    [["Ravi Menon"], ["Skip for now"]].forEach(function(pair){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn secondary"; b.textContent = pair[0];
+      b.addEventListener("click", function(){ resolveSurname(pair[0]); });
+      btns.appendChild(b);
+    });
+  } else {
+    $("questionText").textContent = "Whose pilot is the $9,500 — Sam Okafor’s or Leo Martin’s?";
+    $("questionWhy").textContent =
+      "One question, then it is stored. Until you answer, the amount is held out of the totals " +
+      "instead of being guessed into the wrong deal. Source: " + q.srcId + ".";
+    [["D04", "Sam Okafor’s pilot"], ["D05", "Leo Martin’s pilot"]].forEach(function(pair){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn secondary"; b.textContent = pair[1];
+      b.addEventListener("click", function(){ resolveQuestion(pair[0]); });
+      btns.appendChild(b);
+    });
+  }
+  $("questionBox").hidden = false;
+}
 
 var PRESETS = [
   {key:"maya", who:"Forwarded · Maya C.",
@@ -539,6 +655,7 @@ function renderDeals(flashId){
 
 function renderAll(flashId){
   renderTotals(); renderDigest(); renderDeals(flashId);
+  saveState();
 }
 
 function openDeal(id, scroll){
@@ -665,6 +782,7 @@ function extract(){
     $("intakeStatus").textContent =
       "Extracted with uncertainty (" + srcId + "). Nothing stored yet — answer the one question below.";
     btns.querySelector("button").focus({preventScroll:true});
+    saveState();
     return;
   }
 
@@ -804,6 +922,7 @@ function generateDraft(){
   $("draftState").innerHTML =
     "Draft ready for <strong>" + esc(d.person) + "</strong>. Edit freely — nothing has been sent.";
   $("draftText").focus();
+  saveState();
 }
 function approveDraft(){
   if (!$("draftText").value.trim()) return;
@@ -812,6 +931,7 @@ function approveDraft(){
   $("draftState").innerHTML =
     '<span class="ok">Approved ✓</span> Queued for owner to send — the agent does not send. ' +
     "It waits in your outbox until you send it yourself.";
+  saveState();
 }
 function rejectDraft(){
   $("draftText").value = "";
@@ -819,11 +939,14 @@ function rejectDraft(){
   $("rejectBtn").disabled = true;
   $("draftState").innerHTML =
     '<span class="no">Rejected.</span> Draft discarded. Nothing was sent, nothing is queued.';
+  saveState();
 }
 
 /* ---------- wire up ---------- */
 buildPresets();
+loadState();
 renderAll(null);
+$("resetBtn").addEventListener("click", resetMock);
 $("extractBtn").addEventListener("click", extract);
 $("msgInput").addEventListener("input", function(){ delete this.dataset.preset; });
 $("genDraftBtn").addEventListener("click", generateDraft);
@@ -835,15 +958,16 @@ $("draftText").addEventListener("input", function(){
     $("draftState").textContent =
       "Edited after approval, so it needs approving again. Nothing has been sent.";
   }
+  saveState();
 });
 $("approveBtn").addEventListener("click", approveDraft);
 $("rejectBtn").addEventListener("click", rejectDraft);
 $("undoBtn").addEventListener("click", undoLast);
 $("searchInput").addEventListener("input", function(){
-  searchQuery = this.value.trim(); renderDeals(null);
+  searchQuery = this.value.trim(); renderDeals(null); saveState();
 });
 $("searchClear").addEventListener("click", function(){
-  searchQuery = ""; $("searchInput").value = ""; renderDeals(null);
+  searchQuery = ""; $("searchInput").value = ""; renderDeals(null); saveState();
   $("searchInput").focus();
 });
 </script>
