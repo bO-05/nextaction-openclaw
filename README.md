@@ -10,7 +10,7 @@ Built for the Workshop Wonders track of the OpenClaw Challenge Round 2, starting
 
 **See it in one minute:** open [mockup/index.html](mockup/index.html) in a browser. Simulated data, labelled on the page. Forward a preset message, answer the one question, read the morning digest, search, undo, approve a draft. Nothing sends.
 
-**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 85 of 85, scorer tests 4 of 4.
+**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 90 of 90, scorer tests 4 of 4.
 
 ## Why
 
@@ -62,11 +62,13 @@ Cron runs via the Gateway, so the Gateway must be configured and running for the
 
 ## Engine CLI
 
-The agent applies each extracted event through the wrapper. You can run the same commands by hand.
+The agent applies each extracted event through the wrapper. You can run the same commands by hand. An event needs `source_msg_id` and `person`; every other field is optional, and an absent field is left unset rather than guessed.
 
 ```bash
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json apply <<'NEXTACTION_EVENT'
-<event-json>
+{"source_msg_id": "m001", "person": "Maya Chen", "company": "Northwind Bakery",
+ "amount": 4500, "stage": "proposal", "next_action": "Send revised quote",
+ "due_date": "2026-12-22"}
 NEXTACTION_EVENT
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json digest --today <YYYY-MM-DD>
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json search --format md -- '<partial-name>'
@@ -92,7 +94,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 90.91% at $0.003690, batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 85 of 85 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20 and twenty-one more from a second review on 2026-12-21 (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the fixes for both are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 90 of 90 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20 and twenty-one more from a second review on 2026-12-21 (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the fixes for both are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a self-contained interactive mockup with simulated data, labelled as simulated on the page. Open it in a browser. No model runs in it and nothing on the page is a measured result.
 

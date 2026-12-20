@@ -547,7 +547,7 @@ class TestDigestSearchUndo(unittest.TestCase):
         md = s.digest_markdown("2026-12-21", stale_days=14)
         for needle in ("Morning digest, 21 Dec", "Needs you: 1 overdue",
                        "Overdue (1)", "Due today (1)", "Stale",
-                       "Clear: unscheduled deals, questions waiting"):
+                       "Clear: due in the next 7 days, unscheduled deals, questions waiting"):
             self.assertIn(needle, md)
 
     def test_digest_legacy_store_without_touch_is_stale(self):
@@ -1116,3 +1116,54 @@ class TestOwnerFacingWording(unittest.TestCase):
         self.assertIn("3d overdue", q)
         self.assertIn("No contact matches", s.search_markdown("zzz"))
         self.assertIn("Maya Chen", s.search_markdown("may"))
+
+
+class TestRealUserQA(unittest.TestCase):
+    """Flaws found using the app as a first-time owner, 2026-12-21."""
+
+    def test_digest_needs_line_counts_unscheduled_and_grammar(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "amount": 4500})
+        md = s.digest_markdown("2026-12-21")
+        self.assertIn("Needs you: 1 with no due date.", md)
+        self.assertNotIn("Nothing needs you", md)
+        self.assertIn("across 1 deal.", md)
+
+    def test_export_unset_amount_and_no_empty_table(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Bob"})
+        md = s.export_markdown("2026-12-21")
+        self.assertIn("amount not set", md)
+        self.assertNotIn("USD 0", md)
+        self.assertNotIn("| Due |", md)
+
+    def test_corrupt_store_plain_error(self):
+        import tempfile, os
+        fd, path = tempfile.mkstemp(suffix=".json")
+        os.write(fd, b"garbage{"); os.close(fd)
+        try:
+            with self.assertRaises(ValueError) as cm:
+                Store(path)
+            self.assertIn("not readable JSON", str(cm.exception))
+            self.assertIn("nothing was changed", str(cm.exception))
+        finally:
+            os.unlink(path)
+
+    def test_digest_shows_due_tomorrow(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "amount": 4500, "next_action": "Send quote",
+                       "due_date": "2026-12-22"})
+        d = s.digest("2026-12-21")
+        self.assertEqual(len(d["due_soon"]), 1)
+        md = s.digest_markdown("2026-12-21")
+        self.assertIn("Due in the next 7 days (1)", md)
+        self.assertIn("Maya Chen", md)
+
+    def test_totals_markdown_and_apply_today(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "amount": 4500}, today="2026-12-01")
+        self.assertIn("across 1 deal.", s.totals_markdown())
+        self.assertEqual(s.data["deals"][0]["last_touched"], "2026-12-01")

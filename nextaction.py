@@ -201,8 +201,14 @@ class Store:
             self._load()
 
     def _load(self):
-        with open(self.path) as f:
-            data = json.load(f)
+        try:
+            with open(self.path) as f:
+                data = json.load(f)
+        except json.JSONDecodeError:
+            raise ValueError(
+                "the store file is not readable JSON, so nothing was "
+                "changed; restore it from a backup or move it aside to "
+                "start a fresh store")
         if not isinstance(data, dict):
             raise ValueError("store file is not a JSON object")
         for key, default in (("people", []), ("deals", []),
@@ -949,6 +955,22 @@ class Store:
                 bucket["lost"] += amt
         return t
 
+    def totals_markdown(self):
+        t = self.totals()
+        if len(t["by_currency"]) > 1:
+            lines = [f"Open ({cur}): {b['open_pipeline']:,.0f}. "
+                     f"Won: {b['won']:,.0f}. Lost: {b['lost']:,.0f}."
+                     for cur, b in sorted(t["by_currency"].items())]
+            lines.append(f"Open deals: {t['open_deals']}.")
+            return "\n".join(lines) + "\n"
+        cur = next(iter(t["by_currency"]), "USD")
+        sym = "$" if cur == "USD" else cur + " "
+        return (f"Open: {sym}{t['open_pipeline']:,.0f} across "
+                f"{t['open_deals']} deal"
+                + ("" if t['open_deals'] == 1 else "s")
+                + f". Won: {sym}{t['won']:,.0f}. "
+                f"Lost: {sym}{t['lost']:,.0f}.\n")
+
     def queue(self, today):
         """Ranked follow-ups: overdue first (most days, then amount),
         then due today, then upcoming by date. Terminal deals excluded."""
@@ -1008,6 +1030,9 @@ class Store:
         rows = self.queue(today)
         overdue = [r for r in rows if r["days_overdue"] > 0]
         due_today = [r for r in rows if r["days_overdue"] == 0]
+        # Due within the next week: a deal due tomorrow must be visible
+        # in the morning view, not hidden behind "nothing needs you".
+        due_soon = [r for r in rows if -7 <= r["days_overdue"] < 0]
         listed = {r["deal_id"] for r in overdue + due_today}
         stale = []
         for d in self.data["deals"]:
@@ -1020,11 +1045,17 @@ class Store:
         stale.sort(key=lambda r: (-(r["amount"] or 0), r["person"]))
         # Sections partition the open deals: a stale unscheduled deal
         # appears under Stale only, never double-listed.
-        shown = listed | {r["deal_id"] for r in stale}
+        # Stale wins over due-soon: untouched for weeks needs the owner
+        # even if a date is coming up.
+        due_soon = [r for r in due_soon
+                    if r["deal_id"] not in {x["deal_id"] for x in stale}]
+        shown = listed | {r["deal_id"] for r in stale} \
+            | {r["deal_id"] for r in due_soon}
         unscheduled = [r for r in self.unscheduled()
                        if r["deal_id"] not in shown]
         return {"date": today.isoformat(), "stale_days": stale_days,
                 "overdue": overdue, "due_today": due_today,
+                "due_soon": due_soon,
                 "stale": stale, "unscheduled": unscheduled,
                 "questions": self.data["questions"],
                 "totals": self.totals()}
@@ -1044,7 +1075,8 @@ class Store:
             return d.strftime("%d %b") if d else iso
         d = self.digest(today, stale_days)
         t = d["totals"]
-        need = len(d["overdue"]) + len(d["due_today"])
+        need = (len(d["overdue"]) + len(d["due_today"])
+                + len(d["stale"]) + len(d["unscheduled"]))
         lines = [f"# Morning digest, {short_date(d['date'])}", ""]
         if need or d["questions"]:
             bits = []
@@ -1052,6 +1084,10 @@ class Store:
                 bits.append(f"{len(d['overdue'])} overdue")
             if d["due_today"]:
                 bits.append(f"{len(d['due_today'])} due today")
+            if d["stale"]:
+                bits.append(f"{len(d['stale'])} stale")
+            if d["unscheduled"]:
+                bits.append(f"{len(d['unscheduled'])} with no due date")
             if d["questions"]:
                 bits.append(f"{len(d['questions'])} question"
                             + ("s" if len(d["questions"]) != 1 else "")
@@ -1068,7 +1104,9 @@ class Store:
             cur = next(iter(t["by_currency"]), "USD")
             sym = "$" if cur == "USD" else cur + " "
             lines.append(f"Open: {sym}{t['open_pipeline']:,.0f} across "
-                         f"{t['open_deals']} deals. Won: "
+                         f"{t['open_deals']} deal"
+                         + ("" if t['open_deals'] == 1 else "s")
+                         + f". Won: "
                          f"{sym}{t['won']:,.0f}. Lost: {sym}{t['lost']:,.0f}.")
         clear = []
         def section(title, rows, note, clear_label=None):
@@ -1090,6 +1128,9 @@ class Store:
                 lambda r: f" (was due {short_date(r['due_date'])}, "
                           f"{r['days_overdue']}d late)")
         section("Due today", d["due_today"], lambda r: "")
+        section("Due in the next 7 days", d.get("due_soon", []),
+                lambda r: f" (due {short_date(r['due_date'])})",
+                clear_label="due in the next 7 days")
         section(f"Stale, no touch in {stale_days}+ days", d["stale"],
                 lambda r: " (never touched on record)"
                 if r["days_since_touch"] is None
@@ -1318,14 +1359,18 @@ class Store:
             cur = next(iter(t["by_currency"]), "USD")
             sym = "$" if cur == "USD" else cur + " "
             lines.append(f"Open: {sym}{t['open_pipeline']:,.0f} across "
-                         f"{t['open_deals']} deals. Won: "
+                         f"{t['open_deals']} deal"
+                         + ("" if t['open_deals'] == 1 else "s")
+                         + f". Won: "
                          f"{sym}{t['won']:,.0f}. Lost: {sym}{t['lost']:,.0f}.")
-        lines += ["", "| Person | Company | Stage | Amount | Next action | Due |",
-                  "|---|---|---|---|---|---|"]
-        for r in self.queue(today):
+        dated = self.queue(today)
+        if dated:
+            lines += ["", "| Person | Company | Stage | Amount | Next action | Due |",
+                      "|---|---|---|---|---|---|"]
+        for r in dated:
             flag = f" ({r['days_overdue']}d overdue)" if r["days_overdue"] > 0 else ""
             lines.append(f"| {esc(r['person'])} | {esc(r['company'])} | {r['stage']} | "
-                         f"{r['currency']} {(r['amount'] or 0):,.0f} | {esc(r['next_action'])} | "
+                         f"{'amount not set' if r['amount'] is None else r['currency'] + ' ' + format(r['amount'], ',.0f')} | {esc(r['next_action'])} | "
                          f"{r['due_date']}{flag} |")
         unscheduled = self.unscheduled()
         if unscheduled:
@@ -1334,7 +1379,7 @@ class Store:
                       "|---|---|---|---|---|"]
             for r in unscheduled:
                 lines.append(f"| {esc(r['person'])} | {esc(r['company'])} | "
-                             f"{r['stage']} | {r['currency']} {(r['amount'] or 0):,.0f} | "
+                             f"{r['stage']} | {'amount not set' if r['amount'] is None else r['currency'] + ' ' + format(r['amount'], ',.0f')} | "
                              f"{esc(r['next_action'])} |")
         if self.data["questions"]:
             lines += ["", "## Needs your answer"] + \
@@ -1347,7 +1392,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="nextaction")
     ap.add_argument("--store", default="nextaction-store.json")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("apply", help="apply one event JSON from stdin")
+    ap_apply = sub.add_parser("apply", help="apply one event JSON from stdin")
+    ap_apply.add_argument("--today", default=None,
+                          help="date the message arrived, YYYY-MM-DD; "
+                               "defaults to today")
     q = sub.add_parser("queue", help="ranked follow-ups")
     q.add_argument("--today", default=date.today().isoformat())
     q.add_argument("--format", choices=["json", "md"], default="json")
@@ -1359,10 +1407,12 @@ def main(argv=None):
     se.add_argument("query", nargs="+")
     se.add_argument("--format", choices=["json", "md"], default="json")
     sub.add_parser("undo", help="undo the last apply or delete")
-    sub.add_parser("totals")
+    to = sub.add_parser("totals")
+    to.add_argument("--format", choices=["json", "md"], default="json")
     ro = sub.add_parser("roster", help="compact known-contacts list for intake")
     ro.add_argument("--limit", type=int, default=50)
-    sub.add_parser("questions")
+    qu = sub.add_parser("questions")
+    qu.add_argument("--format", choices=["json", "md"], default="json")
     e = sub.add_parser("export"); e.add_argument("--format", choices=["csv", "md"], default="md")
     e.add_argument("--today", default=date.today().isoformat())
     dl = sub.add_parser("delete")
@@ -1380,7 +1430,7 @@ def main(argv=None):
                     "that update was not readable JSON, so nothing was "
                     f"stored ({exc.msg} at line {exc.lineno})"}))
                 return 2
-            result = store.apply_event(ev)
+            result = store.apply_event(ev, today=a.today)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         if a.cmd == "queue":
@@ -1409,11 +1459,24 @@ def main(argv=None):
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "totals":
-            print(json.dumps(store.totals()))
+            if a.format == "md":
+                sys.stdout.write(store.totals_markdown())
+            else:
+                print(json.dumps(store.totals()))
         elif a.cmd == "roster":
             print(json.dumps(store.roster(a.limit)))
         elif a.cmd == "questions":
-            print(json.dumps(store.data["questions"], indent=1))
+            if a.format == "md":
+                qs = store.data["questions"]
+                if qs:
+                    print(f"{len(qs)} question"
+                          + ("s" if len(qs) != 1 else "") + " waiting:")
+                    for q in qs:
+                        print(f"- {q['question']}")
+                else:
+                    print("No questions waiting. Nothing is held back.")
+            else:
+                print(json.dumps(store.data["questions"], indent=1))
         elif a.cmd == "export":
             sys.stdout.write(store.export_csv() if a.format == "csv"
                              else store.export_markdown(a.today))

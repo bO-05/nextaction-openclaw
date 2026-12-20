@@ -580,7 +580,7 @@ function buildPresets(){
       $("msgInput").value = p.text;
       $("msgInput").dataset.preset = p.key;
       $("intakeStatus").textContent = "Loaded. Press “Extract → ledger”.";
-      $("extractBtn").focus();
+      $("extractBtn").focus({preventScroll:true});
     });
     box.appendChild(b);
   });
@@ -664,7 +664,7 @@ function extract(){
     $("questionBox").hidden = false;
     $("intakeStatus").textContent =
       "Extracted with uncertainty (" + srcId + "). Nothing stored yet — answer the one question below.";
-    btns.querySelector("button").focus();
+    btns.querySelector("button").focus({preventScroll:true});
     return;
   }
 
@@ -690,7 +690,7 @@ function extract(){
     $("questionBox").hidden = false;
     $("intakeStatus").textContent = "Entered as " + srcId + ". One full-name question below.";
     renderAll(nd.id);
-    sb.querySelector("button").focus();
+    sb.querySelector("button").focus({preventScroll:true});
     return;
   }
   if (preset){
@@ -707,8 +707,22 @@ function extract(){
   }
 
   /* typed message */
-  snapshot("extract " + srcId);
   var parsed = parseTyped(text);
+  if (/\$-/.test(text) || /-\$/.test(text)){
+    $("intakeStatus").textContent =
+      "That amount came through negative, so nothing was stored. " +
+      "Confirm the amount and extract again.";
+    $("msgInput").focus();
+    return;
+  }
+  if (!parsed.deal && parsed.amount === null){
+    $("intakeStatus").textContent =
+      "I could not tell who this is about or find an amount, so nothing " +
+      "was stored. Add a name or an amount and extract again.";
+    $("msgInput").focus();
+    return;
+  }
+  snapshot("extract " + srcId);
   if (parsed.deal){
     var td = parsed.deal;
     if (parsed.amount !== null) td.amount = parsed.amount;
@@ -784,7 +798,7 @@ function generateDraft(){
   $("draftText").value =
     "Hi " + first + ",\n\n" + opener + " Next step on my side: " + d.next.toLowerCase() +
     (d.amount !== null ? ", at the " + money(d.amount) + " we discussed" : "") +
-    ". Does that still work on your end, or has anything changed?\n\nThanks,\nGilang";
+    ". Does that still work on your end, or has anything changed?\n\nThanks,\n[your name]";
   $("approveBtn").disabled = false;
   $("rejectBtn").disabled = false;
   $("draftState").innerHTML =
@@ -813,6 +827,15 @@ renderAll(null);
 $("extractBtn").addEventListener("click", extract);
 $("msgInput").addEventListener("input", function(){ delete this.dataset.preset; });
 $("genDraftBtn").addEventListener("click", generateDraft);
+$("draftText").addEventListener("input", function(){
+  if ($("approveBtn").disabled && this.value.trim() &&
+      /Approved/.test($("draftState").textContent)){
+    $("approveBtn").disabled = false;
+    $("rejectBtn").disabled = false;
+    $("draftState").textContent =
+      "Edited after approval, so it needs approving again. Nothing has been sent.";
+  }
+});
 $("approveBtn").addEventListener("click", approveDraft);
 $("rejectBtn").addEventListener("click", rejectDraft);
 $("undoBtn").addEventListener("click", undoLast);
