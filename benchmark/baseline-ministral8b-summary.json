@@ -1,0 +1,136 @@
+{
+ "method": "one call, all 60 messages in one prompt, plain generic prompt, no extraction contract, no engine, temperature 0, no JSON response format",
+ "model": "ministral-8b-2512",
+ "seconds": 12.74,
+ "usage": {
+  "prompt_tokens": 4411,
+  "total_tokens": 5208,
+  "completion_tokens": 797,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 0
+  },
+  "service_tier": "standard"
+ },
+ "cost_usd_list_price": 0.000781,
+ "table_rows": 10,
+ "rows": [
+  {
+   "person": "Maya Chen",
+   "company": "Northwind Bakery",
+   "stage": "negotiation",
+   "amount": 4500.0,
+   "next_action": "Send revised quote",
+   "due_date": "2026-12-18"
+  },
+  {
+   "person": "Jonah Park",
+   "company": "Park Dental",
+   "stage": "qualified",
+   "amount": 8000.0,
+   "next_action": "Demo call (prepared)",
+   "due_date": "2026-12-22"
+  },
+  {
+   "person": "Priya Nair",
+   "company": "Nair Logistics",
+   "stage": "negotiation",
+   "amount": 15000.0,
+   "next_action": "Return contract redlines",
+   "due_date": "2026-12-21"
+  },
+  {
+   "person": "Sam Ortiz",
+   "company": "Ortiz Fitness",
+   "stage": "proposal",
+   "amount": 6000.0,
+   "next_action": "Follow-up (overdue)",
+   "due_date": "2026-12-15"
+  },
+  {
+   "person": "Lena Hoffmann",
+   "company": "Hoffmann Legal",
+   "stage": "discovery",
+   "amount": 9500.0,
+   "next_action": "Intro call",
+   "due_date": "2026-12-23"
+  },
+  {
+   "person": "Omar Haddad",
+   "company": "Haddad Foods",
+   "stage": "proposal",
+   "amount": 7200.0,
+   "next_action": "Send sample import file",
+   "due_date": "2026-12-21"
+  },
+  {
+   "person": "Nina Petrova",
+   "company": "Petrova Studio",
+   "stage": "discovery",
+   "amount": 3800.0,
+   "next_action": "Portfolio review call",
+   "due_date": "2026-12-22"
+  },
+  {
+   "person": "Tom Becker",
+   "company": "Becker Plumbing",
+   "stage": "negotiation",
+   "amount": 11000.0,
+   "next_action": "Owner approval call",
+   "due_date": "2026-12-20"
+  },
+  {
+   "person": "Aisha Rahman",
+   "company": "Rahman Clinics",
+   "stage": "proposal",
+   "amount": 13500.0,
+   "next_action": "Return security questionnaire",
+   "due_date": "2026-12-19"
+  },
+  {
+   "person": "Leo Martins",
+   "company": "Martins Coffee",
+   "stage": "proposal",
+   "amount": 5400.0,
+   "next_action": "Tasting + pricing",
+   "due_date": "2026-12-27"
+  }
+ ],
+ "scorable_fields": [
+  "entity",
+  "stage",
+  "next_action",
+  "date",
+  "amount"
+ ],
+ "entity_accuracy": 0.8333,
+ "stage_accuracy": 0.5833,
+ "next_action_accuracy": 0.75,
+ "date_accuracy": 0.8333,
+ "amount_accuracy": 0.8333,
+ "core_accuracy": 0.75,
+ "duplicate_people": 0,
+ "extra_rows": 0,
+ "sourced_fact_rate": 0.0,
+ "stated_totals": {
+  "open": 68400,
+  "won": 4000,
+  "lost": 2500
+ },
+ "expected_totals": {
+  "open": 83900,
+  "won": 4000,
+  "lost": 2500
+ },
+ "table_row_amount_sum_open": 83900.0,
+ "misses": [
+  "D01 Maya Chen: stage got 'negotiation' want 'proposal'",
+  "D04 Sam Ortiz: next_action got 'Follow-up (overdue)' want 'Follow up on proposal'",
+  "D06 David Okafor: no table row",
+  "D07 Grace Liu: no table row",
+  "D08 Omar Haddad: stage got 'proposal' want 'qualified'",
+  "D12 Leo Martins: stage got 'proposal' want 'qualified'"
+ ]
+}

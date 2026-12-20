@@ -1,0 +1,15 @@
+{
+ "model": "ministral-8b-2512",
+ "batch_size": 10,
+ "messages": 60,
+ "events": 60,
+ "prompt_tokens": 12484,
+ "completion_tokens": 4422,
+ "seconds": 60.24,
+ "list_price_usd_per_1m": [
+  0.15,
+  0.15
+ ],
+ "cost_usd_list_price": 0.002536,
+ "cost_per_message_usd": 4.2e-05
+}

@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Scorer sanity tests: perfect input scores 100, degraded input drops.
+
+These test the scorer and engine together. They measure no model.
+Run: python3 -m unittest test_score (from this folder)
+"""
+import copy, json, os, unittest
+
+import score as scorer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXPECTED = json.load(open(os.path.join(
+    HERE, "..", "..", "..", "fixture", "expected.json")))
+
+
+class TestScorer(unittest.TestCase):
+    def test_perfect_input_scores_100(self):
+        r = scorer.score(scorer.expected_events(EXPECTED), EXPECTED)
+        self.assertEqual(r["core_accuracy"], 1.0)
+        for k in ("entity", "stage", "next_action", "date", "amount"):
+            self.assertEqual(r[f"{k}_accuracy"], 1.0, k)
+        self.assertEqual(r["alias_merge_rate"], 1.0)
+        self.assertEqual(r["duplicate_people"], 0)
+        self.assertEqual(r["false_alarms"], 0)
+        self.assertEqual(r["sourced_fact_rate"], 1.0)
+        self.assertEqual(r["misses"], [])
+        self.assertEqual(r["totals"]["open_pipeline"], 83900)
+        self.assertEqual(r["totals"]["won"], 4000)
+        self.assertEqual(r["totals"]["lost"], 2500)
+
+    def test_degraded_input_drops(self):
+        events = copy.deepcopy(scorer.expected_events(EXPECTED))
+        # Drop one whole deal (D09 Nina Petrova).
+        events = [e for e in events if "Petrova" not in (e.get("company") or "")]
+        for e in events:
+            if e["source_msg_id"] == "exp-D01-final":
+                e["stage"] = "qualified"          # wrong stage
+                e["due_date"] = "2026-12-25"      # wrong date
+            if e["source_msg_id"] == "exp-D02-final":
+                e["next_action"] = "Send invoice"  # wrong next action
+            if e["source_msg_id"] == "exp-D03-final":
+                e.pop("source_msg_id")            # unsourced, rejected
+        # A duplicate person under an unconfirmed near-name, extra deal.
+        events.append({"source_msg_id": "bad-1", "person": "Leo Martens",
+                       "company": "Martins Coffee", "deal_title": "Loyalty program",
+                       "amount": 5400, "stage": "qualified"})
+        r = scorer.score(events, EXPECTED)
+        self.assertLess(r["core_accuracy"], 1.0)
+        self.assertLess(r["entity_accuracy"], 1.0)
+        self.assertLess(r["stage_accuracy"], 1.0)
+        self.assertLess(r["date_accuracy"], 1.0)
+        self.assertLess(r["next_action_accuracy"], 1.0)
+        self.assertGreaterEqual(r["duplicate_people"], 1)
+        self.assertGreaterEqual(r["rejected_events"], 1)
+        self.assertGreater(r["false_alarms"], 0)
+        self.assertTrue(r["misses"])
+
+
+if __name__ == "__main__":
+    unittest.main()

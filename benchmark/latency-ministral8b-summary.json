@@ -1,0 +1,108 @@
+{
+ "model": "ministral-8b-2512",
+ "method": "one call per message, EXTRACTION.md contract as in run_extraction.py, temperature 0, JSON object wrapper",
+ "message_ids": [
+  "m001",
+  "m014",
+  "m028",
+  "m042",
+  "m058"
+ ],
+ "calls": [
+  {
+   "message_id": "m001",
+   "seconds": 3.061,
+   "usage": {
+    "prompt_tokens": 1574,
+    "total_tokens": 1669,
+    "completion_tokens": 95,
+    "prompt_tokens_details": {
+     "cached_tokens": 1380
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "service_tier": "standard"
+   },
+   "cost_usd_list_price": 0.00025,
+   "content": "{\n  \"events\": [\n    {\n      \"source_msg_id\": \"m001\",\n      \"person\": \"Maya Chen\",\n      \"company\": \"Northwind Bakery\",\n      \"deal_title\": \"Website Redesign\",\n      \"amount\": 3000,\n      \"stage\": \"discovery\",\n      \"uncertain_fields\": [\"amount\"],\n      \"confidence\": 0.85\n    }\n  ]\n}"
+  },
+  {
+   "message_id": "m014",
+   "seconds": 2.551,
+   "usage": {
+    "prompt_tokens": 1576,
+    "total_tokens": 1672,
+    "completion_tokens": 96,
+    "prompt_tokens_details": {
+     "cached_tokens": 1508
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "service_tier": "standard"
+   },
+   "cost_usd_list_price": 0.000251,
+   "content": "{\n  \"events\": [\n    {\n      \"source_msg_id\": \"m014\",\n      \"person\": \"Priya Nair\",\n      \"email\": \"priya@nairlogistics.example\",\n      \"next_action\": \"Send contract redlines\",\n      \"due_date\": \"2026-12-21\",\n      \"correction\": true,\n      \"confidence\": 0.95\n    }\n  ]\n}"
+  },
+  {
+   "message_id": "m028",
+   "seconds": 2.159,
+   "usage": {
+    "prompt_tokens": 1564,
+    "total_tokens": 1674,
+    "completion_tokens": 110,
+    "prompt_tokens_details": {
+     "cached_tokens": 1380
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "service_tier": "standard"
+   },
+   "cost_usd_list_price": 0.000251,
+   "content": "{\n  \"events\": [\n    {\n      \"source_msg_id\": \"m028\",\n      \"person\": \"David Okafor\",\n      \"email\": \"david@okaforrealty.example\",\n      \"deal_title\": \"Signed Agreement\",\n      \"amount\": 4000,\n      \"stage\": \"won\",\n      \"next_action\": \"Kickoff after holidays\",\n      \"uncertain_fields\": [\"due_date\"],\n      \"confidence\": 0.85\n    }\n  ]\n}"
+  },
+  {
+   "message_id": "m042",
+   "seconds": 1.344,
+   "usage": {
+    "prompt_tokens": 1560,
+    "total_tokens": 1566,
+    "completion_tokens": 6,
+    "prompt_tokens_details": {
+     "cached_tokens": 1380
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "service_tier": "standard"
+   },
+   "cost_usd_list_price": 0.000235,
+   "content": "{\"events\": []}"
+  },
+  {
+   "message_id": "m058",
+   "seconds": 2.568,
+   "usage": {
+    "prompt_tokens": 1566,
+    "total_tokens": 1673,
+    "completion_tokens": 107,
+    "prompt_tokens_details": {
+     "cached_tokens": 1380
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "service_tier": "standard"
+   },
+   "cost_usd_list_price": 0.000251,
+   "content": "{\n  \"events\": [\n    {\n      \"source_msg_id\": \"m058\",\n      \"person\": \"Leo Martins\",\n      \"email\": \"leo@martinscoffee.example\",\n      \"company\": \"Martins Coffee\",\n      \"next_action\": \"Schedule pricing discussion and tasting\",\n      \"due_date\": \"2026-12-27\",\n      \"uncertain_fields\": [\"stage\"],\n      \"confidence\": 0.85\n    }\n  ]\n}"
+  }
+ ],
+ "median_seconds": 2.551,
+ "min_seconds": 1.344,
+ "max_seconds": 3.061,
+ "total_cost_usd_list_price": 0.001238,
+ "mean_cost_per_message_usd": 0.000248
+}

@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Score extracted events against fixture ground truth.
+
+Applies events to a fresh in-memory engine store, then compares the final
+state with expected.json. Metrics, each over all expected deals so missing
+deals count against the score:
+
+- entity: person (canonical name or a listed alias) and company both match
+- stage / date / amount: exact match (null due date must stay null)
+- next_action: normalized token overlap (Jaccard) >= 0.5, null matches null.
+  This is a deterministic stand-in for semantic judging; a human or judge
+  model pass can replace it, and the threshold is printed with results.
+- duplicate merges: aliases from expected.json that resolve to the same
+  stored person as the canonical name; duplicate_people counts stored
+  people beyond the matched expected persons
+- false alarms: queued questions + rejected events + unmatched extra deals
+- sourced-fact rate: stored facts carrying a source_msg_id / all facts
+
+Feeding expected events back in must score 100 percent. That checks the
+scorer, not any model. No model accuracy is claimed by this script.
+"""
+import argparse, importlib.util, json, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_engine():
+    # Explicit path load: scripts/nextaction.py is the CLI wrapper, so a
+    # plain `import nextaction` from this folder would run the wrapper.
+    for cand in (os.environ.get("NEXTACTION_ENGINE"),
+                 os.path.join(HERE, "..", "..", "..", "nextaction.py"),
+                 os.path.join(HERE, "..", "nextaction.py"),
+                 os.path.join(os.getcwd(), "nextaction.py")):
+        if cand and os.path.isfile(cand):
+            spec = importlib.util.spec_from_file_location(
+                "nextaction_engine", os.path.abspath(cand))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    sys.exit("nextaction engine not found; set NEXTACTION_ENGINE to its path")
+
+
+_engine = _load_engine()
+Store, norm = _engine.Store, _engine.norm
+
+
+def expected_events(expected):
+    """Perfect-input events built from ground truth, for scorer sanity."""
+    events = []
+    for d in expected["deals"]:
+        for i, amt in enumerate(d.get("amount_history") or [d["amount"]]):
+            ev = {"source_msg_id": f"exp-{d['deal_id']}-{i}",
+                  "person": d["person"], "company": d["company"],
+                  "deal_title": d["title"], "amount": amt}
+            if i == 0 and d.get("aliases"):
+                # Confirmed aliases, as extraction or one owner answer
+                # would supply; unconfirmed near-names stay separate.
+                ev["aliases"] = d["aliases"]
+            events.append(ev)
+        # Alias events exercise duplicate merging.
+        for alias in d.get("aliases") or []:
+            events.append({"source_msg_id": f"exp-{d['deal_id']}-alias",
+                           "person": alias, "company": d["company"],
+                           "deal_title": d["title"]})
+        final = {"source_msg_id": f"exp-{d['deal_id']}-final",
+                 "person": d["person"], "company": d["company"],
+                 "deal_title": d["title"], "stage": d["stage"],
+                 "correction": True}
+        if d.get("next_action"):
+            final["next_action"] = d["next_action"]
+        if d.get("due_date"):
+            final["due_date"] = d["due_date"]
+        if d.get("lost_reason"):
+            final["lost_reason"] = d["lost_reason"]
+        events.append(final)
+    return events
+
+
+def _tokens(s):
+    return set(norm(s).split())
+
+
+def _next_action_match(got, want):
+    if want is None:
+        return got is None
+    if not got:
+        return False
+    a, b = _tokens(got), _tokens(want)
+    return len(a & b) / max(1, len(a | b)) >= 0.5
+
+
+def score(events, expected):
+    store = Store()
+    rejected = 0
+    for ev in events:
+        if not store.apply_event(ev).get("ok"):
+            rejected += 1
+    people = {p["id"]: p for p in store.data["people"]}
+    deals = store.data["deals"]
+
+    def names_of(person):
+        return {norm(person["name"])} | {norm(a) for a in person["aliases"]}
+
+    hits = {"entity": 0, "stage": 0, "next_action": 0, "date": 0, "amount": 0}
+    matched_deal_ids, matched_person_ids, misses = set(), set(), []
+    alias_total = alias_merged = 0
+    for want in expected["deals"]:
+        want_names = {norm(want["person"])} | {norm(a) for a in want.get("aliases") or []}
+        deal = next((d for d in deals
+                     if d["id"] not in matched_deal_ids
+                     and names_of(people[d["person_id"]]) & want_names
+                     and norm(people[d["person_id"]].get("company")) == norm(want["company"])),
+                    None)
+        if deal is None:
+            misses.append(f"{want['deal_id']} {want['person']}: no matching deal")
+            alias_total += len(want.get("aliases") or [])
+            continue
+        matched_deal_ids.add(deal["id"])
+        person = people[deal["person_id"]]
+        matched_person_ids.add(person["id"])
+        hits["entity"] += 1
+        for key, ok in [
+                ("stage", deal["stage"] == want["stage"]),
+                ("next_action", _next_action_match(deal["next_action"], want.get("next_action"))),
+                ("date", deal["due_date"] == want.get("due_date")),
+                ("amount", deal["amount"] == want["amount"])]:
+            hits[key] += bool(ok)
+            if not ok:
+                misses.append(f"{want['deal_id']} {want['person']}: {key} "
+                              f"got {deal.get(key if key != 'date' else 'due_date')!r} "
+                              f"want {want.get(key if key != 'date' else 'due_date')!r}")
+        for alias in want.get("aliases") or []:
+            alias_total += 1
+            alias_merged += norm(alias) in names_of(person)
+
+    n = len(expected["deals"])
+    facts = [f for d in deals for f in d["facts"]]
+    extra_deals = len(deals) - len(matched_deal_ids)
+    questions = len(store.data["questions"])
+    result = {
+        "expected_deals": n, "events": len(events),
+        **{f"{k}_accuracy": round(v / n, 4) for k, v in hits.items()},
+        "core_accuracy": round(sum(hits[k] for k in
+                                   ("entity", "stage", "next_action", "date")) / (4 * n), 4),
+        "alias_merge_rate": round(alias_merged / alias_total, 4) if alias_total else 1.0,
+        "aliases_merged": f"{alias_merged}/{alias_total}",
+        "duplicate_people": len(people) - len(matched_person_ids),
+        "extra_deals": extra_deals,
+        "queued_questions": questions,
+        "rejected_events": rejected,
+        "false_alarms": questions + rejected + extra_deals,
+        "sourced_fact_rate": round(
+            sum(1 for f in facts if f.get("source_msg_id")) / len(facts), 4) if facts else 0.0,
+        "facts": len(facts),
+        "totals": store.totals(),
+        "misses": misses,
+    }
+    return result
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="score")
+    ap.add_argument("events", nargs="?", help="JSON list of events, or {events: [...]}")
+    ap.add_argument("--expected", default=os.path.join(
+        HERE, "..", "..", "..", "fixture", "expected.json"))
+    ap.add_argument("--perfect", action="store_true",
+                    help="score ground-truth events (scorer sanity, not a model)")
+    a = ap.parse_args(argv)
+    with open(a.expected) as f:
+        expected = json.load(f)
+    if a.perfect:
+        events = expected_events(expected)
+    else:
+        with open(a.events) as f:
+            data = json.load(f)
+        events = data["events"] if isinstance(data, dict) else data
+    print(json.dumps(score(events, expected), indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<!--
+  NextAction mockup — piece 5, simulated data only.
+  Signature detail: the margin folio. Every extracted fact is entered like a
+  ledger line, numbered in the left margin (folio №) and stamped with its
+  source message id in red pencil, so provenance is visible at a glance.
+  Totals sit under a double rule, the way a bookkeeper closes a column.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NextAction — chat-first CRM mockup</title>
+<style>
+  :root{
+    --paper:#f6f0e2; --paper-2:#efe6d2; --card:#fbf7ec;
+    --ink:#211a10; --muted:#57503e; --rule:#c9bb9c; --rule-soft:#ddd0b2;
+    --red:#8f2a1c; --red-ink:#7c2317; --green:#2e5b34; --amber:#7a5200;
+    --focus:#8f2a1c;
+    --serif:Georgia,"Iowan Old Style","Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink); font-family:var(--sans); font-size:16px; line-height:1.5;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 31px, rgba(160,140,95,.14) 31px 32px),
+      var(--paper);
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+  button{font:inherit;cursor:pointer;min-height:48px}
+  button:focus-visible,textarea:focus-visible,a:focus-visible,[tabindex]:focus-visible{
+    outline:3px solid var(--focus);outline-offset:2px}
+  h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0}
+  .mono{font-family:var(--mono)}
+
+  /* ---------- header / totals ledger ---------- */
+  header.top{border-bottom:3px double var(--ink);padding-bottom:14px}
+  .brandrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:baseline;justify-content:space-between}
+  h1{font-size:34px;letter-spacing:.01em}
+  h1 .next{color:var(--red-ink)}
+  .tagline{color:var(--muted);margin:2px 0 0;max-width:62ch}
+  .sim-badge{
+    font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--red-ink);border:2px solid var(--red);border-radius:3px;padding:6px 10px;
+    transform:rotate(-1.5deg);background:rgba(251,247,236,.7);white-space:nowrap}
+  .totals{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:16px;
+    border-top:1px solid var(--ink);border-bottom:3px double var(--ink)}
+  .total{padding:10px 14px 12px;border-left:1px solid var(--rule)}
+  .total:first-child{border-left:none;padding-left:2px}
+  .total .label{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .total .value{font-family:var(--mono);font-size:26px;font-variant-numeric:tabular-nums;line-height:1.25}
+  .total .sub{font-size:13px;color:var(--muted)}
+  .truth{margin-top:10px;font-size:14px;color:var(--muted);max-width:78ch}
+  .truth strong{color:var(--ink)}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:26px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:28px;min-width:0}
+  section.panel{background:var(--card);border:1px solid var(--rule);border-radius:4px;
+    box-shadow:2px 3px 0 rgba(90,75,45,.16);padding:18px}
+  .panel h2{font-size:21px;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:12px}
+  .panel h2 .no{font-family:var(--mono);font-size:13px;color:var(--red-ink);vertical-align:2px;margin-right:8px}
+  .hint{color:var(--muted);font-size:14px;margin:0 0 12px}
+
+  /* ---------- intake ---------- */
+  .presets{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .preset{text-align:left;background:var(--paper-2);border:1px solid var(--rule);border-radius:4px;
+    padding:10px 12px;color:var(--ink)}
+  .preset:hover{border-color:var(--ink)}
+  .preset .who{font-family:var(--mono);font-size:12px;color:var(--red-ink);display:block;letter-spacing:.06em}
+  textarea{width:100%;font:inherit;color:var(--ink);background:#fffdf6;border:1px solid var(--rule);
+    border-radius:4px;padding:12px;resize:vertical}
+  textarea::placeholder{color:#6d6450}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .btn{background:var(--ink);color:var(--paper);border:1px solid var(--ink);border-radius:4px;
+    padding:10px 20px;font-weight:600}
+  .btn:hover{background:#3a2f1d}
+  .btn.secondary{background:transparent;color:var(--ink)}
+  .btn.secondary:hover{background:var(--paper-2)}
+  .btn.danger{background:transparent;color:var(--red-ink);border-color:var(--red)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .status{font-size:14px;color:var(--muted);margin:10px 0 0;min-height:1.5em}
+
+  /* clarification */
+  .question{border:2px solid var(--red);border-radius:4px;padding:14px;margin-top:14px;background:#fdf3e7}
+  .question[hidden]{display:none}
+  .question .q-label{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--red-ink);font-weight:700}
+  .question p{margin:6px 0 4px;font-family:var(--serif);font-size:18px}
+  .question .why{font-size:14px;color:var(--muted);margin:0}
+
+  /* ---------- ledger log ---------- */
+  ol.ledger{list-style:none;margin:0;padding:0}
+  ol.ledger li{position:relative;padding:10px 8px 10px 52px;border-bottom:1px solid var(--rule-soft)}
+  ol.ledger li:last-child{border-bottom:none}
+  .folio{position:absolute;left:0;top:12px;width:40px;text-align:right;
+    font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .folio::after{content:"";position:absolute;right:-8px;top:-4px;bottom:-8px;border-right:1px solid var(--red);opacity:.55}
+  .entry-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+  .entry-head .person{font-weight:700}
+  .stamp{font-family:var(--mono);font-size:12px;color:var(--red-ink);border:1.5px solid var(--red);
+    border-radius:3px;padding:1px 6px;transform:rotate(-1deg);letter-spacing:.04em}
+  .fields{font-family:var(--mono);font-size:13.5px;margin-top:4px;color:#38301f;word-break:break-word}
+  .fields b{color:var(--ink)}
+  .quote{font-size:14px;color:var(--muted);font-style:italic;margin-top:4px}
+  .empty{color:var(--muted);font-size:14px;margin:0}
+  @keyframes enter{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .new-entry{animation:enter .35s ease-out}
+  @keyframes flash{0%{background:#f3dfae}100%{background:var(--card)}}
+  .flash{animation:flash 1.4s ease-out}
+
+  /* ---------- morning queue ---------- */
+  ol.queue{list-style:none;margin:0;padding:0;counter-reset:q}
+  ol.queue li{border-bottom:1px solid var(--rule-soft)}
+  ol.queue li:last-child{border-bottom:none}
+  .q-item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:none;
+    padding:10px 6px;color:var(--ink);border-radius:4px}
+  .q-item:hover{background:var(--paper-2)}
+  .rank{font-family:var(--serif);font-size:22px;width:30px;text-align:center;color:var(--muted);flex:none}
+  .q-main{flex:1;min-width:0}
+  .q-main .act{font-weight:600;display:block}
+  .q-main .who{font-size:14px;color:var(--muted);display:block}
+  .due{font-family:var(--mono);font-size:13px;font-weight:700;white-space:nowrap}
+  .due.over{color:var(--red-ink)} .due.today{color:var(--amber)}
+
+  /* ---------- deal cards ---------- */
+  .deals{display:flex;flex-direction:column;gap:14px}
+  article.deal{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:16px 18px;
+    box-shadow:2px 3px 0 rgba(90,75,45,.14)}
+  article.deal.selected{border-color:var(--ink);box-shadow:3px 4px 0 rgba(90,75,45,.28)}
+  article.deal.closed{opacity:.72}
+  .deal-top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}
+  .deal h3{font-size:19px}
+  .deal .company{color:var(--muted);font-size:14px}
+  .amount{font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums}
+  .amount.none{color:var(--muted);font-size:16px}
+  .stage-line{display:flex;align-items:center;gap:0;margin:12px 0 4px;flex-wrap:wrap}
+  .stage-step{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+    padding:3px 8px;border:1px solid var(--rule);background:var(--paper-2)}
+  .stage-step:first-child{border-radius:3px 0 0 3px}
+  .stage-step:last-child{border-radius:0 3px 3px 0}
+  .stage-step.done{color:var(--ink);background:#e4d7b8}
+  .stage-step.now{background:var(--ink);color:var(--paper);font-weight:700}
+  .stage-step.lost-now{background:var(--red);color:#fff7ea;font-weight:700}
+  .deal-meta{font-size:14.5px;margin:8px 0 0}
+  .deal-meta .src{font-family:var(--mono);font-size:12.5px;color:var(--red-ink)}
+  .deal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .deal-actions .btn{padding:8px 14px;font-size:14.5px}
+
+  /* ---------- draft ---------- */
+  .draft-for{font-size:14px;color:var(--muted);margin:0 0 10px}
+  .draft-for strong{color:var(--ink)}
+  #draftText{min-height:130px;font-family:var(--serif);font-size:16.5px;line-height:1.55}
+  .draft-state{margin-top:12px;font-size:15px}
+  .draft-state .ok{color:var(--green);font-weight:700}
+  .draft-state .no{color:var(--red-ink);font-weight:700}
+  .never{font-size:13.5px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--rule);padding-top:8px}
+
+  footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font-size:14px;max-width:80ch}
+
+  @media (max-width:860px){
+    .grid{grid-template-columns:1fr}
+    .totals{grid-template-columns:repeat(2,1fr)}
+    .total{border-left:none;padding-left:2px}
+    .total:nth-child(even){border-left:1px solid var(--rule);padding-left:14px}
+    h1{font-size:28px}
+    .total .value{font-size:22px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+    .sim-badge,.stamp{transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brandrow">
+      <div>
+        <h1><span class="next">Next</span>Action</h1>
+        <p class="tagline">A chat-first CRM inside OpenClaw. Forward a messy message; the model extracts,
+          a deterministic engine owns merge, stage, dates and totals. Every fact carries its source.
+          Zero forms, one local file.</p>
+      </div>
+      <span class="sim-badge">Simulated data</span>
+    </div>
+
+    <div class="totals" aria-label="Pipeline totals, recomputed from the mock state">
+      <div class="total"><div class="label">Open pipeline</div>
+        <div class="value" id="tOpen">$0</div><div class="sub" id="tOpenSub"></div></div>
+      <div class="total"><div class="label">Won</div>
+        <div class="value" id="tWon">$0</div><div class="sub" id="tWonSub"></div></div>
+      <div class="total"><div class="label">Lost</div>
+        <div class="value" id="tLost">$0</div><div class="sub" id="tLostSub"></div></div>
+      <div class="total"><div class="label">Due now</div>
+        <div class="value" id="tDue">0</div><div class="sub">overdue + today, 20 Dec 2026</div></div>
+    </div>
+    <p class="truth"><strong>How to read this page:</strong> everything below is a mockup with invented people.
+      Totals, queue order and stage moves recompute live from the mock state, but no model ran here and
+      nothing on this page is a measured result.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+
+      <section class="panel" aria-labelledby="h-intake">
+        <h2 id="h-intake"><span class="no">1</span>Chat intake</h2>
+        <p class="hint">Pick a forwarded message, or type your own messy update, then extract.
+          The structured event lands in the ledger with its source id and the deal card updates.</p>
+        <div class="presets" id="presets"></div>
+        <label for="msgInput" class="hint" style="display:block;margin-bottom:6px">Message to forward</label>
+        <textarea id="msgInput" rows="3" placeholder="e.g. Ana said budget is $8,500 now, send the sample Thursday"></textarea>
+        <div class="row">
+          <button class="btn" id="extractBtn" type="button">Extract → ledger</button>
+        </div>
+        <p class="status" id="intakeStatus" role="status" aria-live="polite"></p>
+
+        <div class="question" id="questionBox" hidden>
+          <span class="q-label">One question — uncertainty is asked, not guessed</span>
+          <p id="questionText"></p>
+          <p class="why" id="questionWhy"></p>
+          <div class="row" id="questionBtns"></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-ledger">
+        <h2 id="h-ledger"><span class="no">2</span>Ledger of extracted events</h2>
+        <p class="hint">Newest first. The red stamp is the source message id every fact points back to.</p>
+        <ol class="ledger" id="ledger"></ol>
+        <p class="empty" id="ledgerEmpty">No events yet this session. Extract a message above and it is entered here.</p>
+      </section>
+
+    </div>
+    <div class="col">
+
+      <section class="panel" aria-labelledby="h-queue">
+        <h2 id="h-queue"><span class="no">3</span>Morning queue — Sun 20 Dec 2026</h2>
+        <p class="hint">Ranked by how late the promise is. Tap an item to open its deal.</p>
+        <ol class="queue" id="queue"></ol>
+        <p class="empty" id="queueEmpty" hidden>Nothing overdue or due today. The book is clean.</p>
+      </section>
+
+      <section aria-labelledby="h-deals">
+        <h2 id="h-deals" style="font-size:21px;margin-bottom:12px">
+          <span class="mono" style="font-size:13px;color:var(--red-ink);margin-right:8px">4</span>Deals</h2>
+        <div class="deals" id="deals"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-draft">
+        <h2 id="h-draft"><span class="no">5</span>Draft follow-up — approval-gated</h2>
+        <p class="draft-for">Draft for <strong id="draftFor">—</strong>. Generate it, edit it, then decide.
+          The agent never sends; approval only queues it for you.</p>
+        <div class="row" style="margin-top:0;margin-bottom:12px">
+          <button class="btn secondary" id="genDraftBtn" type="button">Generate draft</button>
+        </div>
+        <label for="draftText" class="hint" style="display:block;margin-bottom:6px">Draft text (editable)</label>
+        <textarea id="draftText" placeholder="No draft yet. Pick a deal, then generate."></textarea>
+        <div class="row">
+          <button class="btn" id="approveBtn" type="button" disabled>Approve</button>
+          <button class="btn danger" id="rejectBtn" type="button" disabled>Reject</button>
+        </div>
+        <p class="draft-state" id="draftState" role="status" aria-live="polite"></p>
+        <p class="never">Rule of the house: drafts are approval-gated and are never sent by the agent.
+          An approved draft waits in your outbox until you send it yourself.</p>
+      </section>
+
+    </div>
+  </div>
+
+  <footer>
+    NextAction mockup, piece 5. Simulated data throughout: invented people, invented amounts, a fixed
+    “today” of 20 Dec 2026. Extraction here is scripted to show the flow; the real build extracts with a
+    model and lets a deterministic engine own merge, stage, dates and totals, with every stored fact
+    linked to its source message and uncertainty resolved by one question.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- mock state (simulated) ---------- */
+var TODAY = "2026-12-20";
+var STAGES = ["Lead", "Qualified", "Proposal", "Won"];
+var deals = [
+  {id:"D01", person:"Maya Chen",   company:"Northwind Studio", title:"Website rebuild",
+   stage:"Proposal",  amount:9500, next:"Send proposal",        due:"2026-12-18", src:"msg-014"},
+  {id:"D02", person:"Jonah Park",  company:"Park Logistics",   title:"Import tool",
+   stage:"Lead",      amount:6800, next:"Book demo call",       due:"2026-12-17", src:"msg-009"},
+  {id:"D03", person:"Nina Patel",  company:"Patel Clinics",    title:"Booking pilot",
+   stage:"Proposal",  amount:4000, next:"Send invoice",         due:"2026-12-21", src:"msg-021"},
+  {id:"D04", person:"Sam Okafor",  company:"Okafor Retail",    title:"Pilot rollout",
+   stage:"Lead",      amount:null, next:"Confirm pilot owner",  due:"2026-12-19", src:"msg-017"},
+  {id:"D05", person:"Leo Martin",  company:"Martin Foods",     title:"Pilot rollout",
+   stage:"Qualified", amount:null, next:"Confirm pilot scope",  due:"2026-12-20", src:"msg-018"},
+  {id:"D06", person:"Ana Ruiz",    company:"Ruiz Legal",       title:"Intake cleanup",
+   stage:"Qualified", amount:7300, next:"Send sample import",   due:"2026-12-20", src:"msg-023"},
+  {id:"D07", person:"Tom Becker",  company:"Becker & Co",      title:"Report automation",
+   stage:"Won",       amount:2500, next:"Kickoff booked",       due:"2026-12-22", src:"msg-006"}
+];
+var selectedId = "D02";
+var msgSeq = 60;      /* next forwarded message id */
+var folioSeq = 0;     /* ledger margin numbers */
+var pendingQuestion = null;
+
+var PRESETS = [
+  {key:"maya", who:"Forwarded · Maya C.",
+   text:"Maya C. just said budget is now $12k not 9, proposal Friday pls",
+   apply:function(d){ d.amount = 12000; d.stage = "Proposal";
+     d.next = "Send revised proposal"; d.due = "2026-12-22"; },
+   dealId:"D01", note:"Alias “Maya C.” merged into Maya Chen; amount history kept, not overwritten silently."},
+  {key:"jon", who:"Forwarded · Jon",
+   text:"jon booked the demo for tomorrow morning, keen, budget confirmed 6.8k",
+   apply:function(d){ d.stage = "Qualified"; d.amount = 6800;
+     d.next = "Demo call with Jonah"; d.due = "2026-12-20"; },
+   dealId:"D02", note:"“Jon” merged into Jonah Park. Scheduling a demo is Qualified, not Proposal."},
+  {key:"nina", who:"Forwarded · Nina P.",
+   text:"Nina paid the $4,000 invoice!! we're live, kickoff next week",
+   apply:function(d){ d.stage = "Won"; d.amount = 4000;
+     d.next = "Book kickoff"; d.due = "2026-12-23"; },
+   dealId:"D03", note:"Payment moves the deal to Won; totals above recompute."},
+  {key:"uncertain", who:"Forwarded · your own note",
+   text:"sam said maybe around nine-five for the pilot? or was that leo… check friday",
+   uncertain:true,
+   note:"Two people, one amount, no owner. The engine refuses to guess."}
+];
+
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function money(n){ return n === null || n === undefined ? "—" :
+  "$" + n.toLocaleString("en-US"); }
+function isOpen(d){ return d.stage !== "Won" && d.stage !== "Lost"; }
+function daysLate(due){
+  var ms = Date.parse(TODAY + "T00:00:00Z") - Date.parse(due + "T00:00:00Z");
+  return Math.round(ms / 86400000);
+}
+function dueLabel(d){
+  var late = daysLate(d.due);
+  if (!isOpen(d)) return d.stage.toLowerCase();
+  if (late > 0) return late + (late === 1 ? " day" : " days") + " overdue";
+  if (late === 0) return "due today";
+  return "due " + d.due.slice(5);
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function dealById(id){ for (var i=0;i<deals.length;i++) if (deals[i].id===id) return deals[i]; return null; }
+
+/* ---------- rendering ---------- */
+function renderTotals(){
+  var open=0, won=0, lost=0, nOpen=0, nWon=0, nLost=0, dueNow=0;
+  deals.forEach(function(d){
+    var a = d.amount || 0;
+    if (isOpen(d)){ open += a; nOpen++; if (daysLate(d.due) >= 0) dueNow++; }
+    else if (d.stage === "Won"){ won += a; nWon++; }
+    else { lost += a; nLost++; }
+  });
+  $("tOpen").textContent = money(open);
+  $("tOpenSub").textContent = nOpen + (nOpen===1 ? " open deal" : " open deals");
+  $("tWon").textContent = money(won);
+  $("tWonSub").textContent = nWon + (nWon===1 ? " deal" : " deals");
+  $("tLost").textContent = money(lost);
+  $("tLostSub").textContent = nLost + (nLost===1 ? " deal" : " deals");
+  $("tDue").textContent = String(dueNow);
+}
+
+function renderQueue(){
+  var items = deals.filter(function(d){ return isOpen(d) && daysLate(d.due) >= 0; })
+    .sort(function(a,b){ return daysLate(b.due) - daysLate(a.due) ||
+      (b.amount||0) - (a.amount||0); });
+  var ol = $("queue"); ol.innerHTML = "";
+  $("queueEmpty").hidden = items.length > 0;
+  items.forEach(function(d, i){
+    var late = daysLate(d.due);
+    var li = document.createElement("li");
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "q-item";
+    btn.setAttribute("aria-label", "Open deal for " + d.person + ": " + d.next + ", " + dueLabel(d));
+    btn.innerHTML =
+      '<span class="rank" aria-hidden="true">' + (i+1) + '</span>' +
+      '<span class="q-main"><span class="act">' + esc(d.next) + '</span>' +
+      '<span class="who">' + esc(d.person) + ' · ' + esc(d.company) + ' · ' + esc(d.title) +
+      ' · <span class="mono">' + money(d.amount) + '</span></span></span>' +
+      '<span class="due ' + (late > 0 ? "over" : "today") + '">' + dueLabel(d) + '</span>';
+    btn.addEventListener("click", function(){ openDeal(d.id, true); });
+    li.appendChild(btn); ol.appendChild(li);
+  });
+}
+
+function stageLine(d){
+  if (d.stage === "Lost")
+    return '<span class="stage-step lost-now">Lost</span>';
+  var now = STAGES.indexOf(d.stage);
+  return STAGES.map(function(s, i){
+    var cls = i < now ? "done" : (i === now ? "now" : "");
+    return '<span class="stage-step ' + cls + '">' + s + '</span>';
+  }).join("");
+}
+
+function renderDeals(flashId){
+  var box = $("deals"); box.innerHTML = "";
+  deals.forEach(function(d){
+    var art = document.createElement("article");
+    art.className = "deal" + (d.id === selectedId ? " selected" : "") +
+      (isOpen(d) ? "" : " closed") + (d.id === flashId ? " flash" : "");
+    art.id = "deal-" + d.id;
+    var canAdvance = isOpen(d);
+    var nextStage = canAdvance ? STAGES[STAGES.indexOf(d.stage) + 1] : null;
+    art.innerHTML =
+      '<div class="deal-top"><div><h3>' + esc(d.person) + '</h3>' +
+      '<div class="company">' + esc(d.company) + ' · ' + esc(d.title) +
+      ' · <span class="mono">' + d.id + '</span></div></div>' +
+      '<div class="amount' + (d.amount === null ? " none" : "") + '">' +
+      (d.amount === null ? "amount ?" : money(d.amount)) + '</div></div>' +
+      '<div class="stage-line" aria-label="Stage: ' + esc(d.stage) + '">' + stageLine(d) + '</div>' +
+      '<p class="deal-meta"><strong>Next:</strong> ' + esc(d.next) +
+      ' — <span class="' + (isOpen(d) && daysLate(d.due) > 0 ? "due over" : "") + '">' +
+      dueLabel(d) + '</span> <span class="mono">(' + d.due + ')</span><br>' +
+      'Last fact sourced from <span class="src">' + esc(d.src) + '</span></p>' +
+      '<div class="deal-actions">' +
+      (canAdvance
+        ? '<button type="button" class="btn secondary" data-act="advance" data-id="' + d.id +
+          '">Advance to ' + nextStage + ' →</button>' +
+          '<button type="button" class="btn danger" data-act="lost" data-id="' + d.id + '">Mark lost</button>'
+        : '<span class="hint" style="margin:0">Closed. Terminal stages do not reopen without a correction.</span>') +
+      '<button type="button" class="btn secondary" data-act="select" data-id="' + d.id + '">' +
+      (d.id === selectedId ? "Selected for draft ✓" : "Draft for this deal") + '</button>' +
+      '</div>';
+    box.appendChild(art);
+  });
+  box.querySelectorAll("button[data-act]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var d = dealById(btn.getAttribute("data-id"));
+      var act = btn.getAttribute("data-act");
+      if (act === "advance"){
+        d.stage = STAGES[STAGES.indexOf(d.stage) + 1];
+        d.src = "owner-action";
+        logEvent(d, "owner-action", "Stage advanced by owner to " + d.stage + ".",
+                 "manual stage move (mock state)");
+        renderAll(d.id);
+      } else if (act === "lost"){
+        d.stage = "Lost"; d.src = "owner-action";
+        logEvent(d, "owner-action", "Marked lost by owner.", "manual stage move (mock state)");
+        renderAll(d.id);
+      } else if (act === "select"){
+        openDeal(d.id, false);
+        $("draftText").focus();
+      }
+    });
+  });
+  var sel = dealById(selectedId);
+  $("draftFor").textContent = sel ? sel.person + " · " + sel.title : "—";
+}
+
+function renderAll(flashId){
+  renderTotals(); renderQueue(); renderDeals(flashId);
+}
+
+function openDeal(id, scroll){
+  selectedId = id;
+  renderDeals(null);
+  var el = $("deal-" + id);
+  if (el){
+    el.classList.add("flash");
+    if (scroll) el.scrollIntoView({behavior:"smooth", block:"center"});
+  }
+}
+
+/* ---------- ledger ---------- */
+function logEvent(d, srcId, quote, note){
+  folioSeq++;
+  $("ledgerEmpty").hidden = true;
+  var li = document.createElement("li");
+  li.className = "new-entry";
+  li.innerHTML =
+    '<span class="folio">№' + folioSeq + '</span>' +
+    '<div class="entry-head"><span class="person">' + esc(d.person) + '</span>' +
+    '<span class="stamp">src ' + esc(srcId) + '</span></div>' +
+    '<div class="fields">stage=<b>' + esc(d.stage) + '</b> · amount=<b>' + money(d.amount) +
+    '</b> · next=<b>' + esc(d.next) + '</b> · due=<b>' + d.due + '</b></div>' +
+    '<div class="quote">“' + esc(quote) + '”</div>' +
+    (note ? '<div class="quote" style="font-style:normal">' + esc(note) + '</div>' : "");
+  var ol = $("ledger");
+  ol.insertBefore(li, ol.firstChild);
+}
+
+/* ---------- intake ---------- */
+function buildPresets(){
+  var box = $("presets");
+  PRESETS.forEach(function(p){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "preset";
+    b.innerHTML = '<span class="who">' + esc(p.who) + '</span>' + esc(p.text);
+    b.addEventListener("click", function(){
+      $("msgInput").value = p.text;
+      $("msgInput").dataset.preset = p.key;
+      $("intakeStatus").textContent = "Loaded. Press “Extract → ledger”.";
+      $("extractBtn").focus();
+    });
+    box.appendChild(b);
+  });
+}
+
+function parseTyped(text){
+  /* Scripted stand-in for model extraction, for typed messages only. */
+  var lower = text.toLowerCase();
+  var amount = null;
+  var m = text.match(/\$\s?([\d,]+(?:\.\d+)?)\s?(k)?/i) ||
+          text.match(/\b([\d,]+(?:\.\d+)?)\s?k\b/i);
+  if (m){
+    amount = parseFloat(m[1].replace(/,/g, ""));
+    if (/k/i.test(m[0]) && amount < 1000) amount *= 1000;
+    amount = Math.round(amount);
+  }
+  var found = null, foundAt = Infinity;
+  deals.forEach(function(d){
+    /* Word-boundary match only: "sam" inside "sample" must not hijack a
+       message about Ana. Full name wins; otherwise earliest mention. */
+    var names = [d.person.toLowerCase(), d.person.split(" ")[0].toLowerCase()];
+    names.forEach(function(name, rank){
+      var re = new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b");
+      var m = re.exec(lower);
+      if (m && (rank === 0 && foundAt !== -1 || m.index < foundAt)){
+        if (rank === 0 || foundAt === Infinity || m.index < foundAt){
+          found = d; foundAt = rank === 0 ? -1 : m.index;
+        }
+      }
+    });
+  });
+  return {deal: found, amount: amount};
+}
+
+function extract(){
+  var text = $("msgInput").value.trim();
+  if (!text){
+    $("intakeStatus").textContent = "Nothing to extract — pick a message above or type one first.";
+    $("msgInput").focus();
+    return;
+  }
+  var key = $("msgInput").dataset.preset || "";
+  var preset = null;
+  PRESETS.forEach(function(p){ if (p.key === key && p.text === text) preset = p; });
+  msgSeq++;
+  var srcId = "msg-" + String(msgSeq).padStart(3, "0");
+
+  if (preset && preset.uncertain){
+    pendingQuestion = {srcId: srcId, text: text};
+    $("questionText").textContent = "Whose pilot is the $9,500 — Sam Okafor’s or Leo Martin’s?";
+    $("questionWhy").textContent =
+      "One question, then it is stored. Until you answer, the amount is held out of the totals " +
+      "instead of being guessed into the wrong deal. Source: " + srcId + ".";
+    var btns = $("questionBtns"); btns.innerHTML = "";
+    [["D04", "Sam Okafor’s pilot"], ["D05", "Leo Martin’s pilot"]].forEach(function(pair){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn secondary"; b.textContent = pair[1];
+      b.addEventListener("click", function(){ resolveQuestion(pair[0]); });
+      btns.appendChild(b);
+    });
+    $("questionBox").hidden = false;
+    $("intakeStatus").textContent =
+      "Extracted with uncertainty (" + srcId + "). Nothing stored yet — answer the one question below.";
+    btns.querySelector("button").focus();
+    return;
+  }
+
+  if (preset){
+    var d = dealById(preset.dealId);
+    preset.apply(d);
+    d.src = srcId;
+    selectedId = d.id;
+    logEvent(d, srcId, text, preset.note);
+    $("intakeStatus").textContent =
+      "Entered as " + srcId + ". " + d.person + "’s card and the totals updated.";
+    renderAll(d.id);
+    return;
+  }
+
+  /* typed message */
+  var parsed = parseTyped(text);
+  if (parsed.deal){
+    var td = parsed.deal;
+    if (parsed.amount !== null) td.amount = parsed.amount;
+    td.next = "Follow up on forwarded note";
+    td.due = "2026-12-22";
+    td.src = srcId;
+    selectedId = td.id;
+    logEvent(td, srcId, text,
+      "Typed message matched to " + td.person + " by name" +
+      (parsed.amount !== null ? "; amount read as " + money(parsed.amount) + "." :
+       "; no amount found, so none was invented."));
+    $("intakeStatus").textContent = "Entered as " + srcId + " on " + td.person + "’s deal.";
+    renderAll(td.id);
+  } else {
+    var n = deals.length + 1;
+    var nd = {id:"D" + String(n).padStart(2, "0"), person:"New contact",
+      company:"Unknown company", title:"From forwarded note", stage:"Lead",
+      amount:parsed.amount, next:"Identify and follow up", due:"2026-12-22", src:srcId};
+    deals.push(nd);
+    selectedId = nd.id;
+    logEvent(nd, srcId, text,
+      "No known person matched, so a new Lead was opened rather than merging into a stranger.");
+    $("intakeStatus").textContent = "Entered as " + srcId + ". New Lead opened at the bottom of Deals.";
+    renderAll(nd.id);
+  }
+}
+
+function resolveQuestion(dealId){
+  if (!pendingQuestion) return;
+  var d = dealById(dealId);
+  d.amount = 9500;
+  if (d.stage === "Lead") d.stage = "Qualified";
+  d.next = "Confirm pilot scope and start date";
+  d.due = "2026-12-23";
+  d.src = pendingQuestion.srcId;
+  selectedId = d.id;
+  logEvent(d, pendingQuestion.srcId, pendingQuestion.text,
+    "Owner answered the one question: the $9,500 belongs to " + d.person +
+    ". Only now is it stored and counted in the totals.");
+  $("questionBox").hidden = true;
+  $("intakeStatus").textContent =
+    "Resolved. " + money(9500) + " entered on " + d.person + "’s deal; totals recomputed.";
+  pendingQuestion = null;
+  renderAll(d.id);
+}
+
+/* ---------- draft ---------- */
+function generateDraft(){
+  var d = dealById(selectedId);
+  if (!d) return;
+  var first = d.person.split(" ")[0];
+  var late = daysLate(d.due);
+  var opener = isOpen(d) && late > 0
+    ? "Sorry for the slow reply — this was due " + late + (late === 1 ? " day" : " days") + " ago."
+    : "Quick follow-up on " + d.title.toLowerCase() + ".";
+  $("draftText").value =
+    "Hi " + first + ",\n\n" + opener + " Next step on my side: " + d.next.toLowerCase() +
+    (d.amount !== null ? ", at the " + money(d.amount) + " we discussed" : "") +
+    ". Does that still work on your end, or has anything changed?\n\nThanks,\nGilang";
+  $("approveBtn").disabled = false;
+  $("rejectBtn").disabled = false;
+  $("draftState").innerHTML =
+    "Draft ready for <strong>" + esc(d.person) + "</strong>. Edit freely — nothing has been sent.";
+  $("draftText").focus();
+}
+function approveDraft(){
+  if (!$("draftText").value.trim()) return;
+  $("approveBtn").disabled = true;
+  $("rejectBtn").disabled = true;
+  $("draftState").innerHTML =
+    '<span class="ok">Approved ✓</span> Queued for owner to send — the agent does not send. ' +
+    "It waits in your outbox until you send it yourself.";
+}
+function rejectDraft(){
+  $("draftText").value = "";
+  $("approveBtn").disabled = true;
+  $("rejectBtn").disabled = true;
+  $("draftState").innerHTML =
+    '<span class="no">Rejected.</span> Draft discarded. Nothing was sent, nothing is queued.';
+}
+
+/* ---------- wire up ---------- */
+buildPresets();
+renderAll(null);
+$("extractBtn").addEventListener("click", extract);
+$("msgInput").addEventListener("input", function(){ delete this.dataset.preset; });
+$("genDraftBtn").addEventListener("click", generateDraft);
+$("approveBtn").addEventListener("click", approveDraft);
+$("rejectBtn").addEventListener("click", rejectDraft);
+</script>
+</body>
+</html>
