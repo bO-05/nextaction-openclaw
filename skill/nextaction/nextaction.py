@@ -32,6 +32,37 @@ EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
 UNCERTAIN_KEYS = EVENT_KEYS - {"source_msg_id", "correction", "confidence",
                                "uncertain_fields"}
 # Validation-queue names resolve when their base field is later confirmed.
+# Owner-facing wording for queued fields. Internal codes such as
+# amount_negative must never reach the person being asked the question.
+FIELD_PHRASES = {
+    "amount": "the amount", "amount_negative": "the amount (it came "
+    "through as a negative number)", "amount_invalid": "the amount "
+    "(it did not read as a number)", "due_date": "the due date",
+    "due_date_invalid": "the due date (it did not read as a date)",
+    "stage": "the stage", "stage_unknown": "the stage (the word used "
+    "is not one of the pipeline stages)",
+    "stage_reopen_terminal": "reopening a closed deal",
+    "next_action": "the next action", "company": "the company",
+    "email": "the email address", "aliases": "the alternate name",
+    "person": "who this is about", "lost_reason": "the reason it was lost",
+    "lost_reason_without_lost": "the lost reason (the deal is not "
+    "marked lost)", "currency": "the currency",
+    "currency_invalid": "the currency code",
+    "currency_conflict": "the currency (it differs from the currency "
+    "already on the deal)", "alias_conflict": "the alternate name (it "
+    "already belongs to another contact)",
+    "terminal_deal_change": "changing a deal that is already won or lost",
+    "low_confidence": "the update as a whole (the extraction was not "
+    "confident)", "person_full_name": "the full name",
+    "deal_title": "which deal this is about",
+}
+
+
+def _field_phrases(fields):
+    return ", ".join(FIELD_PHRASES.get(f, f.replace("_", " "))
+                     for f in fields)
+
+
 FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
               "due_date_invalid": "due_date", "stage_unknown": "stage",
               "stage_reopen_terminal": "stage",
@@ -62,7 +93,8 @@ def parse_date(s):
     if isinstance(s, date):
         return s
     if not isinstance(s, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-        raise ValueError(f"not a YYYY-MM-DD date: {s!r}")
+        raise ValueError(f"date {s!r} is not in YYYY-MM-DD form, "
+                         f"for example 2026-12-21")
     return date.fromisoformat(s)
 
 
@@ -90,18 +122,19 @@ def _has_cjk(s):
 def validate_event(ev):
     """Type-check before any mutation. Returns (cleaned, error)."""
     if not isinstance(ev, dict):
-        return None, "event must be a JSON object"
+        return None, "that update was not readable as one event; nothing was stored"
     unknown = sorted(set(ev) - EVENT_KEYS)
     if unknown:
-        return None, f"unknown field(s): {', '.join(unknown)}"
+        return None, (f"the update carried field(s) this engine does "
+                      f"not know: {', '.join(unknown)}. Nothing was stored")
     out = {}
     src = _clean_str(ev.get("source_msg_id"))
     if not src:
-        return None, "missing source_msg_id: every fact needs a source"
+        return None, "the update had no source message id, so nothing was stored; every fact needs its source"
     out["source_msg_id"] = src
     person = _clean_str(ev.get("person"))
     if not person or not norm(person):
-        return None, "missing person"
+        return None, "the update did not say who it is about, so nothing was stored"
     out["person"] = person
     for key in ("company", "deal_title", "next_action", "lost_reason"):
         if ev.get(key) is not None:
@@ -448,7 +481,7 @@ class Store:
     def _undo(self):
         stack = self.data.get("undo_stack") or []
         if not stack:
-            return {"ok": False, "error": "nothing to undo"}
+            return {"ok": False, "error": "nothing to undo; no change is waiting to be reversed"}
         entry = stack.pop()
         if "data_z" in entry:
             self.data = json.loads(zlib.decompress(
@@ -513,8 +546,9 @@ class Store:
             fields = sorted(set(uncertain) | set(storable)
                             | ({"low_confidence"} if low_conf else set()))
             q = self._queue_question(
-                f"Uncertain about {', '.join(fields)} for {ev['person']}: "
-                f"confirm before I store it?", src, fields=fields, event=ev)
+                f"I am not sure about {_field_phrases(fields)} for "
+                f"{ev['person']}, so I have not stored it. Can you "
+                f"confirm?", src, fields=fields, event=ev)
             self.data["applied_events"].append(digest)
             self.save()
             return {"ok": True, "held": True, "applied": [],
@@ -550,7 +584,9 @@ class Store:
             confirmed=bool(ev.get("correction")))
         is_new_person = person is not None and person["id"] not in known_ids
         if ambiguous:
-            q = self._queue_question(f"Which {ev['person']} is this about?",
+            q = self._queue_question(
+                f"Which {ev['person']} is this about? More than one "
+                f"contact matches that name, so nothing was stored yet.",
                                      src, event=ev)
             self.save()  # the question must survive CLI exit
             return {"ok": False, "queued_question": q["question"],
@@ -769,9 +805,10 @@ class Store:
                     if q.get("person_id") == person["id"] and \
                             q.get("fields") == ["person_full_name"]:
                         q["fields"] = sorted(others + ["person_full_name"])
-                        q["question"] += (f" Also uncertain about "
-                                          f"{', '.join(others)}: confirm "
-                                          f"before I store it?")
+                        q["question"] += (f" I am also not sure about "
+                                          f"{_field_phrases(others)}, so "
+                                          f"that part is not stored yet. "
+                                          f"Can you confirm?")
                         surname_q = q["question"]
                         break
         else:
@@ -816,9 +853,8 @@ class Store:
             return None
         person["surname_asked"] = True
         q = self._queue_question(
-            f"What is {person['name']}'s full name? Only the short form "
-            f"is on record, and a surname stops a later full-name "
-            f"message splitting into a second contact.",
+            f"What is {person['name']}'s full name? A surname stops a "
+            f"later message splitting {person['name']} into two contacts.",
             src, fields=["person_full_name"], person_id=person["id"],
             deal_id=deal["id"])
         return q["question"]
@@ -850,8 +886,9 @@ class Store:
         fields = sorted(set(queued) - {"stage_backward"})
         if fields:
             self._queue_question(
-                f"Uncertain about {', '.join(fields)} for {person['name']}: "
-                f"confirm before I store it?", src, fields=fields,
+                f"I am not sure about {_field_phrases(fields)} for "
+                f"{person['name']}, so that part is not stored yet. "
+                f"Can you confirm?", src, fields=fields,
                 person_id=person["id"], deal_id=deal["id"])
 
     def delete(self, person_id=None, deal_id=None):
@@ -860,7 +897,7 @@ class Store:
     def _delete(self, person_id=None, deal_id=None):
         if deal_id:
             if not any(d["id"] == deal_id for d in self.data["deals"]):
-                return {"ok": False, "error": f"no deal {deal_id}"}
+                return {"ok": False, "error": f"no deal with id {deal_id} in this store; nothing was deleted"}
             self._snapshot(f"delete deal {deal_id}")
             before = len(self.data["deals"])
             self.data["deals"] = [d for d in self.data["deals"]
@@ -868,10 +905,10 @@ class Store:
             self.data["questions"] = [q for q in self.data["questions"]
                                       if q.get("deal_id") != deal_id]
             if len(self.data["deals"]) == before:
-                return {"ok": False, "error": f"no deal {deal_id}"}
+                return {"ok": False, "error": f"no deal with id {deal_id} in this store; nothing was deleted"}
         elif person_id:
             if not any(p["id"] == person_id for p in self.data["people"]):
-                return {"ok": False, "error": f"no person {person_id}"}
+                return {"ok": False, "error": f"no person with id {person_id} in this store; nothing was deleted"}
             self._snapshot(f"delete person {person_id}")
             deal_ids = {d["id"] for d in self.data["deals"]
                         if d["person_id"] == person_id}
@@ -884,7 +921,7 @@ class Store:
                 if q.get("person_id") != person_id
                 and q.get("deal_id") not in deal_ids]
         else:
-            return {"ok": False, "error": "give --person-id or --deal-id"}
+            return {"ok": False, "error": "say what to delete: --person-id or --deal-id"}
         self.save()
         return {"ok": True, "deleted": deal_id or person_id}
 
@@ -993,14 +1030,36 @@ class Store:
                 "totals": self.totals()}
 
     def digest_markdown(self, today, stale_days=14):
+        """Phone-first morning view. Leads with what needs the owner,
+        collapses empty sections into one clear line, never prints a
+        made-up $0 for an unset amount, and keeps each deal to two
+        short lines so it reads in a chat bubble."""
         esc = _esc_md
         def money(r):
-            return f"{r['currency']} {(r['amount'] or 0):,.0f}"
+            if r["amount"] is None:
+                return "amount not set"
+            return f"{r['currency']} {r['amount']:,.0f}"
+        def short_date(iso):
+            d = parse_date(iso)
+            return d.strftime("%d %b") if d else iso
         d = self.digest(today, stale_days)
         t = d["totals"]
-        lines = [f"# Morning digest {d['date']}", ""]
+        need = len(d["overdue"]) + len(d["due_today"])
+        lines = [f"# Morning digest, {short_date(d['date'])}", ""]
+        if need or d["questions"]:
+            bits = []
+            if d["overdue"]:
+                bits.append(f"{len(d['overdue'])} overdue")
+            if d["due_today"]:
+                bits.append(f"{len(d['due_today'])} due today")
+            if d["questions"]:
+                bits.append(f"{len(d['questions'])} question"
+                            + ("s" if len(d["questions"]) != 1 else "")
+                            + " waiting")
+            lines.append("Needs you: " + ", ".join(bits) + ".")
+        else:
+            lines.append("Nothing needs you today.")
         if len(t["by_currency"]) > 1:
-            # Never mix currencies under one symbol or one sum.
             for cur, b in sorted(t["by_currency"].items()):
                 lines.append(f"Open ({cur}): {b['open_pipeline']:,.0f}. "
                              f"Won: {b['won']:,.0f}. Lost: {b['lost']:,.0f}.")
@@ -1011,30 +1070,94 @@ class Store:
             lines.append(f"Open: {sym}{t['open_pipeline']:,.0f} across "
                          f"{t['open_deals']} deals. Won: "
                          f"{sym}{t['won']:,.0f}. Lost: {sym}{t['lost']:,.0f}.")
-        def section(title, rows, note):
-            lines.extend(["", f"## {title} ({len(rows)})"])
+        clear = []
+        def section(title, rows, note, clear_label=None):
             if not rows:
-                lines.append("Nothing here.")
+                clear.append(clear_label or title.lower())
+                return
+            lines.extend(["", f"## {title} ({len(rows)})"])
             for r in rows:
                 lines.append(
-                    f"- {esc(r['person'])}"
+                    f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company") else "")
-                    + f", {money(r)}, {r['stage']}: "
-                    + f"{esc(r['next_action']) or 'no next action'}"
+                    + f" — {esc(r['next_action']) or 'no next action set'}"
                     + note(r))
+                lines.append(f"  {money(r)} · {r['stage'].title()}"
+                             + (f" · {esc(r['title'])}"
+                                if r.get("title") and
+                                r["title"] != "Untitled deal" else ""))
         section("Overdue", d["overdue"],
-                lambda r: f" (due {r['due_date']}, {r['days_overdue']}d overdue)")
+                lambda r: f" (was due {short_date(r['due_date'])}, "
+                          f"{r['days_overdue']}d late)")
         section("Due today", d["due_today"], lambda r: "")
         section(f"Stale, no touch in {stale_days}+ days", d["stale"],
                 lambda r: " (never touched on record)"
                 if r["days_since_touch"] is None
                 else f" (last touch {r['days_since_touch']}d ago)")
-        section("Unscheduled open deals", d["unscheduled"], lambda r: "")
-        lines.extend(["", f"## Questions waiting ({len(d['questions'])})"])
-        if not d["questions"]:
-            lines.append("Nothing here.")
-        for q in d["questions"]:
-            lines.append(f"- {esc(q['question'])} (source {esc(q['source_msg_id'])})")
+        section("No due date", d["unscheduled"], lambda r: "",
+                clear_label="unscheduled deals")
+        if d["questions"]:
+            lines.extend(["", f"## Questions waiting ({len(d['questions'])})"])
+            for q in d["questions"]:
+                lines.append(f"- {esc(q['question'])}")
+        else:
+            clear.append("questions waiting")
+        if clear:
+            lines.extend(["", "Clear: " + ", ".join(clear) + "."])
+        return "\n".join(lines) + "\n"
+
+    def queue_markdown(self, today):
+        """Ranked follow-ups as chat-readable text, same order as
+        queue(): overdue first, then due today, then upcoming."""
+        esc = _esc_md
+        rows = self.queue(today)
+        lines = [f"# Follow-up queue, {parse_date(today).strftime('%d %b')}",
+                 ""]
+        if not rows:
+            lines.append("No dated follow-ups. Forward a message with a "
+                         "promise and it will rank here.")
+        for i, r in enumerate(rows, 1):
+            late = r["days_overdue"]
+            when = (f"{late}d overdue" if late > 0 else
+                    "due today" if late == 0 else
+                    f"due {parse_date(r['due_date']).strftime('%d %b')}")
+            amt = ("amount not set" if r["amount"] is None else
+                   f"{r['currency']} {r['amount']:,.0f}")
+            lines.append(
+                f"{i}. **{esc(r['person'])}**"
+                + (f" ({esc(r['company'])})" if r.get("company") else "")
+                + f" — {esc(r['next_action']) or 'no next action set'}"
+                + f" ({when})")
+            lines.append(f"   {amt} · {r['stage'].title()}")
+        unsched = self.unscheduled()
+        if unsched:
+            lines.extend(["", f"No due date ({len(unsched)}): "
+                          + ", ".join(esc(r["person"]) for r in unsched)
+                          + "."])
+        return "\n".join(lines) + "\n"
+
+    def search_markdown(self, query):
+        esc = _esc_md
+        results = self.search(query)
+        if not results:
+            return (f"No contact matches '{query}'. Try part of a name, "
+                    f"a company, or a deal word. Nothing was changed.\n")
+        lines = []
+        for r in results:
+            lines.append(f"**{esc(r['person'])}**"
+                         + (f" ({esc(r['company'])})" if r.get("company")
+                            else "")
+                         + (f" · also {', '.join(esc(a) for a in r['aliases'])}"
+                            if r["aliases"] else ""))
+            for deal in r["deals"]:
+                amt = ("amount not set" if deal["amount"] is None else
+                       f"{deal['currency']} {deal['amount']:,.0f}")
+                lines.append(
+                    f"- {esc(deal['title'])} · {deal['stage'].title()} · {amt}"
+                    + (f" · next: {esc(deal['next_action'])}"
+                       if deal.get("next_action") else "")
+                    + (f" · due {deal['due_date']}"
+                       if deal.get("due_date") else " · no due date"))
         return "\n".join(lines) + "\n"
 
     def search(self, query):
@@ -1225,13 +1348,16 @@ def main(argv=None):
     ap.add_argument("--store", default="nextaction-store.json")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("apply", help="apply one event JSON from stdin")
-    q = sub.add_parser("queue"); q.add_argument("--today", default=date.today().isoformat())
+    q = sub.add_parser("queue", help="ranked follow-ups")
+    q.add_argument("--today", default=date.today().isoformat())
+    q.add_argument("--format", choices=["json", "md"], default="json")
     dg = sub.add_parser("digest", help="one-screen morning digest")
     dg.add_argument("--today", default=date.today().isoformat())
     dg.add_argument("--stale-days", type=int, default=14)
     dg.add_argument("--format", choices=["json", "md"], default="md")
     se = sub.add_parser("search", help="find a person or deal by partial name")
     se.add_argument("query", nargs="+")
+    se.add_argument("--format", choices=["json", "md"], default="json")
     sub.add_parser("undo", help="undo the last apply or delete")
     sub.add_parser("totals")
     ro = sub.add_parser("roster", help="compact known-contacts list for intake")
@@ -1250,25 +1376,34 @@ def main(argv=None):
             try:
                 ev = json.load(sys.stdin)
             except json.JSONDecodeError as exc:
-                print(json.dumps({"ok": False, "error": f"invalid JSON: {exc}"}))
+                print(json.dumps({"ok": False, "error":
+                    "that update was not readable JSON, so nothing was "
+                    f"stored ({exc.msg} at line {exc.lineno})"}))
                 return 2
             result = store.apply_event(ev)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         if a.cmd == "queue":
+            if a.format == "md":
+                sys.stdout.write(store.queue_markdown(a.today))
+                return 0
             print(json.dumps({"queue": store.queue(a.today),
                               "unscheduled": store.unscheduled(),
                               "questions": store.data["questions"]}, indent=1))
         elif a.cmd == "digest":
             if a.stale_days < 0:
-                print(json.dumps({"ok": False, "error": "--stale-days must be >= 0"}))
+                print(json.dumps({"ok": False, "error":
+                    "--stale-days cannot be negative; use 14 for two weeks"}))
                 return 2
             if a.format == "md":
                 sys.stdout.write(store.digest_markdown(a.today, a.stale_days))
             else:
                 print(json.dumps(store.digest(a.today, a.stale_days), indent=1))
         elif a.cmd == "search":
-            print(json.dumps(store.search(" ".join(a.query)), indent=1))
+            if a.format == "md":
+                sys.stdout.write(store.search_markdown(" ".join(a.query)))
+            else:
+                print(json.dumps(store.search(" ".join(a.query)), indent=1))
         elif a.cmd == "undo":
             result = store.undo()
             print(json.dumps(result))
@@ -1286,7 +1421,9 @@ def main(argv=None):
             target = a.deal_id or a.person_id
             if not target or a.confirm != target:
                 print(json.dumps({"ok": False,
-                                  "error": "--confirm must repeat the exact id"}))
+                                  "error": "nothing was deleted: --confirm "
+                                  "must repeat the exact id, so a delete "
+                                  "cannot happen by accident"}))
                 return 2
             result = store.delete(person_id=a.person_id, deal_id=a.deal_id)
             print(json.dumps(result))

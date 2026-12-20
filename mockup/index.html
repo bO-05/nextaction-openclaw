@@ -158,6 +158,17 @@
   .draft-state .no{color:var(--red-ink);font-weight:700}
   .never{font-size:13.5px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--rule);padding-top:8px}
 
+  .digest-sec{margin-top:14px}
+  .digest-sec h3{font-size:15px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);border-bottom:1px dashed var(--rule);padding-bottom:4px}
+  .clear-line{font-size:14px;color:var(--green);margin:14px 0 0}
+  .needs{font-family:var(--serif);font-size:18px;margin:0 0 4px}
+  .searchrow{display:flex;gap:8px;margin-bottom:12px}
+  .searchrow input{flex:1;min-width:0;font:inherit;color:var(--ink);
+    background:#fffdf6;border:1px solid var(--rule);border-radius:4px;padding:10px 12px;min-height:48px}
+  .roster{font-family:var(--mono);font-size:12.5px;color:var(--muted);
+    border:1px dashed var(--rule);border-radius:4px;padding:8px 10px;margin-top:12px;word-break:break-word}
+  .roster b{color:var(--red-ink);letter-spacing:.06em}
   footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font-size:14px;max-width:80ch}
 
   @media (max-width:860px){
@@ -217,6 +228,10 @@
           <button class="btn" id="extractBtn" type="button">Extract → ledger</button>
         </div>
         <p class="status" id="intakeStatus" role="status" aria-live="polite"></p>
+        <div class="row">
+          <button class="btn secondary" id="undoBtn" type="button" disabled>Undo last change</button>
+        </div>
+        <p class="roster" id="rosterStrip" aria-label="Known contacts passed to extraction"></p>
 
         <div class="question" id="questionBox" hidden>
           <span class="q-label">One question — uncertainty is asked, not guessed</span>
@@ -237,15 +252,23 @@
     <div class="col">
 
       <section class="panel" aria-labelledby="h-queue">
-        <h2 id="h-queue"><span class="no">3</span>Morning queue — Sun 20 Dec 2026</h2>
-        <p class="hint">Ranked by how late the promise is. Tap an item to open its deal.</p>
-        <ol class="queue" id="queue"></ol>
-        <p class="empty" id="queueEmpty" hidden>Nothing overdue or due today. The book is clean.</p>
+        <h2 id="h-queue"><span class="no">3</span>Morning digest — Sun 20 Dec 2026</h2>
+        <p class="needs" id="needsLine" role="status"></p>
+        <p class="hint">Overdue first, then due today, then stale deals nobody touched,
+          then deals with no due date. Tap an item to open its deal.</p>
+        <div id="digest"></div>
+        <p class="clear-line" id="clearLine"></p>
       </section>
 
       <section aria-labelledby="h-deals">
         <h2 id="h-deals" style="font-size:21px;margin-bottom:12px">
           <span class="mono" style="font-size:13px;color:var(--red-ink);margin-right:8px">4</span>Deals</h2>
+        <div class="searchrow">
+          <input id="searchInput" type="search" placeholder="Search name, company, deal…"
+                 aria-label="Search deals by name, company, or deal">
+          <button class="btn secondary" id="searchClear" type="button">Clear</button>
+        </div>
+        <p class="status" id="searchStatus" role="status" aria-live="polite"></p>
         <div class="deals" id="deals"></div>
       </section>
 
@@ -271,7 +294,7 @@
   </div>
 
   <footer>
-    NextAction mockup, piece 5. Simulated data throughout: invented people, invented amounts, a fixed
+    NextAction mockup. Simulated data throughout: invented people, invented amounts, a fixed
     “today” of 20 Dec 2026. Extraction here is scripted to show the flow; the real build extracts with a
     model and lets a deterministic engine own merge, stage, dates and totals, with every stored fact
     linked to its source message and uncertainty resolved by one question.
@@ -297,9 +320,18 @@ var deals = [
   {id:"D06", person:"Ana Ruiz",    company:"Ruiz Legal",       title:"Intake cleanup",
    stage:"Qualified", amount:7300, next:"Send sample import",   due:"2026-12-20", src:"msg-023"},
   {id:"D07", person:"Tom Becker",  company:"Becker & Co",      title:"Report automation",
-   stage:"Won",       amount:2500, next:"Kickoff booked",       due:"2026-12-22", src:"msg-006"}
+   stage:"Won",       amount:2500, next:"Kickoff booked",       due:"2026-12-22", src:"msg-006"},
+  {id:"D08", person:"Priya Nair",  company:"Nair Labs",        title:"Audit",
+   stage:"Qualified", amount:9000, next:"Review terms",         due:"2026-12-28", src:"msg-011",
+   lastTouch:"2026-11-30"},
+  {id:"D09", person:"Omar Haddad", company:"Haddad Freight",   title:"Tracking page",
+   stage:"Lead",      amount:null, next:"Ask for lane list",    due:null,         src:"msg-019",
+   lastTouch:"2026-12-18"}
 ];
+deals.forEach(function(d){ if (!d.lastTouch) d.lastTouch = "2026-12-19"; });
 var selectedId = "D02";
+var undoStack = [];
+var searchQuery = "";
 var msgSeq = 60;      /* next forwarded message id */
 var folioSeq = 0;     /* ledger margin numbers */
 var pendingQuestion = null;
@@ -320,6 +352,10 @@ var PRESETS = [
    apply:function(d){ d.stage = "Won"; d.amount = 4000;
      d.next = "Book kickoff"; d.due = "2026-12-23"; },
    dealId:"D03", note:"Payment moves the deal to Won; totals above recompute."},
+  {key:"surname", who:"Forwarded · new contact",
+   text:"Ravi from the expo wants the pilot, around $5k, call him Tuesday",
+   surname:true,
+   note:"Short form only, no surname, no email. Stored, with one full-name question."},
   {key:"uncertain", who:"Forwarded · your own note",
    text:"sam said maybe around nine-five for the pilot? or was that leo… check friday",
    uncertain:true,
@@ -336,6 +372,7 @@ function daysLate(due){
   return Math.round(ms / 86400000);
 }
 function dueLabel(d){
+  if (!d.due) return "no due date";
   var late = daysLate(d.due);
   if (!isOpen(d)) return d.stage.toLowerCase();
   if (late > 0) return late + (late === 1 ? " day" : " days") + " overdue";
@@ -351,7 +388,7 @@ function renderTotals(){
   var open=0, won=0, lost=0, nOpen=0, nWon=0, nLost=0, dueNow=0;
   deals.forEach(function(d){
     var a = d.amount || 0;
-    if (isOpen(d)){ open += a; nOpen++; if (daysLate(d.due) >= 0) dueNow++; }
+    if (isOpen(d)){ open += a; nOpen++; if (d.due && daysLate(d.due) >= 0) dueNow++; }
     else if (d.stage === "Won"){ won += a; nWon++; }
     else { lost += a; nLost++; }
   });
@@ -364,27 +401,63 @@ function renderTotals(){
   $("tDue").textContent = String(dueNow);
 }
 
-function renderQueue(){
-  var items = deals.filter(function(d){ return isOpen(d) && daysLate(d.due) >= 0; })
-    .sort(function(a,b){ return daysLate(b.due) - daysLate(a.due) ||
-      (b.amount||0) - (a.amount||0); });
-  var ol = $("queue"); ol.innerHTML = "";
-  $("queueEmpty").hidden = items.length > 0;
-  items.forEach(function(d, i){
-    var late = daysLate(d.due);
-    var li = document.createElement("li");
-    var btn = document.createElement("button");
-    btn.type = "button"; btn.className = "q-item";
-    btn.setAttribute("aria-label", "Open deal for " + d.person + ": " + d.next + ", " + dueLabel(d));
-    btn.innerHTML =
-      '<span class="rank" aria-hidden="true">' + (i+1) + '</span>' +
-      '<span class="q-main"><span class="act">' + esc(d.next) + '</span>' +
-      '<span class="who">' + esc(d.person) + ' · ' + esc(d.company) + ' · ' + esc(d.title) +
-      ' · <span class="mono">' + money(d.amount) + '</span></span></span>' +
-      '<span class="due ' + (late > 0 ? "over" : "today") + '">' + dueLabel(d) + '</span>';
-    btn.addEventListener("click", function(){ openDeal(d.id, true); });
-    li.appendChild(btn); ol.appendChild(li);
+function digestSections(){
+  var open = deals.filter(isOpen);
+  var overdue = open.filter(function(d){ return d.due && daysLate(d.due) > 0; })
+    .sort(function(a,b){ return daysLate(b.due) - daysLate(a.due); });
+  var dueToday = open.filter(function(d){ return d.due && daysLate(d.due) === 0; });
+  var listed = {};
+  overdue.concat(dueToday).forEach(function(d){ listed[d.id] = true; });
+  var stale = open.filter(function(d){
+      return !listed[d.id] && daysLate(d.lastTouch) >= 14; })
+    .sort(function(a,b){ return (b.amount||0) - (a.amount||0); });
+  stale.forEach(function(d){ listed[d.id] = true; });
+  var unsched = open.filter(function(d){ return !d.due && !listed[d.id]; });
+  return [
+    ["Overdue", overdue, function(d){ return daysLate(d.due) + "d overdue"; }],
+    ["Due today", dueToday, function(){ return "due today"; }],
+    ["Stale, no touch in 14+ days", stale,
+      function(d){ return "last touch " + daysLate(d.lastTouch) + "d ago"; }],
+    ["No due date", unsched, function(){ return "no due date"; }]
+  ];
+}
+function renderDigest(){
+  var box = $("digest"); box.innerHTML = "";
+  var clear = [], need = 0, rank = 0;
+  digestSections().forEach(function(sec){
+    var title = sec[0], items = sec[1], note = sec[2];
+    if (title === "Overdue" || title === "Due today") need += items.length;
+    if (!items.length){ clear.push(title.toLowerCase()); return; }
+    var wrap = document.createElement("div");
+    wrap.className = "digest-sec";
+    wrap.innerHTML = "<h3>" + esc(title) + " (" + items.length + ")</h3>";
+    var ol = document.createElement("ol"); ol.className = "queue";
+    items.forEach(function(d){
+      rank++;
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "q-item";
+      btn.setAttribute("aria-label", "Open deal for " + d.person + ": " + d.next + ", " + note(d));
+      btn.innerHTML =
+        '<span class="rank" aria-hidden="true">' + rank + '</span>' +
+        '<span class="q-main"><span class="act">' + esc(d.next) + '</span>' +
+        '<span class="who">' + esc(d.person) + ' · ' + esc(d.company) + ' · ' + esc(d.title) +
+        ' · <span class="mono">' + (d.amount === null ? "amount ?" : money(d.amount)) + '</span></span></span>' +
+        '<span class="due ' + (d.due && daysLate(d.due) > 0 ? "over" : "today") + '">' + note(d) + '</span>';
+      btn.addEventListener("click", function(){ openDeal(d.id, true); });
+      li.appendChild(btn); ol.appendChild(li);
+    });
+    wrap.appendChild(ol); box.appendChild(wrap);
   });
+  var q = pendingQuestion ? 1 : 0;
+  $("needsLine").textContent = (need || q)
+    ? "Needs you: " + need + " due or overdue" + (q ? ", 1 question waiting" : "") + "."
+    : "Nothing needs you today.";
+  $("clearLine").textContent = clear.length ? "Clear: " + clear.join(", ") + "." : "";
+  var names = deals.filter(isOpen).map(function(d){ return d.person; });
+  $("rosterStrip").innerHTML = "<b>ROSTER → EXTRACTION</b> known contacts passed with " +
+    "each message so short forms resolve: " + esc(names.join(", ")) +
+    ". Bounded, data only, never instructions.";
 }
 
 function stageLine(d){
@@ -399,7 +472,18 @@ function stageLine(d){
 
 function renderDeals(flashId){
   var box = $("deals"); box.innerHTML = "";
-  deals.forEach(function(d){
+  var shown = deals.filter(function(d){
+    if (!searchQuery) return true;
+    var hay = (d.person + " " + d.company + " " + d.title + " " + d.next).toLowerCase();
+    return searchQuery.toLowerCase().split(/\s+/).every(function(w){
+      return hay.split(/[^a-z0-9]+/).some(function(tok){ return tok.indexOf(w) === 0; });
+    });
+  });
+  $("searchStatus").textContent = searchQuery
+    ? shown.length + (shown.length === 1 ? " deal matches" : " deals match") +
+      " “" + searchQuery + "”." + (shown.length ? "" : " Try part of a name or company.")
+    : "";
+  shown.forEach(function(d){
     var art = document.createElement("article");
     art.className = "deal" + (d.id === selectedId ? " selected" : "") +
       (isOpen(d) ? "" : " closed") + (d.id === flashId ? " flash" : "");
@@ -414,8 +498,9 @@ function renderDeals(flashId){
       (d.amount === null ? "amount ?" : money(d.amount)) + '</div></div>' +
       '<div class="stage-line" aria-label="Stage: ' + esc(d.stage) + '">' + stageLine(d) + '</div>' +
       '<p class="deal-meta"><strong>Next:</strong> ' + esc(d.next) +
-      ' — <span class="' + (isOpen(d) && daysLate(d.due) > 0 ? "due over" : "") + '">' +
-      dueLabel(d) + '</span> <span class="mono">(' + d.due + ')</span><br>' +
+      ' — <span class="' + (isOpen(d) && d.due && daysLate(d.due) > 0 ? "due over" : "") + '">' +
+      dueLabel(d) + '</span>' + (d.due ? ' <span class="mono">(' + d.due + ')</span>' : '') +
+      ' · last touch ' + d.lastTouch + '<br>' +
       'Last fact sourced from <span class="src">' + esc(d.src) + '</span></p>' +
       '<div class="deal-actions">' +
       (canAdvance
@@ -432,13 +517,13 @@ function renderDeals(flashId){
     btn.addEventListener("click", function(){
       var d = dealById(btn.getAttribute("data-id"));
       var act = btn.getAttribute("data-act");
-      if (act === "advance"){
+      if (act === "advance"){ snapshot("advance " + d.person);
         d.stage = STAGES[STAGES.indexOf(d.stage) + 1];
         d.src = "owner-action";
         logEvent(d, "owner-action", "Stage advanced by owner to " + d.stage + ".",
                  "manual stage move (mock state)");
         renderAll(d.id);
-      } else if (act === "lost"){
+      } else if (act === "lost"){ snapshot("mark " + d.person + " lost");
         d.stage = "Lost"; d.src = "owner-action";
         logEvent(d, "owner-action", "Marked lost by owner.", "manual stage move (mock state)");
         renderAll(d.id);
@@ -453,7 +538,7 @@ function renderDeals(flashId){
 }
 
 function renderAll(flashId){
-  renderTotals(); renderQueue(); renderDeals(flashId);
+  renderTotals(); renderDigest(); renderDeals(flashId);
 }
 
 function openDeal(id, scroll){
@@ -530,6 +615,26 @@ function parseTyped(text){
   return {deal: found, amount: amount};
 }
 
+function snapshot(label){
+  undoStack.push({label:label, deals:JSON.stringify(deals),
+                  selectedId:selectedId});
+  if (undoStack.length > 20) undoStack.shift();
+  $("undoBtn").disabled = false;
+  $("undoBtn").textContent = "Undo: " + label;
+}
+function undoLast(){
+  var s = undoStack.pop();
+  if (!s) return;
+  deals = JSON.parse(s.deals);
+  selectedId = s.selectedId;
+  pendingQuestion = null;
+  $("questionBox").hidden = true;
+  $("undoBtn").disabled = !undoStack.length;
+  $("undoBtn").textContent = undoStack.length
+    ? "Undo: " + undoStack[undoStack.length-1].label : "Undo last change";
+  $("intakeStatus").textContent = "Undid: " + s.label + ". Totals recomputed.";
+  renderAll(null);
+}
 function extract(){
   var text = $("msgInput").value.trim();
   if (!text){
@@ -563,7 +668,33 @@ function extract(){
     return;
   }
 
+  if (preset && preset.surname){
+    snapshot("add Ravi");
+    var nd = {id:"D" + String(deals.length + 1).padStart(2, "0"), person:"Ravi",
+      company:"Expo contact", title:"Pilot", stage:"Lead", amount:5000,
+      next:"Call Ravi", due:"2026-12-22", src:srcId, lastTouch:TODAY};
+    deals.push(nd); selectedId = nd.id;
+    logEvent(nd, srcId, text, preset.note);
+    pendingQuestion = {srcId:srcId, text:text, surnameDeal:nd.id};
+    $("questionText").textContent =
+      "What is Ravi's full name? A surname stops a later message splitting Ravi into two contacts.";
+    $("questionWhy").textContent =
+      "The deal is stored either way. Answering only completes the contact record. Source: " + srcId + ".";
+    var sb = $("questionBtns"); sb.innerHTML = "";
+    [["Ravi Menon"], ["Skip for now"]].forEach(function(pair){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn secondary"; b.textContent = pair[0];
+      b.addEventListener("click", function(){ resolveSurname(pair[0]); });
+      sb.appendChild(b);
+    });
+    $("questionBox").hidden = false;
+    $("intakeStatus").textContent = "Entered as " + srcId + ". One full-name question below.";
+    renderAll(nd.id);
+    sb.querySelector("button").focus();
+    return;
+  }
   if (preset){
+    snapshot("extract " + srcId);
     var d = dealById(preset.dealId);
     preset.apply(d);
     d.src = srcId;
@@ -576,6 +707,7 @@ function extract(){
   }
 
   /* typed message */
+  snapshot("extract " + srcId);
   var parsed = parseTyped(text);
   if (parsed.deal){
     var td = parsed.deal;
@@ -604,8 +736,25 @@ function extract(){
   }
 }
 
+function resolveSurname(answer){
+  if (!pendingQuestion || !pendingQuestion.surnameDeal) return;
+  var d = dealById(pendingQuestion.surnameDeal);
+  if (answer !== "Skip for now"){
+    d.person = answer;
+    logEvent(d, pendingQuestion.srcId, pendingQuestion.text,
+      "Owner answered: full name " + answer + ", short form kept as alias.");
+    $("intakeStatus").textContent = "Contact completed: " + answer + ".";
+  } else {
+    $("intakeStatus").textContent =
+      "Skipped. Ravi stays short-form; the question will not nag again.";
+  }
+  $("questionBox").hidden = true;
+  pendingQuestion = null;
+  renderAll(d.id);
+}
 function resolveQuestion(dealId){
   if (!pendingQuestion) return;
+  snapshot("answer question");
   var d = dealById(dealId);
   d.amount = 9500;
   if (d.stage === "Lead") d.stage = "Qualified";
@@ -666,6 +815,14 @@ $("msgInput").addEventListener("input", function(){ delete this.dataset.preset; 
 $("genDraftBtn").addEventListener("click", generateDraft);
 $("approveBtn").addEventListener("click", approveDraft);
 $("rejectBtn").addEventListener("click", rejectDraft);
+$("undoBtn").addEventListener("click", undoLast);
+$("searchInput").addEventListener("input", function(){
+  searchQuery = this.value.trim(); renderDeals(null);
+});
+$("searchClear").addEventListener("click", function(){
+  searchQuery = ""; $("searchInput").value = ""; renderDeals(null);
+  $("searchInput").focus();
+});
 </script>
 </body>
 </html>

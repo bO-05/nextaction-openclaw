@@ -123,7 +123,7 @@ Once a day, or whenever the owner asks "what is due", "queue", or "pipeline":
 
 ```bash
 python3 scripts/nextaction.py --store <store-path> digest --today <YYYY-MM-DD>
-python3 scripts/nextaction.py --store <store-path> queue --today <YYYY-MM-DD>
+python3 scripts/nextaction.py --store <store-path> queue --today <YYYY-MM-DD> --format md
 python3 scripts/nextaction.py --store <store-path> totals
 ```
 
@@ -134,13 +134,14 @@ Present it as returned; stale deals matter because nothing is due, so
 a queue alone never surfaces them. `--format json` gives the same
 sections structured.
 
-The queue command returns `queue`, `unscheduled`, and `questions` in one
-JSON object. Present overdue first with days overdue, then due today,
-then upcoming, then unscheduled open deals. Include person, company,
-amount, next action, due date. End with open pipeline, won, and lost
-totals from the engine output, not your own sum. Surface every stored
-question that still needs the owner's answer; `questions` is also its own
-subcommand.
+The queue command with `--format md` returns the ranked follow-ups as
+chat-readable text, overdue first; present it as returned. Without the
+flag it returns `queue`, `unscheduled`, and `questions` in one JSON
+object for structured use. Totals always come from the engine output,
+never your own sum. Surface every stored question that still needs the
+owner's answer; `questions` is also its own subcommand. When the engine
+returns an error, relay its plain wording and what to do next; never
+show the owner internal field codes.
 
 Schedule it with OpenClaw cron so the queue arrives before the workday.
 Flags verified against OpenClaw 2026.12.16 (`openclaw cron add --help`,
@@ -167,7 +168,7 @@ memory. It matches name, alias, company, email, deal title, and next
 action, accent-insensitively, and returns the person's deals:
 
 ```bash
-python3 scripts/nextaction.py --store <store-path> search -- '<partial name>'
+python3 scripts/nextaction.py --store <store-path> search --format md -- '<partial name>'
 ```
 
 Always the `--` separator and a single-quoted argument. The query comes

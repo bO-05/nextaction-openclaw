@@ -545,8 +545,9 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(d["stale"][0]["days_since_touch"], 20)
         self.assertEqual(d["totals"]["open_pipeline"], 12000)
         md = s.digest_markdown("2026-12-21", stale_days=14)
-        for needle in ("Morning digest 2026-12-21", "Overdue (1)",
-                       "Due today (1)", "Stale", "Questions waiting (0)"):
+        for needle in ("Morning digest, 21 Dec", "Needs you: 1 overdue",
+                       "Overdue (1)", "Due today (1)", "Stale",
+                       "Clear: unscheduled deals, questions waiting"):
             self.assertIn(needle, md)
 
     def test_digest_legacy_store_without_touch_is_stale(self):
@@ -1052,3 +1053,66 @@ class TestNumericNameToken(unittest.TestCase):
         s.apply_event({"source_msg_id": "m1", "person": "Person 1",
                        "amount": 1000})
         self.assertEqual(len(s.data["people"]), 2)
+
+
+class TestOwnerFacingWording(unittest.TestCase):
+    """Chat-surface usability: no internal codes, no fake $0, plain errors."""
+
+    def test_digest_no_fake_zero_and_collapses_empty(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Ana Ruiz",
+                       "company": "Ruiz Legal", "stage": "qualified",
+                       "next_action": "Send sample",
+                       "due_date": "2026-12-20"}, today="2026-12-20")
+        md = s.digest_markdown("2026-12-21")
+        self.assertIn("amount not set", md)
+        self.assertNotIn("USD 0", md)
+        self.assertNotIn("Nothing here", md)
+        self.assertIn("Needs you: 1 overdue", md)
+        self.assertIn("Qualified", md)
+
+    def test_digest_all_clear_one_line(self):
+        md = Store().digest_markdown("2026-12-21")
+        self.assertIn("Nothing needs you today", md)
+        self.assertEqual(md.count("Clear:"), 1)
+
+    def test_question_wording_has_no_field_codes(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "X",
+                           "amount": -5, "stage": "discovery"})
+        q = r["queued_question"]
+        self.assertNotIn("amount_negative", q)
+        self.assertNotIn("person_full_name", q)
+        self.assertIn("full name", q)
+        self.assertIn("negative number", q)
+
+    def test_held_question_wording_plain(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                           "amount": 9000, "confidence": 0.4,
+                           "uncertain_fields": ["amount"]})
+        self.assertNotIn("low_confidence", r["queued_question"])
+        self.assertIn("not stored", r["queued_question"])
+
+    def test_plain_errors(self):
+        s = Store()
+        self.assertIn("who it is about",
+                      s.apply_event({"source_msg_id": "m1"})["error"])
+        self.assertIn("source message id",
+                      s.apply_event({"person": "Ana Ruiz"})["error"])
+        self.assertIn("nothing to undo", s.undo()["error"])
+        with self.assertRaises(ValueError) as cm:
+            s.digest("21-12-2026")
+        self.assertIn("2026-12-21", str(cm.exception))
+
+    def test_queue_and_search_markdown(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "company": "Northwind", "amount": 4500,
+                       "stage": "proposal", "next_action": "Send quote",
+                       "due_date": "2026-12-18"}, today="2026-12-17")
+        q = s.queue_markdown("2026-12-21")
+        self.assertIn("1. **Maya Chen**", q)
+        self.assertIn("3d overdue", q)
+        self.assertIn("No contact matches", s.search_markdown("zzz"))
+        self.assertIn("Maya Chen", s.search_markdown("may"))

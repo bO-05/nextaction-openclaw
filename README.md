@@ -8,6 +8,10 @@ Uncertainty gets one short question. If the engine cannot tell whether two simil
 
 Built for the Workshop Wonders track of the OpenClaw Challenge Round 2, starting 2026-12-20.
 
+**See it in one minute:** open [mockup/index.html](mockup/index.html) in a browser. Simulated data, labelled on the page. Forward a preset message, answer the one question, read the morning digest, search, undo, approve a draft. Nothing sends.
+
+**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 85 of 85, scorer tests 4 of 4.
+
 ## Why
 
 A CRM has one first-principle job. Remember who someone is, what they want, what happened last, what the next action is, and when it is due.
@@ -65,16 +69,16 @@ python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json app
 <event-json>
 NEXTACTION_EVENT
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json digest --today <YYYY-MM-DD>
-python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json search -- '<partial-name>'
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json search --format md -- '<partial-name>'
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json undo
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json roster
-python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json queue --today <YYYY-MM-DD>
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json queue --today <YYYY-MM-DD> --format md
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json totals
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json export --format md --today <YYYY-MM-DD>
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json export --format csv
 ```
 
-Markdown export is for reading. CSV export is for spreadsheets.
+Markdown export is for reading. CSV export is for spreadsheets. Digest, queue, and search default to chat-readable text or offer `--format md`; JSON stays available for structured use. Owner-facing questions and errors are plain language, with no internal field codes.
 
 The digest is the one-screen morning view: overdue, due today, stale open deals with no touch in 14 or more days, unscheduled open deals, and questions waiting, with pipeline totals on top. Stale is the section a due-date queue misses, because nothing is due and the deal quietly dies. Search finds a person or deal by partial name, alias, company, email, title, or next action. Undo reverses the last apply or delete, up to 20 changes back and bounded by serialized size so a large store stays small, so one wrong forward is not permanent. There is no redo. Roster prints the known contacts (most recent 50, with aliases, company, and open deal titles, field and payload caps applied, terminal-only contacts excluded) that intake passes into extraction, wrapped in data delimiters, so a short form resolves to the known person instead of splitting the deal.
 
@@ -88,7 +92,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 90.91% at $0.003690, batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 79 of 79 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20 and twenty-one more from a second review on 2026-12-21 (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the fixes for both are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 85 of 85 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20 and twenty-one more from a second review on 2026-12-21 (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the fixes for both are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a self-contained interactive mockup with simulated data, labelled as simulated on the page. Open it in a browser. No model runs in it and nothing on the page is a measured result.
 
