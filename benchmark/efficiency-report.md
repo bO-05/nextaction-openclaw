@@ -82,7 +82,10 @@ Snapshot 2026-12-20 17:19 UTC, excluding __pycache__:
 ## 3. Engine CLI timing, 500-deal synthetic store
 
 benchmark/cli_timing_500.py builds a 500-person, 500-deal store (564,654
-bytes; undo stack replicated too, so store size is an upper bound) and
+bytes at measurement time; undo snapshots have since been compressed
+and byte-bounded after the second adversarial review found 20 plain
+snapshots could take a 500-deal store to about 8 MB, so current store
+size at that scale is bounded near 2 MB) and
 times CLI subprocesses, median of 5, under parallel-lane load (bare
 python3 startup alone measured 0.169s wall in the same window).
 

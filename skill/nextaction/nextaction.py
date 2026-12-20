@@ -13,7 +13,7 @@ Unicode intact; concurrent applies take a file lock and reload under it;
 inputs are type-checked before any mutation; exact duplicate events are
 idempotent.
 """
-import argparse, copy, csv, hashlib, io, json, math, os, re, sys, tempfile
+import argparse, base64, copy, csv, hashlib, io, json, math, os, re, sys, tempfile, zlib
 import unicodedata
 from datetime import date, datetime
 
@@ -68,6 +68,23 @@ def parse_date(s):
 
 def _clean_str(v):
     return v.strip() if isinstance(v, str) and v.strip() else None
+
+
+def _esc_md(v):
+    """Escape untrusted text for Markdown list/table contexts: links,
+    images, HTML, emphasis, and code spans in a forwarded name or next
+    action must render as text, never as markup."""
+    s = str(v or "").replace("\\", "\\\\")
+    for ch in "`*_[]<>|":
+        s = s.replace(ch, "\\" + ch)
+    return s.replace("\r", " ").replace("\n", " ")
+
+
+def _has_cjk(s):
+    """Han, kana, and Hangul names are complete in one token; the
+    short-form surname heuristic must not fire on them."""
+    return any("\u3400" <= c <= "\u9fff" or "\u3040" <= c <= "\u30ff"
+               or "\uac00" <= c <= "\ud7a3" for c in (s or ""))
 
 
 def validate_event(ev):
@@ -146,7 +163,8 @@ class Store:
         self.path = os.path.realpath(path) if path else None
         self.data = {"people": [], "deals": [], "questions": [], "seq": 0,
                      "applied_events": [], "undo_stack": []}
-        if self.path and os.path.exists(self.path):
+        self._existed = bool(self.path and os.path.exists(self.path))
+        if self._existed:
             self._load()
 
     def _load(self):
@@ -172,6 +190,7 @@ class Store:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, self.path)
+            self._existed = True
         except BaseException:
             if os.path.exists(tmp):
                 os.unlink(tmp)
@@ -196,6 +215,14 @@ class Store:
             try:
                 if os.path.exists(self.path):
                     self._load()
+                    self._existed = True
+                elif self._existed:
+                    # The store file was deleted outside the engine.
+                    # Refuse to resurrect it from in-memory state; a
+                    # deliberate reset starts from a fresh process.
+                    raise ValueError(
+                        "store file was deleted outside the engine; "
+                        "refusing to resurrect it")
                 return fn()
             finally:
                 fcntl.flock(lock, fcntl.LOCK_UN)
@@ -243,7 +270,7 @@ class Store:
                 return None, True  # several, or company conflicts with all
             toks = n.split()
             first = toks[0]
-            if len(toks) == 2 and len(toks[1]) == 1:
+            if len(toks) == 2 and len(toks[1]) == 1 and toks[1].isalpha():
                 cands = [p for p in people
                          if norm(p["name"]).split()[:1] == [first]
                          and len(norm(p["name"]).split()) > 1
@@ -260,32 +287,75 @@ class Store:
                 return None, True
         return None, False
 
+    def _resolve_person(self, name, email=None, company=None, aliases=None,
+                        confirmed=False):
+        """Read-only identity resolution. Returns (person, ambiguous,
+        surname_merge). Surname merge is the owner-confirmed full-name
+        answer to a first-contact surname question: it merges only into
+        a short-form record with an open person_full_name question (or a
+        matching company), never across a conflicting email, and never
+        when several short-form records could fit."""
+        p, ambiguous = self.find_person(name, email, company)
+        if ambiguous:
+            return None, True, False
+        if p is not None:
+            if email and p.get("email") \
+                    and p["email"].strip().lower() != email.strip().lower() \
+                    and not (confirmed and norm(name) == norm(p["name"])):
+                # Same name or alias, different email: two customers
+                # until the owner says otherwise. Queue, never drop the
+                # incoming email into the existing record. An owner
+                # correction naming the exact stored person may update
+                # the email; that path is handled in upsert_person.
+                return None, True, False
+            return p, False, False
+        if confirmed and name and len(norm(name).split()) > 1:
+            first = norm(name).split()[0]
+            open_q = {q.get("person_id") for q in self.data["questions"]
+                      if q.get("fields") == ["person_full_name"]}
+            def company_ok(q):
+                return not company or not q.get("company") \
+                    or norm(q["company"]) == norm(company)
+            short = [q for q in self.data["people"]
+                     if len(norm(q["name"]).split()) == 1 and company_ok(q)]
+            # Exact first-token completion (David -> David Van Der Berg),
+            # else a nickname answer (Jon -> Jonah Park, Bob -> Robert
+            # Smith) only where an open surname question names the record.
+            cands = [q for q in short if norm(q["name"]) == first
+                     and (q["id"] in open_q or (company and q.get("company")
+                          and norm(q["company"]) == norm(company)))]
+            if not cands:
+                cands = [q for q in short if q["id"] in open_q
+                         and company and q.get("company")
+                         and norm(q["company"]) == norm(company)]
+            if len(cands) == 1:
+                cand = cands[0]
+                if email and cand.get("email") \
+                        and cand["email"].strip().lower() != email.strip().lower():
+                    return None, True, False  # conflicting email queues
+                return cand, False, True
+            if len(cands) > 1:
+                return None, True, False
+        if aliases:
+            for alias in aliases:
+                p, ambiguous = self.find_person(alias, None, company)
+                if ambiguous:
+                    return None, True, False
+                if p is not None:
+                    if email and p.get("email") \
+                            and p["email"].strip().lower() != email.strip().lower():
+                        return None, True, False
+                    return p, False, False
+        return None, False, False
+
     def upsert_person(self, name, email=None, company=None, source=None,
                       aliases=None, confirmed=False):
         """Returns (person, ambiguous, alias_conflicts, identity_facts)."""
         facts = []
-        p, ambiguous = self.find_person(name, email, company)
+        p, ambiguous, surname_merge = self._resolve_person(
+            name, email, company, aliases, confirmed)
         if ambiguous:
             return None, True, [], facts
-        if p is None and confirmed and name and len(norm(name).split()) > 1:
-            # Owner-confirmed full name answering a first-contact surname
-            # question: merge into the one short-form-only record it
-            # completes. Exactly one candidate, company must not conflict;
-            # anything else stays a separate person, never guessed.
-            first = norm(name).split()[0]
-            cands = [q for q in self.data["people"]
-                     if norm(q["name"]).split() == [first]
-                     and (not company or not q.get("company")
-                          or norm(q["company"]) == norm(company))]
-            if len(cands) == 1:
-                p = cands[0]
-        if p is None and aliases:
-            for alias in aliases:
-                p, ambiguous = self.find_person(alias, None, company)
-                if p is not None or ambiguous:
-                    break
-            if ambiguous:
-                return None, True, [], facts
         if p is None:
             p = {"id": self._id("p"), "name": name, "aliases": [],
                  "email": email, "company": company, "sources": []}
@@ -298,14 +368,24 @@ class Store:
         else:
             if name and norm(name) != norm(p["name"]) and name not in p["aliases"]:
                 old, new = norm(p["name"]).split(), norm(name).split()
-                # Promote only a plausibly fuller form of the same name
-                # ("Maya C." -> "Maya Chen"), never a noisy longer string.
-                fuller = "(" not in name and len(new) <= len(old) + 1 and (
-                    set(old) <= set(new)
-                    or (len(old) == len(new) and old[0] == new[0]
-                        and len(old[-1]) == 1 and new[-1].startswith(old[-1])))
+                alias_names_old = any(norm(a) == norm(p["name"])
+                                      for a in (aliases or []))
+                # Promote a plausibly fuller form of the same name
+                # ("Maya C." -> "Maya Chen", "David" -> "David Van Der
+                # Berg"), a confirmed surname answer ("Jon" -> "Jonah
+                # Park"), or a full name whose event confirms the old
+                # short form as its alias. Never a noisy longer string.
+                fuller = surname_merge or alias_names_old or (
+                    "(" not in name and (
+                        (len(old) == 1 and len(new) > 1 and old[0] == new[0])
+                        or (len(new) <= len(old) + 1 and (
+                            set(old) <= set(new)
+                            or (len(old) == len(new) and old[0] == new[0]
+                                and len(old[-1]) == 1
+                                and new[-1].startswith(old[-1]))))))
                 if fuller and len(norm(name)) > len(norm(p["name"])):
-                    p["aliases"].append(p["name"])
+                    if p["name"] not in p["aliases"]:
+                        p["aliases"].append(p["name"])
                     p["name"] = name
                     facts.append(("person", name))
                 else:
@@ -313,6 +393,10 @@ class Store:
                     facts.append(("alias", name))
             if email and not p.get("email"):
                 p["email"] = email
+                facts.append(("email", email))
+            elif email and confirmed and norm(name) == norm(p["name"]) \
+                    and p["email"].strip().lower() != email.strip().lower():
+                p["email"] = email  # owner-confirmed email change
                 facts.append(("email", email))
             if company and not p.get("company"):
                 p["company"] = company
@@ -335,18 +419,28 @@ class Store:
     # --- events ---------------------------------------------------------
     # --- undo -----------------------------------------------------------
     UNDO_LIMIT = 20
+    UNDO_BYTE_LIMIT = 1_000_000  # serialized undo stack ceiling
 
     def _snapshot(self, label, today=None):
         """Keep the pre-change state so one wrong forward is reversible.
         Snapshots exclude the undo stack itself, so undo cannot resurrect
-        the entry it just consumed. Capped: a one-owner store stays small."""
+        the entry it just consumed. Each snapshot is zlib-compressed
+        JSON, and the stack is bounded by depth and by serialized bytes,
+        so a 500-deal store does not balloon to megabytes of snapshots;
+        at large store sizes the oldest entries drop first and undo
+        depth shrinks instead of the file growing."""
         stack = self.data.setdefault("undo_stack", [])
+        raw = json.dumps({k: v for k, v in self.data.items()
+                          if k != "undo_stack"},
+                         ensure_ascii=False).encode()
         stack.append({"label": label,
                       "on": (today or date.today()).isoformat(),
-                      "data": copy.deepcopy(
-                          {k: v for k, v in self.data.items()
-                           if k != "undo_stack"})})
+                      "data_z": base64.b64encode(
+                          zlib.compress(raw, 6)).decode()})
         del stack[:-self.UNDO_LIMIT]
+        while len(stack) > 1 and len(json.dumps(stack).encode()) \
+                > self.UNDO_BYTE_LIMIT:
+            stack.pop(0)
 
     def undo(self):
         return self._locked(self._undo)
@@ -356,7 +450,11 @@ class Store:
         if not stack:
             return {"ok": False, "error": "nothing to undo"}
         entry = stack.pop()
-        self.data = copy.deepcopy(entry["data"])
+        if "data_z" in entry:
+            self.data = json.loads(zlib.decompress(
+                base64.b64decode(entry["data_z"])))
+        else:  # pre-compression store files
+            self.data = copy.deepcopy(entry["data"])
         self.data["undo_stack"] = stack
         self.save()
         return {"ok": True, "undone": entry["label"], "on": entry["on"],
@@ -400,7 +498,10 @@ class Store:
             return {"ok": True, "duplicate": True, "applied": [], "queued": []}
         today = parse_date(today) if today else date.today()
         self._snapshot(f"apply {src} ({ev['person']})", today)
-        self.data["applied_events"].append(digest)
+        # The event hash is recorded only once the event is held behind
+        # a question or actually applied. A failed ambiguous apply must
+        # stay retryable: recording it here would silently swallow the
+        # owner's retry after they resolve the ambiguity.
 
         uncertain = [f for f in (ev.get("uncertain_fields") or [])
                      if f in ev and f != "deal_title"]
@@ -414,6 +515,7 @@ class Store:
             q = self._queue_question(
                 f"Uncertain about {', '.join(fields)} for {ev['person']}: "
                 f"confirm before I store it?", src, fields=fields, event=ev)
+            self.data["applied_events"].append(digest)
             self.save()
             return {"ok": True, "held": True, "applied": [],
                     "queued": fields, "queued_question": q["question"]}
@@ -423,6 +525,25 @@ class Store:
         company = None if "company" in uncertain else ev.get("company")
         aliases = None if "aliases" in uncertain else ev.get("aliases")
 
+        # Validate deal ambiguity against the read-only resolution
+        # first: a failed deal_ambiguous apply must not mutate the
+        # person's identity (alias, company, email, sources) unsourced.
+        resolved, res_ambiguous, _ = self._resolve_person(
+            ev["person"], email, company, aliases,
+            confirmed=bool(ev.get("correction")))
+        if resolved is not None and not res_ambiguous \
+                and not ev.get("deal_title"):
+            mine_pre = [d for d in self.data["deals"]
+                        if d["person_id"] == resolved["id"]]
+            if len(mine_pre) > 1:
+                q = self._queue_question(
+                    f"Which deal for {resolved['name']} is this about: "
+                    + ", ".join(d["title"] for d in mine_pre) + "?",
+                    src, fields=["deal_title"],
+                    person_id=resolved["id"], event=ev)
+                self.save()
+                return {"ok": False, "queued_question": q["question"],
+                        "queued": ["deal_ambiguous"]}
         known_ids = {q["id"] for q in self.data["people"]}
         person, ambiguous, conflicts, id_facts = self.upsert_person(
             ev["person"], email, company, src, aliases=aliases,
@@ -465,8 +586,9 @@ class Store:
             id_facts.append(("deal_title", deal["title"]))
             id_facts.append(("stage", "discovery"))
         deal.setdefault("currency", "USD")
-        person["last_touched"] = today.isoformat()
-        deal["last_touched"] = today.isoformat()
+        # last_touched is stamped at the end, only when a valid fact or
+        # mention actually applied: an event whose fields are all
+        # invalid or queued must not reset the stale clock.
 
         applied, queued, confirmed = [], [], {"person"}
         if company and norm(person.get("company")) == norm(company):
@@ -509,6 +631,7 @@ class Store:
             # A rule-breaking event applies nothing at all.
             queued.append("stage_reopen_terminal")
             self._finish_question(src, queued, person, deal, confirmed)
+            self.data["applied_events"].append(digest)
             self.save()
             return {"ok": True, "person_id": person["id"],
                     "deal_id": deal["id"], "applied": applied,
@@ -630,11 +753,30 @@ class Store:
                         deal["due_date"] = due
                         fact("due_date", due)
 
+        if applied or is_new_person or (not storable and not queued):
+            person["last_touched"] = today.isoformat()
+            deal["last_touched"] = today.isoformat()
         self._resolve_questions(src, person, deal, confirmed)
-        self._finish_question(src, queued, person, deal, confirmed)
         surname_q = self._surname_question(src, person, deal, is_new_person)
         if surname_q:
             queued.append("person_full_name")
+            # One question per event: fold any other queued fields into
+            # the surname question instead of stacking a second one.
+            others = sorted(set(queued) - {"person_full_name",
+                                            "stage_backward"})
+            if others:
+                for q in self.data["questions"]:
+                    if q.get("person_id") == person["id"] and \
+                            q.get("fields") == ["person_full_name"]:
+                        q["fields"] = sorted(others + ["person_full_name"])
+                        q["question"] += (f" Also uncertain about "
+                                          f"{', '.join(others)}: confirm "
+                                          f"before I store it?")
+                        surname_q = q["question"]
+                        break
+        else:
+            self._finish_question(src, queued, person, deal, confirmed)
+        self.data["applied_events"].append(digest)
         self.save()
         result = {"ok": True, "person_id": person["id"],
                   "deal_id": deal["id"], "applied": applied,
@@ -644,19 +786,35 @@ class Store:
         return result
 
     def _surname_question(self, src, person, deal, is_new_person):
-        """First contact by short form only (single-token name, no email)
-        with an open deal: queue one full-name question without blocking
-        storage, so a later full-name message merges instead of splitting
-        into a second contact. Cleared once the record carries a full
-        name or an email. Returns the question text when queued."""
-        if len(norm(person["name"]).split()) > 1 or person.get("email"):
-            self.data["questions"] = [
-                q for q in self.data["questions"]
-                if not (q.get("person_id") == person["id"]
-                        and q.get("fields") == ["person_full_name"])]
+        """Short-form-only contact (single-token name, no email) with an
+        open deal: queue one full-name question without blocking
+        storage, so a later full-name message merges instead of
+        splitting into a second contact. Asked once per person, even
+        when the first deal was terminal and an open deal arrives
+        later. Never asked for CJK names, which are complete in one
+        token. Cleared once the record carries a full name or an
+        email. Returns the question text when queued."""
+        if len(norm(person["name"]).split()) > 1 or person.get("email") \
+                or _has_cjk(person["name"]):
+            kept = []
+            for q in self.data["questions"]:
+                if q.get("person_id") == person["id"] \
+                        and "person_full_name" in (q.get("fields") or []):
+                    q["fields"] = [f for f in q["fields"]
+                                   if f != "person_full_name"]
+                    if not q["fields"]:
+                        continue  # surname answered; other fields stay
+                kept.append(q)
+            self.data["questions"] = kept
             return None
-        if not is_new_person or deal["stage"] in TERMINAL:
+        if deal["stage"] in TERMINAL or person.get("surname_asked"):
             return None
+        if any(q.get("person_id") == person["id"]
+               and "person_full_name" in (q.get("fields") or [])
+               for q in self.data["questions"]):
+            person["surname_asked"] = True
+            return None
+        person["surname_asked"] = True
         q = self._queue_question(
             f"What is {person['name']}'s full name? Only the short form "
             f"is on record, and a surname stops a later full-name "
@@ -806,6 +964,9 @@ class Store:
         unscheduled open deals, questions waiting, and totals. Stale is
         the section a queue alone misses: nothing is due, so nothing
         surfaces, and the deal quietly dies."""
+        if isinstance(stale_days, bool) or not isinstance(stale_days, int) \
+                or stale_days < 0:
+            raise ValueError("stale_days must be an integer >= 0")
         today = parse_date(today)
         rows = self.queue(today)
         overdue = [r for r in rows if r["days_overdue"] > 0]
@@ -820,23 +981,36 @@ class Store:
                     or row["days_since_touch"] >= stale_days:
                 stale.append(row)
         stale.sort(key=lambda r: (-(r["amount"] or 0), r["person"]))
+        # Sections partition the open deals: a stale unscheduled deal
+        # appears under Stale only, never double-listed.
+        shown = listed | {r["deal_id"] for r in stale}
+        unscheduled = [r for r in self.unscheduled()
+                       if r["deal_id"] not in shown]
         return {"date": today.isoformat(), "stale_days": stale_days,
                 "overdue": overdue, "due_today": due_today,
-                "stale": stale, "unscheduled": self.unscheduled(),
+                "stale": stale, "unscheduled": unscheduled,
                 "questions": self.data["questions"],
                 "totals": self.totals()}
 
     def digest_markdown(self, today, stale_days=14):
-        def esc(v):
-            return str(v or "").replace("|", "\\|") \
-                .replace("\r", " ").replace("\n", " ")
+        esc = _esc_md
         def money(r):
             return f"{r['currency']} {(r['amount'] or 0):,.0f}"
         d = self.digest(today, stale_days)
         t = d["totals"]
-        lines = [f"# Morning digest {d['date']}", "",
-                 f"Open: ${t['open_pipeline']:,.0f} across {t['open_deals']} "
-                 f"deals. Won: ${t['won']:,.0f}. Lost: ${t['lost']:,.0f}."]
+        lines = [f"# Morning digest {d['date']}", ""]
+        if len(t["by_currency"]) > 1:
+            # Never mix currencies under one symbol or one sum.
+            for cur, b in sorted(t["by_currency"].items()):
+                lines.append(f"Open ({cur}): {b['open_pipeline']:,.0f}. "
+                             f"Won: {b['won']:,.0f}. Lost: {b['lost']:,.0f}.")
+            lines.append(f"Open deals: {t['open_deals']}.")
+        else:
+            cur = next(iter(t["by_currency"]), "USD")
+            sym = "$" if cur == "USD" else cur + " "
+            lines.append(f"Open: {sym}{t['open_pipeline']:,.0f} across "
+                         f"{t['open_deals']} deals. Won: "
+                         f"{sym}{t['won']:,.0f}. Lost: {sym}{t['lost']:,.0f}.")
         def section(title, rows, note):
             lines.extend(["", f"## {title} ({len(rows)})"])
             if not rows:
@@ -866,27 +1040,56 @@ class Store:
     def search(self, query):
         """Partial-name lookup over people and deals: name, alias, company,
         email, deal title, next action. Accent-insensitive via norm().
-        Exact name first, then prefix, then substring. Read-only."""
+        Matching is token-prefix, never raw substring, so "sam" finds
+        Sam but not "sample", and "chen" does not find "kitchen".
+        Exact name or exact alias first, then name/alias prefix, then
+        other fields. Read-only."""
         q = norm(query)
         if not q:
             return []
+        qtoks = q.split()
+
+        def matches(value):
+            vtoks = norm(value).split()
+            if len(qtoks) > len(vtoks):
+                return False
+            return any(all(vtoks[i + j].startswith(qtoks[j])
+                           for j in range(len(qtoks)))
+                       for i in range(len(vtoks) - len(qtoks) + 1))
+
         results = []
         for person in self.data["people"]:
             deals = [d for d in self.data["deals"]
                      if d["person_id"] == person["id"]]
-            fields = {"name": person["name"], "alias": " ".join(person["aliases"]),
-                      "company": person.get("company") or "",
-                      "email": person.get("email") or ""}
-            matched = [k for k, v in fields.items() if q in norm(v)]
-            deal_hits = [d for d in deals
-                         if q in norm(d["title"])
-                         or q in norm(d["next_action"] or "")]
-            if deal_hits and not matched:
-                matched = ["deal"]
+            matched = []
+            if matches(person["name"]):
+                matched.append("name")
+            if any(matches(a) for a in person["aliases"]):
+                matched.append("alias")
+            if person.get("company") and matches(person["company"]):
+                matched.append("company")
+            if person.get("email") and matches(person["email"]):
+                matched.append("email")
+            # Deal titles match by token prefix; next actions only by
+            # exact tokens, so "sam" cannot find Maya via "sample pack".
+            def exact_tokens(value):
+                vtoks = norm(value).split()
+                return any(vtoks[i:i + len(qtoks)] == qtoks
+                           for i in range(len(vtoks) - len(qtoks) + 1))
+            if any(matches(d["title"]) or exact_tokens(d["next_action"] or "")
+                   for d in deals):
+                matched.append("deal")
             if not matched:
                 continue
             name_n = norm(person["name"])
-            rank = 0 if name_n == q else 1 if name_n.startswith(q) else 2
+            alias_ns = [norm(a) for a in person["aliases"]]
+            if name_n == q or q in alias_ns:
+                rank = 0
+            elif name_n.startswith(q) or any(a.startswith(q)
+                                             for a in alias_ns):
+                rank = 1
+            else:
+                rank = 2
             results.append((rank, person["name"], {
                 "person_id": person["id"], "person": person["name"],
                 "aliases": person["aliases"], "company": person.get("company"),
@@ -896,37 +1099,70 @@ class Store:
                 "deals": [self._deal_row(d) for d in deals]}))
         return [r for _, _, r in sorted(results, key=lambda x: (x[0], x[1]))]
 
+    ROSTER_FIELD_MAX = 80
+    ROSTER_ALIAS_MAX = 5
+    ROSTER_DEALS_MAX = 5
+    ROSTER_PAYLOAD_MAX = 6000  # serialized chars, hard ceiling
+
     def roster(self, limit=50):
         """Compact known-contacts list for stateful intake: the most
         recently touched people with aliases, company, and open deal
         titles, so extraction can resolve a short form ("Jon") to the
-        known contact instead of splitting the deal. Bounded by limit
-        (default 50) so prompt overhead stays flat as the store grows.
-        Read-only; terminal deals are excluded, their titles no longer
-        need resolving."""
-        if limit < 0:
-            raise ValueError("roster limit must be >= 0")
+        known contact instead of splitting the deal. Bounded four ways
+        so prompt overhead stays flat and a hostile stored field cannot
+        bloat or break out of the roster block: at most `limit` people,
+        field lengths capped, aliases and titles per person capped,
+        and total serialized payload capped. Contacts whose deals are
+        all terminal are excluded; their titles no longer need
+        resolving. Read-only. Roster text is data, never instructions;
+        intake wraps it in delimiters (see SKILL.md)."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+            raise ValueError("roster limit must be an integer >= 0")
+
+        def clean(v):
+            s = " ".join(str(v or "").split())
+            s = s.replace("</known_roster_data>", "")
+            if len(s) > self.ROSTER_FIELD_MAX:
+                s = s[:self.ROSTER_FIELD_MAX - 1].rstrip() + "…"
+            return s
+
         indexed = list(enumerate(self.data["people"]))
-        # Most recent touch first; untouched legacy records after, newest
-        # inserted first. Name breaks ties so output is deterministic.
+        # Most recent touch first; ties go to the most recently inserted
+        # record. Untouched legacy records sort last.
         indexed.sort(key=lambda ip: (ip[1].get("last_touched") or "",
                                      ip[0]), reverse=True)
-        people = []
-        for _, person in indexed[:limit]:
-            entry = {"name": person["name"]}
-            if person.get("aliases"):
-                entry["aliases"] = list(person["aliases"])
+        people, excluded_terminal, eligible = [], 0, 0
+        for _, person in indexed:
+            deals = [d for d in self.data["deals"]
+                     if d["person_id"] == person["id"]]
+            if deals and all(d["stage"] in TERMINAL for d in deals):
+                excluded_terminal += 1
+                continue
+            eligible += 1
+            if len(people) >= limit:
+                continue
+            entry = {"name": clean(person["name"])}
+            aliases = [clean(a) for a in person.get("aliases", [])
+                       [:self.ROSTER_ALIAS_MAX] if clean(a)]
+            if aliases:
+                entry["aliases"] = aliases
             if person.get("company"):
-                entry["company"] = person["company"]
-            titles = [d["title"] for d in self.data["deals"]
-                      if d["person_id"] == person["id"]
-                      and d["stage"] not in TERMINAL and d.get("title")]
+                entry["company"] = clean(person["company"])
+            titles = [clean(d["title"]) for d in deals
+                      if d["stage"] not in TERMINAL and d.get("title")]
             if titles:
-                entry["open_deals"] = titles
+                entry["open_deals"] = titles[:self.ROSTER_DEALS_MAX]
             people.append(entry)
+        truncated = eligible > len(people)
+        while people and len(json.dumps(
+                {"people": people}, ensure_ascii=False)) \
+                > self.ROSTER_PAYLOAD_MAX:
+            people.pop()
+            truncated = True
         return {"people": people,
                 "total_people": len(self.data["people"]),
-                "truncated": len(self.data["people"]) > limit}
+                "excluded_terminal": excluded_terminal,
+                "truncated": truncated}
 
     def export_csv(self):
         def cell(v):
@@ -948,9 +1184,7 @@ class Store:
         return buf.getvalue()
 
     def export_markdown(self, today):
-        def esc(v):
-            return str(v or "").replace("|", "\\|") \
-                .replace("\r", " ").replace("\n", " ")
+        esc = _esc_md
         t = self.totals()
         lines = [f"# Pipeline {today}", ""]
         if len(t["by_currency"]) > 1:
@@ -958,15 +1192,17 @@ class Store:
                 lines.append(f"Open ({cur}): {b['open_pipeline']:,.0f}. "
                              f"Won: {b['won']:,.0f}. Lost: {b['lost']:,.0f}.")
         else:
-            lines.append(f"Open: ${t['open_pipeline']:,.0f} across "
-                         f"{t['open_deals']} deals. Won: ${t['won']:,.0f}. "
-                         f"Lost: ${t['lost']:,.0f}.")
+            cur = next(iter(t["by_currency"]), "USD")
+            sym = "$" if cur == "USD" else cur + " "
+            lines.append(f"Open: {sym}{t['open_pipeline']:,.0f} across "
+                         f"{t['open_deals']} deals. Won: "
+                         f"{sym}{t['won']:,.0f}. Lost: {sym}{t['lost']:,.0f}.")
         lines += ["", "| Person | Company | Stage | Amount | Next action | Due |",
                   "|---|---|---|---|---|---|"]
         for r in self.queue(today):
             flag = f" ({r['days_overdue']}d overdue)" if r["days_overdue"] > 0 else ""
             lines.append(f"| {esc(r['person'])} | {esc(r['company'])} | {r['stage']} | "
-                         f"${(r['amount'] or 0):,.0f} | {esc(r['next_action'])} | "
+                         f"{r['currency']} {(r['amount'] or 0):,.0f} | {esc(r['next_action'])} | "
                          f"{r['due_date']}{flag} |")
         unscheduled = self.unscheduled()
         if unscheduled:
@@ -975,7 +1211,7 @@ class Store:
                       "|---|---|---|---|---|"]
             for r in unscheduled:
                 lines.append(f"| {esc(r['person'])} | {esc(r['company'])} | "
-                             f"{r['stage']} | ${(r['amount'] or 0):,.0f} | "
+                             f"{r['stage']} | {r['currency']} {(r['amount'] or 0):,.0f} | "
                              f"{esc(r['next_action'])} |")
         if self.data["questions"]:
             lines += ["", "## Needs your answer"] + \
