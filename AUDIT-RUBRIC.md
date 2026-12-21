@@ -56,10 +56,12 @@ in a bounded path, stated plainly. Fail means not true today.
    simulated week, Start here, overdue money, stale and unscheduled
    sections, weekly review. Grade: PASS.
 9. Ease of correction? Bar: owner fixes typo, date, done, snooze in
-   plain words, no JSON. Evidence: reschedule, done, snooze, and
-   correct amount, rename, and merge shipped 2026-12-21 with undo
-   and plain errors; merge moves deals whole, never collapsed.
-   Grade: PARTIAL. Answer-question shortcut still missing.
+   plain words, no JSON. Evidence: reschedule, done, snooze,
+   correct amount, rename, merge, and answer shipped 2026-12-21
+   with undo and plain errors; merge moves deals whole, never
+   collapsed; answer confirms held values, takes a corrected
+   value, names the deal or person, or dismisses storing
+   nothing, one undo for the whole answer. Grade: PASS.
 10. Depth versus incumbents? Bar: materially better for the narrow
     owner than HubSpot, Salesforce, Breakcold, Dench on entry tax,
     price, locality, refusal to silently merge. Evidence: teardown,
@@ -86,7 +88,7 @@ in a bounded path, stated plainly. Fail means not true today.
    needs Gilang gateway, model, channel, cron confirm. Never fake.
 2. Show-dont-tell live proof, PARTIAL, blocked by gap 1 plus video gate.
 3. Manual merge/rename duplicate by hand, FIXED 2026-12-21 22:10 run.
-4. Answer-question shortcut in plain words, PARTIAL noob path.
+4. Answer-question shortcut in plain words, FIXED 2026-12-21 22:23 run.
 5. Real-user evidence beyond self-authored fixtures, PARTIAL real
    problem proof. One real seller week would flip this.
 6. Second-seat and email-led scope, stated loss, do not chase before
@@ -101,3 +103,12 @@ Fixed in 22:10 loop run: rename and merge commands (old name kept
 as alias, deals move whole, conflicts named, undo splits back),
 search shows person id, README test count corrected 150 to 155,
 3 new tests, suite 164/164. Q9 stays PARTIAL on answer shortcut.
+
+Fixed in 22:23 loop run: answer command (numbered questions,
+--yes confirms held values, corrected value overrides, --name
+surname, --deal-id which-deal, --person-id/--new-person identity,
+--dismiss stores nothing, atomic rollback, one undo), folded
+surname question now keeps held values, all six engine copies
+synced (skill copies had drifted), 3 new tests, suite 167/167.
+Q9 ease of correction PARTIAL to PASS. Q5 live integration
+still FAIL, owner-gated.

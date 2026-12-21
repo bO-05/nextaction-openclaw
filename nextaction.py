@@ -974,12 +974,21 @@ class Store:
 
     def upsert_person(self, name, email=None, company=None, source=None,
                       aliases=None, confirmed=False, owner_correction=False,
-                      context=None):
-        """Returns (person, ambiguous, alias_conflicts, identity_facts)."""
+                      context=None, forced_person_id=None,
+                      new_person=False):
+        """Returns (person, ambiguous, alias_conflicts, identity_facts).
+        forced_person_id / new_person are the owner's explicit answer
+        to an ambiguous-identity question; extraction never sets them."""
         facts = []
-        p, ambiguous, surname_merge = self._resolve_person(
-            name, email, company, aliases, confirmed,
-            owner_correction=owner_correction, context=context)
+        if forced_person_id:
+            p = self.person(forced_person_id)
+            ambiguous, surname_merge = p is None, False
+        elif new_person:
+            p, ambiguous, surname_merge = None, False, False
+        else:
+            p, ambiguous, surname_merge = self._resolve_person(
+                name, email, company, aliases, confirmed,
+                owner_correction=owner_correction, context=context)
         if ambiguous:
             return None, True, [], facts
         if p is not None and company and len(norm(name).split()) == 1:
@@ -1076,6 +1085,10 @@ class Store:
                 facts.append(("email", email))
             if company and not p.get("company"):
                 p["company"] = company
+                facts.append(("company", company))
+            elif company and forced_person_id and owner_correction \
+                    and norm(p["company"]) != norm(company):
+                p["company"] = company  # owner confirmed the move
                 facts.append(("company", company))
         conflicts = []
         for alias in aliases or []:
@@ -1318,7 +1331,8 @@ class Store:
                 lines.append("- none")
             lines.append("")
         lines.append(f"## Questions waiting ({len(r['questions'])})")
-        lines.extend(f"- {esc(q['question'])}" for q in r["questions"])
+        lines.extend(f"{i}. {esc(q['question'])}"
+                     for i, q in enumerate(r["questions"], 1))
         if not r["questions"]:
             lines.append("- none")
         lines.append("")
@@ -1358,8 +1372,9 @@ class Store:
 
     def _describe_person(self, person):
         if person.get("company"):
-            return f"{person['name']} at {person['company']}"
-        return person["name"]
+            return (f"{person['name']} at {person['company']} "
+                    f"({person['id']})")
+        return f"{person['name']} ({person['id']})"
 
     def _ambiguous_question(self, ev, email, company):
         """Name the actual candidates and the actual conflict. A
@@ -1383,28 +1398,35 @@ class Store:
             return (f"Is this {self._describe_person(cands[0])} with a "
                     f"new email ({email}, replacing "
                     f"{cands[0]['email']}), or a different {name}? "
-                    f"Nothing was stored yet. Answer with the full "
-                    f"name and I will store the whole update.")
+                    f"Nothing was stored yet. Answer --person-id "
+                    f"{cands[0]['id']} if it is them, or "
+                    f"--new-person if not, and I will store "
+                    f"the whole update.")
         if len(cands) == 1 and company and cands[0].get("company") \
                 and norm(cands[0]["company"]) != norm(company):
             return (f"Is this {self._describe_person(cands[0])}, now "
                     f"at {company}, or a different {name}? Nothing "
-                    f"was stored yet. Answer with the full name and "
-                    f"I will store the whole update.")
+                    f"was stored yet. Answer --person-id "
+                    f"{cands[0]['id']} if it is them, or "
+                    f"--new-person if not, and I will store "
+                    f"the whole update.")
         if len(cands) > 1:
             return (f"Which {name} is this about: {described}? "
-                    f"Nothing was stored yet. Answer with the full "
-                    f"name and company and I will store the whole "
-                    f"update.")
+                    f"Nothing was stored yet. Answer --person-id "
+                    f"<id> for the right one, or --new-person "
+                    f"if none of them, and I will store the "
+                    f"whole update.")
         if cands:
             return (f"Is this {described}, or a different {name}? "
-                    f"Nothing was stored yet. Answer with the full "
-                    f"name and company and I will store the whole "
-                    f"update.")
+                    f"Nothing was stored yet. Answer --person-id "
+                    f"<id> for the right one, or --new-person "
+                    f"if none of them, and I will store the "
+                    f"whole update.")
         return (f"Who is {name} in this update"
                 + (f" at {company}" if company else "")
-                + "? Nothing was stored yet. Answer with the full "
-                  "name and company and I will store the whole update.")
+                + "? Nothing was stored yet. Answer --name "
+                  "'<full name>' --company '<company>' and I "
+                  "will store the whole update.")
 
     def _held_answer_merge(self, ev, owner_channel):
         """The documented answer path: the owner answers the one
@@ -1468,7 +1490,8 @@ class Store:
             return STAGES.index(stage) < STAGES.index(existing["stage"])
         return False
 
-    def _apply_event(self, ev, today=None, owner_channel=False):
+    def _apply_event(self, ev, today=None, owner_channel=False,
+                     forced_person_id=None, new_person=False):
         """Apply one extracted event. Required: source_msg_id, person.
         Optional: email, company, aliases (confirmed alternate names),
         deal_title, amount, stage, next_action, due_date, lost_reason,
@@ -1549,10 +1572,16 @@ class Store:
         context = {k: ev.get(k) for k in
                    ("amount", "stage", "due_date", "next_action",
                     "deal_title") if k not in uncertain}
-        resolved, res_ambiguous, _ = self._resolve_person(
-            ev["person"], email, company, aliases,
-            confirmed=bool(ev.get("correction")),
-            owner_correction=owner_correction, context=context)
+        if forced_person_id:
+            resolved, res_ambiguous = \
+                self.person(forced_person_id), False
+        elif new_person:
+            resolved, res_ambiguous = None, False
+        else:
+            resolved, res_ambiguous, _ = self._resolve_person(
+                ev["person"], email, company, aliases,
+                confirmed=bool(ev.get("correction")),
+                owner_correction=owner_correction, context=context)
         if resolved is not None and not res_ambiguous \
                 and not ev.get("deal_title"):
             mine_pre = [d for d in self.data["deals"]
@@ -1570,7 +1599,9 @@ class Store:
         person, ambiguous, conflicts, id_facts = self.upsert_person(
             ev["person"], email, company, src, aliases=aliases,
             confirmed=bool(ev.get("correction")),
-            owner_correction=owner_correction, context=context)
+            owner_correction=owner_correction, context=context,
+            forced_person_id=forced_person_id,
+            new_person=new_person)
         is_new_person = person is not None and person["id"] not in known_ids
         if ambiguous:
             q = self._queue_question(
@@ -1839,6 +1870,11 @@ class Store:
                     if q.get("person_id") == person["id"] and \
                             q.get("fields") == ["person_full_name"]:
                         q["fields"] = sorted(others + ["person_full_name"])
+                        held = {FIELD_BASE.get(f, f): ev[FIELD_BASE.get(f, f)]
+                                for f in others
+                                if ev.get(FIELD_BASE.get(f, f)) is not None}
+                        if held:
+                            q["held_values"] = held
                         q["question"] += (f" I am also not sure about "
                                           f"{_field_phrases(others)}, so "
                                           f"that part is not stored yet. "
@@ -2458,6 +2494,318 @@ class Store:
                 "questions_moved": questions,
                 "conflicts": conflicts, "note": note}
 
+    def answer(self, question=None, yes=False, dismiss=False,
+               name=None, company=None, email=None, deal_id=None,
+               deal_title=None, amount=None, due_date=None,
+               stage=None, next_action=None, today=None,
+               person_id=None, new_person=False):
+        """Owner answers a waiting question in plain words, no
+        hand-crafted apply JSON with a remembered source id.
+        --yes confirms the held values exactly as the question
+        named them; a corrected value (--amount, --name,
+        --deal-id, ...) replaces the held one; --dismiss drops
+        the question and stores nothing held behind it. The whole
+        answer is one change: one undo reverses it, and a failed
+        answer changes nothing."""
+        return self._locked(lambda: self._answer(
+            question, yes, dismiss, name, company, email, deal_id,
+            deal_title, amount, due_date, stage, next_action, today,
+            person_id, new_person))
+
+    def _answer(self, question, yes, dismiss, name, company, email,
+                deal_id, deal_title, amount, due_date, stage,
+                next_action, today, person_id=None,
+                new_person=False):
+        today = parse_date(today) if today else date.today()
+        questions = self.data["questions"]
+        if not questions:
+            return {"ok": False, "error":
+                    "no questions are waiting, so there is nothing "
+                    "to answer; nothing was changed"}
+        if question is None:
+            if len(questions) > 1:
+                return {"ok": False, "error":
+                        f"{len(questions)} questions are waiting; "
+                        f"say which one with --question <number> "
+                        f"(the numbers are on the questions list). "
+                        f"Nothing was changed"}
+            question = 1
+        try:
+            number = int(question)
+        except (TypeError, ValueError):
+            number = 0
+        if number < 1 or number > len(questions):
+            return {"ok": False, "error":
+                    f"there is no question {question}; "
+                    f"{len(questions)} question(s) are waiting, "
+                    f"numbered from 1. Nothing was changed"}
+        q = questions[number - 1]
+        overrides = {}
+        for key, value in (("person", name), ("company", company),
+                           ("email", email),
+                           ("deal_title", deal_title),
+                           ("next_action", next_action)):
+            if value is not None:
+                cleaned = _clean_str(value)
+                if not cleaned or len(cleaned) > 500:
+                    return {"ok": False, "error":
+                            f"the {key.replace('_', ' ')} you gave "
+                            f"was empty or too long; nothing was "
+                            f"changed"}
+                overrides[key] = cleaned
+        if amount is not None:
+            try:
+                parsed = float(str(amount).replace(",", "")
+                               .replace("$", "").strip())
+            except (ValueError, TypeError):
+                return {"ok": False, "error":
+                        "that amount did not read as a number; "
+                        "use digits only, like 4500. Nothing was "
+                        "changed"}
+            if parsed < 0 or parsed != parsed or \
+                    parsed in (float("inf"), float("-inf")):
+                return {"ok": False, "error":
+                        "an amount cannot be negative; nothing "
+                        "was changed"}
+            overrides["amount"] = int(parsed) \
+                if parsed == int(parsed) else parsed
+        if due_date is not None:
+            try:
+                overrides["due_date"] = \
+                    parse_date(due_date).isoformat()
+            except (ValueError, TypeError):
+                return {"ok": False, "error":
+                        "that due date did not read as a date; "
+                        "use YYYY-MM-DD, like 2026-12-26. Nothing "
+                        "was changed"}
+        if stage is not None:
+            if stage not in STAGES:
+                return {"ok": False, "error":
+                        "that stage is not one of "
+                        + ", ".join(STAGES)
+                        + "; nothing was changed"}
+            overrides["stage"] = stage
+        if deal_id is not None:
+            deal, err = self._deal_or_error(deal_id)
+            if err:
+                return err
+            if q.get("person_id") and \
+                    deal["person_id"] != q["person_id"]:
+                return {"ok": False, "error":
+                        "that deal belongs to a different "
+                        "contact than this question is about; "
+                        "nothing was changed"}
+            overrides["deal_title"] = deal["title"]
+        if person_id and new_person:
+            return {"ok": False, "error":
+                    "--person-id says it is an existing contact "
+                    "and --new-person says it is not; pick one. "
+                    "Nothing was changed"}
+        if person_id:
+            _, err = self._person_or_error(person_id)
+            if err:
+                return err
+        if dismiss and (yes or overrides or person_id
+                        or new_person):
+            return {"ok": False, "error":
+                    "dismiss means store nothing held behind the "
+                    "question, so it cannot combine with --yes "
+                    "or a corrected value; nothing was changed"}
+        # Atomic: any failure restores the pre-answer store, and
+        # the snapshots inner steps take collapse to the first,
+        # so one undo reverses the whole answer.
+        backup = copy.deepcopy(self.data)
+        undo_before = len(self.data.get("undo_stack") or [])
+        result = self._answer_inner(
+            q, number, yes, dismiss, overrides, today,
+            person_id, new_person)
+        if not result.get("ok"):
+            self.data = backup
+            if self.path:
+                self.save()
+            return result
+        stack = self.data.get("undo_stack") or []
+        if len(stack) > undo_before + 1:
+            del stack[undo_before + 1:]
+            self.save()
+        result.setdefault("question_number", number)
+        result.setdefault("questions_waiting",
+                          len(self.data["questions"]))
+        return result
+
+    def _answer_inner(self, q, number, yes, dismiss, overrides,
+                      today, person_id=None, new_person=False):
+        fields = list(q.get("fields") or [])
+        if dismiss:
+            self._snapshot("dismiss question", today)
+            self.data["questions"].remove(q)
+            self.save()
+            return {"ok": True, "dismissed": q["question"],
+                    "note": "question dismissed and nothing held "
+                            "behind it was stored; undo brings "
+                            "the question back"}
+        if "person_split" in fields:
+            if not yes:
+                return {"ok": False, "error":
+                        "this question asks whether two contacts "
+                        "are the same person; answer --yes to "
+                        "merge them, or --dismiss if they are "
+                        "different people. Nothing was changed"}
+            keep_id, drop_id = q.get("person_id"), \
+                q.get("merge_candidate_id")
+            result = self._merge_people(drop_id, keep_id, today)
+            if not result.get("ok"):
+                return result
+            self.data["questions"] = [
+                x for x in self.data["questions"]
+                if not (x.get("person_id") == keep_id and (
+                    "person_split" in (x.get("fields") or [])
+                    or "person_full_name" in (x.get("fields")
+                                              or [])))]
+            self.save()
+            result["note"] = ("same person confirmed: "
+                              + result["note"])
+            return result
+        if "person_full_name" in fields:
+            if "person" not in overrides:
+                return {"ok": False, "error":
+                        "this question asks for the full name; "
+                        "answer with --name '<full name>', or "
+                        "--dismiss to stop asking. Nothing was "
+                        "changed"}
+            person, err = self._person_or_error(q.get("person_id"))
+            if err:
+                return err
+            new_name = overrides.pop("person")
+            clash = next((x for x in self.data["people"]
+                          if x["id"] != person["id"] and (
+                              norm(x["name"]) == norm(new_name)
+                              or norm(new_name) in
+                              [norm(a) for a in x["aliases"]])),
+                         None)
+            if clash is not None:
+                result = self._merge_people(
+                    person["id"], clash["id"], today)
+                if not result.get("ok"):
+                    return result
+                person = clash
+            else:
+                result = self._rename(person["id"], new_name, today)
+                if not result.get("ok"):
+                    return result
+            others = [f for f in fields
+                      if f != "person_full_name"]
+            if not others:
+                self.data["questions"] = [
+                    x for x in self.data["questions"]
+                    if x is not q and not (
+                        x.get("person_id") == person["id"]
+                        and "person_full_name" in
+                        (x.get("fields") or []))]
+                self.save()
+                result["note"] = ("full name stored: "
+                                  + result["note"])
+                return result
+            # Folded question: name answered, the rest still
+            # needs its own yes or corrected value.
+            q["fields"] = others
+            q["person_id"] = person["id"]
+            if not yes and not overrides:
+                q["question"] = (
+                    f"I am still not sure about "
+                    f"{_field_phrases(others)} for "
+                    f"{person['name']}, so that part is not "
+                    f"stored yet. Can you confirm?")
+                self.save()
+                result["note"] = (
+                    f"full name stored for {person['name']}; "
+                    f"one part is still waiting: "
+                    + q["question"])
+                return result
+            held = self._answer_held(q, person, overrides, yes,
+                                     today, person_id, new_person)
+            if not held.get("ok"):
+                return held
+            held["note"] = (f"full name stored for "
+                            f"{person['name']}; " + held["note"])
+            return held
+        if not yes and not overrides and not person_id \
+                and not new_person:
+            return {"ok": False, "error":
+                    "say --yes to confirm the values exactly as "
+                    "the question named them, give a corrected "
+                    "value (--amount, --name, --company, "
+                    "--deal-id, --due-date, --stage, "
+                    "--next-action), or --dismiss to store "
+                    "nothing. Nothing was changed"}
+        person = self.person(q["person_id"]) \
+            if q.get("person_id") else None
+        return self._answer_held(q, person, overrides, yes, today,
+                                 person_id, new_person)
+
+    def _answer_held(self, q, person, overrides, yes, today,
+                     person_id=None, new_person=False):
+        """Store what was held behind the question, with the
+        owner's corrections over it, through the same apply path
+        a confirmed re-apply used, so every guard still runs."""
+        if q.get("event"):
+            ev = dict(q["event"])
+        elif q.get("held_values") or q.get("deal_id") or person:
+            ev = dict(q.get("held_values") or {})
+            if person:
+                ev.setdefault("person", person["name"])
+            if q.get("deal_id"):
+                deal = next((d for d in self.data["deals"]
+                             if d["id"] == q["deal_id"]), None)
+                if deal is not None:
+                    ev.setdefault("deal_title", deal["title"])
+        else:
+            return {"ok": False, "error":
+                    "nothing is held behind this question to "
+                    "confirm; --dismiss clears it. Nothing was "
+                    "changed"}
+        if not yes and not overrides and not person_id \
+                and not new_person:
+            return {"ok": False, "error":
+                    "say --yes or give a corrected value; "
+                    "nothing was changed"}
+        ev.update(overrides)
+        if not ev.get("person"):
+            return {"ok": False, "error":
+                    "this question does not say who it is about; "
+                    "answer with --name '<full name>'. Nothing "
+                    "was changed"}
+        ev["source_msg_id"] = q["source_msg_id"]
+        ev.pop("uncertain_fields", None)
+        ev.pop("confidence", None)
+        ev["owner_confirmed"] = True
+        ev["correction"] = True
+        result = self._apply_event(
+            ev, today, owner_channel=True,
+            forced_person_id=person_id, new_person=new_person)
+        if not result.get("ok"):
+            still = result.get("queued_question") or q["question"]
+            return {"ok": False, "error":
+                    "that answer still does not settle it, so "
+                    "nothing new was stored. Still waiting: "
+                    + still}
+        if result.get("queued"):
+            return {"ok": False, "error":
+                    "that answer still leaves part unstored, "
+                    "so nothing was changed. Still waiting: "
+                    + (result.get("queued_question")
+                       or q["question"])}
+        if q in self.data["questions"]:
+            self.data["questions"].remove(q)
+            self.save()
+        who = ev["person"]
+        return {"ok": True, "person": who,
+                "applied": result.get("applied", []),
+                "note": f"answered for {who}: the held update "
+                        f"is stored now, sourced to the original "
+                        f"message, and one undo reverses the "
+                        f"whole answer"}
+
     def timeline(self, query):
 
         """Per-person history: every sourced fact across their
@@ -2566,8 +2914,8 @@ class Store:
                          + f" (src {esc(e['source_msg_id'])})")
         if r["questions"]:
             lines.extend(["", "Questions waiting:"])
-            lines.extend(f"- {esc(q['question'])}"
-                         for q in r["questions"])
+            lines.extend(f"{i}. {esc(q['question'])}"
+                         for i, q in enumerate(r["questions"], 1))
         return "\n".join(lines) + "\n"
 
     def delete(self, person_id=None, deal_id=None):
@@ -2965,8 +3313,8 @@ class Store:
                        else " · no lost reason recorded"))
         if d["questions"]:
             lines.extend(["", f"## Questions waiting ({len(d['questions'])})"])
-            for q in d["questions"]:
-                lines.append(f"- {esc(q['question'])}")
+            for i, q in enumerate(d["questions"], 1):
+                lines.append(f"{i}. {esc(q['question'])}")
         else:
             clear.append("questions waiting")
         if clear:
@@ -3928,6 +4276,29 @@ def main(argv=None):
     mg.add_argument("--into", dest="into_id", required=True,
                     help="person id that stays")
     mg.add_argument("--today", default=None)
+    an = sub.add_parser("answer", help="answer a waiting question in plain words: --yes confirms the held values, a corrected value replaces one, --dismiss stores nothing")
+    an.add_argument("--question", type=int, default=None,
+                    help="question number from the questions list (default: the only one waiting)")
+    an.add_argument("--yes", action="store_true",
+                    help="confirm the held values exactly as the question named them")
+    an.add_argument("--dismiss", action="store_true",
+                    help="drop the question and store nothing held behind it")
+    an.add_argument("--name", default=None, help="full name the question asks for")
+    an.add_argument("--company", default=None)
+    an.add_argument("--email", default=None)
+    an.add_argument("--deal-id", default=None,
+                    help="which deal the update is about")
+    an.add_argument("--deal-title", default=None)
+    an.add_argument("--amount", default=None,
+                    help="corrected amount, digits only, like 4500")
+    an.add_argument("--due-date", default=None, help="YYYY-MM-DD")
+    an.add_argument("--stage", default=None)
+    an.add_argument("--next-action", default=None)
+    an.add_argument("--person-id", default=None,
+                    help="it is this existing contact (id is in the question)")
+    an.add_argument("--new-person", action="store_true",
+                    help="it is a different person, store as a new contact")
+    an.add_argument("--today", default=None)
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
     tl.add_argument("--format", choices=["md", "json"], default="md")
@@ -3996,12 +4367,15 @@ def main(argv=None):
                 if qs:
                     print(f"{len(qs)} question"
                           + ("s" if len(qs) != 1 else "") + " waiting:")
-                    for q in qs:
-                        print(f"- {_esc_md(q['question'])}")
+                    for i, q in enumerate(qs, 1):
+                        print(f"{i}. {_esc_md(q['question'])}")
                 else:
                     print("No questions waiting. Nothing is held back.")
             else:
-                print(json.dumps(store.data["questions"], indent=1))
+                print(json.dumps(
+                    [dict(q, number=i) for i, q in
+                     enumerate(store.data["questions"], 1)],
+                    indent=1))
         elif a.cmd == "import":
             try:
                 with open(a.path, "rb") as f:
@@ -4077,6 +4451,16 @@ def main(argv=None):
             return 0 if result.get("ok") else 1
         elif a.cmd == "merge":
             result = store.merge(a.from_id, a.into_id, today=a.today)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "answer":
+            result = store.answer(
+                question=a.question, yes=a.yes, dismiss=a.dismiss,
+                name=a.name, company=a.company, email=a.email,
+                deal_id=a.deal_id, deal_title=a.deal_title,
+                amount=a.amount, due_date=a.due_date, stage=a.stage,
+                next_action=a.next_action, today=a.today,
+                person_id=a.person_id, new_person=a.new_person)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":

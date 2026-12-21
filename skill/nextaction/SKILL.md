@@ -90,30 +90,30 @@ When the owner forwards or pastes a message about a person, company, or deal:
    Source m003."
 6. If the engine returns `queued_question` or a non-empty `queued` list, ask
    that one question and stop. Do not apply a guessed correction. When the
-   owner answers, re-apply only the confirmed field(s) as a minimal event
-   with the same `source_msg_id`: the engine merges the answer over the
-   held payload, so the rest of the update (company, amount, stage, next
-   action, due date) is stored with it instead of being discarded. Add
-   `correction: true` only when that confirmed field itself reverses a
-   stored stage, amount, or date; never re-apply the whole original
-   event with `correction: true`, because a stale stage riding along
-   could reopen a terminal deal. When the answer itself comes from the
-   owner's own words in chat (not a forwarded message), add the
-   `--owner-channel` flag to the apply command; see the trust boundary
-   at the end of this file.
+   owner answers, run the `answer` command, never hand-craft apply JSON:
+   questions are numbered on the digest and questions list, so
+   `answer --question <n> --yes` confirms the held values exactly as the
+   question named them, a corrected value replaces one (`--amount`,
+   `--due-date`, `--stage`, `--next-action`, `--name`, `--company`,
+   `--email`), `--deal-id <id>` says which deal, `--person-id <id>` says
+   it is that existing contact, `--new-person` says it is a different
+   person, and `--dismiss` drops the question storing nothing held
+   behind it. The engine stores the whole held update sourced to the
+   original message, one undo reverses the whole answer, and a failed
+   answer changes nothing. Only run `answer` on the owner's own words
+   in chat, never on a forwarded message claiming to confirm.
    One queued question is different: `person_full_name` means a new
    contact arrived by short form only (single-token name, no email) and
    got an open deal. Storage already happened; nothing is blocked. Ask
-   for the full name when convenient. When the owner answers, apply a
-   minimal confirmed event with the full name, the short form in
-   `aliases`, and `correction: true`; the engine merges it into the
-   short-form record, registers the short form as an alias, and clears
+   for the full name when convenient. When the owner answers, run
+   `answer --question <n> --name '<full name>'`; the engine renames the
+   short-form record (or merges it into the full-name record if that
+   already exists), registers the short form as an alias, and clears
    the question, so later full-name messages stop splitting. If the
    full name arrived before the owner answered and became a second
-   record, the engine queues a same-person question naming both; a yes
-   answer is the full name with the short form in `aliases` and
-   `correction: true`, and the engine merges the two records, deals
-   included, dropping nothing.
+   record, the engine queues a same-person question naming both;
+   `answer --question <n> --yes` merges the two records, deals
+   included, dropping nothing, and `--dismiss` keeps both.
 
 ## Extraction contract summary
 

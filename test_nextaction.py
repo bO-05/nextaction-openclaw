@@ -2403,3 +2403,117 @@ class MergeRenameTests(unittest.TestCase):
             self.assertFalse(bad["ok"], bad)
         s.undo()
         self.assertEqual(s.data["people"][1]["name"], "Mya Chen")
+
+class AnswerTests(unittest.TestCase):
+    def test_answer_yes_corrected_dismiss_and_errors(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "amount": 45000, "stage": "proposal",
+                       "next_action": "Send quote",
+                       "due_date": "2026-12-23",
+                       "uncertain_fields": ["amount"]},
+                      today="2026-12-21")
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        # No yes and no corrected value: plain error, nothing moves.
+        bad = s.answer(today="2026-12-21")
+        self.assertFalse(bad["ok"], bad)
+        self.assertEqual(len(s.data["questions"]), 1)
+        # Corrected value replaces the held one; one undo restores.
+        r = s.answer(amount="4,500", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 4500)
+        self.assertEqual(s.data["questions"], [])
+        s.undo()
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(len(s.data["questions"]), 1)
+        # --yes confirms exactly what the question named.
+        r = s.answer(yes=True, today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 45000)
+        # Dismiss stores nothing held; undo brings the question back.
+        s.apply_event({"source_msg_id": "m2", "person": "Maya Chen",
+                       "amount": 999, "uncertain_fields": ["amount"]},
+                      today="2026-12-21")
+        r = s.answer(dismiss=True, today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 45000)
+        self.assertEqual(s.data["questions"], [])
+        s.undo()
+        self.assertEqual(len(s.data["questions"]), 1)
+        for bad in (s.answer(question=9, yes=True,
+                             today="2026-12-21"),
+                    s.answer(yes=True, dismiss=True,
+                             today="2026-12-21"),
+                    s.answer(amount="lots", today="2026-12-21")):
+            self.assertFalse(bad["ok"], bad)
+            self.assertIn("nothing was changed",
+                          bad["error"].lower())
+
+    def test_answer_surname_and_split_merge(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "j1", "person": "Jon",
+                       "amount": 800, "stage": "discovery"},
+                      today="2026-12-21")
+        self.assertEqual(len(s.data["questions"]), 1)
+        bad = s.answer(yes=True, today="2026-12-21")
+        self.assertFalse(bad["ok"], bad)
+        self.assertIn("--name", bad["error"])
+        r = s.answer(name="Jon Park", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["people"][0]["name"], "Jon Park")
+        self.assertIn("Jon", s.data["people"][0]["aliases"])
+        self.assertEqual(s.data["questions"], [])
+        # Split records: yes merges, dismiss keeps both.
+        s.apply_event({"source_msg_id": "j2", "person": "Maya",
+                       "amount": 100, "stage": "discovery"},
+                      today="2026-12-21")
+        s.apply_event({"source_msg_id": "j3", "person": "Maya Chen",
+                       "company": "Northwind", "amount": 200,
+                       "stage": "qualified"}, today="2026-12-21")
+        split = [i for i, q in enumerate(s.data["questions"], 1)
+                 if "person_split" in (q.get("fields") or [])]
+        self.assertTrue(split, s.data["questions"])
+        r = s.answer(question=split[0], yes=True,
+                     today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        mayas = [p for p in s.data["people"]
+                 if p["name"].startswith("Maya")]
+        self.assertEqual(len(mayas), 1)
+        self.assertEqual(mayas[0]["name"], "Maya Chen")
+        self.assertIn("Maya", mayas[0]["aliases"])
+        self.assertFalse([q for q in s.data["questions"]
+                          if "person_split" in
+                          (q.get("fields") or [])])
+
+    def test_answer_ambiguous_person_and_deal(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "a1", "person": "Maya Chen",
+                       "company": "Northwind",
+                       "deal_title": "Website", "amount": 1000,
+                       "stage": "proposal"}, today="2026-12-21")
+        s.apply_event({"source_msg_id": "a2", "person": "Maya Chen",
+                       "company": "Northwind",
+                       "deal_title": "Menu board", "amount": 500,
+                       "stage": "discovery"}, today="2026-12-21")
+        # Which deal? Held update stores nothing until answered.
+        r = s.apply_event({"source_msg_id": "a3",
+                           "person": "Maya Chen",
+                           "company": "Northwind", "amount": 1200},
+                          today="2026-12-21")
+        self.assertFalse(r["ok"], r)
+        self.assertEqual(len(s.data["questions"]), 1)
+        bad = s.answer(deal_id="d999", today="2026-12-21")
+        self.assertFalse(bad["ok"], bad)
+        self.assertEqual(len(s.data["questions"]), 1)
+        r = s.answer(deal_id="d001", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        amounts = {d["title"]: d["amount"]
+                   for d in s.data["deals"]}
+        self.assertEqual(amounts, {"Website": 1200,
+                                   "Menu board": 500})
+        self.assertEqual(s.data["questions"], [])
+        s.undo()
+        amounts = {d["title"]: d["amount"]
+                   for d in s.data["deals"]}
+        self.assertEqual(amounts["Website"], 1000)
+        self.assertEqual(len(s.data["questions"]), 1)
