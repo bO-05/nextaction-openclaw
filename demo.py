@@ -37,7 +37,8 @@ def sample_events(today):
           "company": "Lotus Hotels", "amount": 12000,
           "stage": "qualified",
           "next_action": "Send the group-rate proposal",
-          "due_date": _day(today, 9)}, 20),          # stale: untouched 20d
+          "due_date": _day(today, 9),
+          "close_date": _day(today, -4)}, 20),  # stale + slipped close
         ({"source_msg_id": "demo-002", "person": "Maya Chen",
           "company": "Northwind Bakery", "amount": 4500,
           "stage": "proposal",
@@ -52,7 +53,8 @@ def sample_events(today):
           "company": "Casa Verde", "amount": 8500,
           "stage": "negotiation",
           "next_action": "Confirm catering dates",
-          "due_date": _day(today, 3)}, 1),            # due soon
+          "due_date": _day(today, 3),
+          "close_date": _day(today, 10)}, 1),  # closing in 14 days
         ({"source_msg_id": "demo-005", "person": "Sam Lee",
           "company": "Lee Fitness", "amount": 6000,
           "stage": "won", "next_action": "Kickoff call",

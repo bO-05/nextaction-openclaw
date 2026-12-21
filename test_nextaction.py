@@ -1430,7 +1430,10 @@ class TestCsvImport(unittest.TestCase):
         inv = next(d for d in s.data["deals"]
                    if d["title"] == "Inventory")
         self.assertEqual(inv["stage"], "negotiation")
-        self.assertEqual(inv["due_date"], "2026-12-25")
+        # Salesforce Close Date is the expected signing date,
+        # not a next-step promise: due stays unset.
+        self.assertEqual(inv["close_date"], "2026-12-25")
+        self.assertIsNone(inv["due_date"])
         contacts = ("First Name,Last Name,Email,Company Name\n"
                     "Ana,Ruiz,ana@ruiz.example,Ruiz Legal\n")
         r3 = s.import_csv(contacts, "contacts.csv")
@@ -3152,3 +3155,116 @@ class TestProSellerForecast(unittest.TestCase):
         md = self._week().review_markdown("2026-12-22")
         self.assertIn("Win rate this week: 1 of 2 closed (50%), "
                       "$12,000 won of $19,600 closed value", md)
+
+
+class TestCloseDateDistinct(unittest.TestCase):
+    """Pro round 2: expected close is not the next-step due date."""
+
+    def _store(self):
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "c1", "person": "Dana Whitfield",
+             "company": "Whitfield Group", "amount": 48000,
+             "stage": "negotiation",
+             "next_action": "Send redlines", "due_date": "2026-12-23",
+             "close_date": "2027-01-15"}, today="2026-12-22")
+        s.apply_event(
+            {"source_msg_id": "c2", "person": "Sofia Marino",
+             "amount": 21500, "stage": "proposal",
+             "next_action": "Send proposal", "due_date": "2026-12-24",
+             "close_date": "2026-12-19"}, today="2026-12-22")
+        s.apply_event(
+            {"source_msg_id": "c3", "person": "Kenji Sato",
+             "amount": 90000, "stage": "discovery",
+             "next_action": "Book discovery call"},
+            today="2026-12-22")
+        return s
+
+    def test_close_and_due_stay_distinct(self):
+        s = self._store()
+        dana = next(d for d in s.data["deals"]
+                    if d["amount"] == 48000)
+        self.assertEqual(dana["due_date"], "2026-12-23")
+        self.assertEqual(dana["close_date"], "2027-01-15")
+        kenji = next(d for d in s.data["deals"]
+                     if d["amount"] == 90000)
+        self.assertIsNone(kenji.get("close_date"))
+
+    def test_slipped_close_surfaces_not_as_overdue_promise(self):
+        s = self._store()
+        d = s.digest("2026-12-22")
+        self.assertEqual([r["person"] for r in d["slipped_close"]],
+                         ["Sofia Marino"])
+        self.assertEqual(d["slipped_close"][0]["days_to_close"], -3)
+        md = s.digest_markdown("2026-12-22")
+        self.assertIn("Close date slipped, still open: $21,500", md)
+        self.assertIn("past their expected close date", md)
+        # Sofia's promise is due 24 Dec, so she is not overdue on you.
+        self.assertNotIn("Sofia Marino", 
+                         [r["person"] for r in d["overdue"]])
+
+    def test_closing_soon_weighted_and_review(self):
+        s = self._store()
+        s.apply_event(
+            {"source_msg_id": "c4", "person": "Tom Becker",
+             "amount": 10000, "stage": "negotiation",
+             "next_action": "Send contract", "due_date": "2026-12-28",
+             "close_date": "2026-12-30"}, today="2026-12-22")
+        d = s.digest("2026-12-22")
+        self.assertEqual([r["person"] for r in d["closing_soon"]],
+                         ["Tom Becker"])
+        md = s.digest_markdown("2026-12-22")
+        self.assertIn("Closing in the next 14 days: $10,000 open, "
+                      "$7,500 weighted", md)
+        review = s.review_markdown("2026-12-22")
+        self.assertIn("closing in the next 14 days", review)
+        self.assertIn("closes 30 Dec", review)
+
+    def test_close_slip_kept_on_timeline_and_uncertain_held(self):
+        s = self._store()
+        s.apply_event(
+            {"source_msg_id": "c5", "person": "Dana Whitfield",
+             "close_date": "2027-02-01"}, today="2026-12-22")
+        dana = next(d for d in s.data["deals"]
+                    if d["amount"] == 48000)
+        self.assertEqual(dana["close_date"], "2027-02-01")
+        tl = s.timeline_markdown("Dana Whitfield")
+        self.assertIn("closes 15 Jan", tl)
+        self.assertIn("closes 01 Feb", tl)
+        r = s.apply_event(
+            {"source_msg_id": "c6", "person": "Dana Whitfield",
+             "close_date": "2027-03-01",
+             "uncertain_fields": ["close_date"]},
+            today="2026-12-22")
+        self.assertIn("close_date", r["queued"])
+        self.assertEqual(dana["close_date"], "2027-02-01")
+        self.assertIn("expected close date", r["queued_question"])
+
+    def test_import_close_date_not_due_and_export_round_trip(self):
+        s = Store()
+        csv_text = ("Deal Name,Contact Name,Deal Stage,Amount,"
+                    "Close Date,Follow Up Date\n"
+                    "Inventory,Omar Haddad,Negotiation,\"$6,500\","
+                    "2026-12-25,2026-12-23\n")
+        report = s.import_csv(csv_text, "hubspot.csv",
+                              today="2026-12-22")
+        self.assertEqual(report["created_deals"], 1, report)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["close_date"], "2026-12-25")
+        self.assertEqual(deal["due_date"], "2026-12-23")
+        exported = s.export_csv()
+        self.assertIn("close_date", exported.splitlines()[0])
+        s2 = Store()
+        s2.import_csv(exported, "export.csv", today="2026-12-22")
+        self.assertEqual(s2.data["deals"][0]["close_date"],
+                         "2026-12-25")
+        self.assertEqual(s2.data["deals"][0]["due_date"],
+                         "2026-12-23")
+
+    def test_invalid_close_date_queues_not_crashes(self):
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "c7", "person": "Ana Ruiz",
+             "close_date": "next Friday"}, today="2026-12-22")
+        self.assertIn("close_date_invalid", r["queued"])
+        self.assertIsNone(s.data["deals"][0].get("close_date"))

@@ -87,6 +87,10 @@ Optional, include only when stated:
 - `stage` (string): discovery, qualified, proposal, negotiation, won, lost.
 - `next_action` (string): the next concrete step, verb first, short.
 - `due_date` (string): YYYY-MM-DD the next action is due.
+- `close_date` (string): YYYY-MM-DD the deal is expected to sign or
+  close, only when stated as such ("aiming to sign by Jan 15").
+  Distinct from `due_date`: never copy one into the other. A moved
+  close date is a new event; the slip stays on the timeline.
 - `lost_reason` (string): only with stage lost, as stated.
 - `correction` (boolean): true only when the owner, or a message the owner
   vouches for, explicitly corrects an earlier fact. Required for the
@@ -99,7 +103,7 @@ Optional, include only when stated:
 - `uncertain_fields` (array of strings): field names the owner must
   confirm. An uncertain person holds the whole event. Uncertain company,
   email, aliases, or lost_reason are not used or stored; the certain
-  fields still apply. Uncertain amount, stage, next_action, or due_date
+  fields still apply. Uncertain amount, stage, next_action, due_date, or close_date
   are queued and not stored.
 - `currency` (string): three-letter code when the message states a
   currency other than USD. Amounts are never converted.

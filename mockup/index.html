@@ -478,7 +478,7 @@ var TODAY = "2026-12-20";
 var STAGES = ["Discovery", "Qualified", "Proposal", "Negotiation", "Won"];
 var deals = [
   {id:"D01", person:"Maya Chen",   company:"Northwind Studio", title:"Website rebuild",
-   stage:"Proposal",  amount:9500, next:"Send proposal",        due:"2026-12-18", src:"msg-014"},
+   stage:"Proposal",  amount:9500, next:"Send proposal",        due:"2026-12-18", close:"2026-12-19", src:"msg-014"},
   {id:"D02", person:"Jonah Park",  company:"Park Logistics",   title:"Import tool",
    stage:"Discovery",      amount:6800, next:"Book demo call",       due:"2026-12-17", src:"msg-009"},
   {id:"D03", person:"Nina Patel",  company:"Patel Clinics",    title:"Booking pilot",
@@ -492,7 +492,7 @@ var deals = [
   {id:"D07", person:"Tom Becker",  company:"Becker & Co",      title:"Report automation",
    stage:"Won",       amount:2500, next:"Kickoff booked",       due:"2026-12-22", src:"msg-006"},
   {id:"D08", person:"Priya Nair",  company:"Nair Labs",        title:"Audit",
-   stage:"Qualified", amount:9000, next:"Review terms",         due:"2026-12-28", src:"msg-011",
+   stage:"Qualified", amount:9000, next:"Review terms",         due:"2026-12-28", close:"2026-12-30", src:"msg-011",
    lastTouch:"2026-11-30"},
   {id:"D09", person:"Omar Haddad", company:"Haddad Freight",   title:"Tracking page",
    stage:"Discovery",      amount:null, next:"Ask for lane list",    due:null,         src:"msg-019",
@@ -732,6 +732,13 @@ function digestSections(){
     .sort(function(a,b){ return (b.amount||0) - (a.amount||0); });
   stale.forEach(function(d){ listed[d.id] = true; });
   var unsched = open.filter(function(d){ return !d.due && !listed[d.id]; });
+  unsched.forEach(function(d){ listed[d.id] = true; });
+  var slipped = open.filter(function(d){
+    return d.close && daysLate(d.close) > 0 && !listed[d.id]; });
+  slipped.forEach(function(d){ listed[d.id] = true; });
+  var closing = open.filter(function(d){
+    return d.close && daysLate(d.close) <= 0 &&
+      daysLate(d.close) >= -14 && !listed[d.id]; });
   var wonFollow = deals.filter(function(d){
     return d.stage === "Won" && d.due && d.next && !snoozedIds[d.id]; });
   var recentlyLost = deals.filter(function(d){
@@ -742,6 +749,10 @@ function digestSections(){
     ["Stale, no touch in 14+ days", stale,
       function(d){ return "last touch " + daysLate(d.lastTouch) + "d ago"; }],
     ["No due date", unsched, function(){ return "no due date"; }],
+    ["Close date slipped, still open", slipped,
+      function(d){ return "expected to close " + fmtDate(d.close); }],
+    ["Closing in the next 14 days", closing,
+      function(d){ return "closes " + fmtDate(d.close); }],
     ["Won, follow through", wonFollow,
       function(d){ return "due " + fmtDate(d.due); }],
     ["Snoozed", snoozed,
@@ -762,7 +773,7 @@ function renderDigest(){
     wrap.className = "digest-sec";
     wrap.innerHTML = "<h3>" + esc(title) + " (" + items.length + ")</h3>";
     var ol = document.createElement("ol"); ol.className = "queue";
-    var actionable = ["Overdue","Due today","Stale, no touch in 14+ days","No due date"].indexOf(title) !== -1;
+    var actionable = ["Overdue","Due today","Stale, no touch in 14+ days","No due date","Close date slipped, still open","Closing in the next 14 days"].indexOf(title) !== -1;
     items.forEach(function(d){
       if (actionable) rank++;
       var action = d.next || (d.stage === "Lost" ? "Lost deal" :
@@ -794,6 +805,8 @@ function renderDigest(){
     "overdue":"Nothing is overdue", "due today":"Nothing is due today",
     "stale, no touch in 14+ days":"No deal has gone stale",
     "no due date":"Every open deal has a due date",
+    "close date slipped, still open":"No close date has slipped",
+    "closing in the next 14 days":"Nothing closing in the next 14 days",
     "won, follow through":"No won deal needs follow-through",
     "snoozed":"Nothing is snoozed", "recently lost":"Nothing was lost recently"
   };
@@ -828,7 +841,8 @@ function renderDeals(flashId){
     if (!searchQuery) return true;
     var hay = (d.person + " " + (d.alias || "") + " " + d.company + " " + d.title + " " +
       d.next + " " + d.stage + " " + (d.amount === null ? "amount unknown" : d.amount) + " " +
-      (d.lostReason || "") + " " + fmtDate(d.due) + " " + d.src).toLowerCase();
+      (d.lostReason || "") + " " + fmtDate(d.due) + " " +
+      fmtDate(d.close) + " " + d.src).toLowerCase();
     return searchQuery.toLowerCase().split(/\s+/).every(function(w){
       return hay.split(/[^a-z0-9]+/).some(function(tok){ return tok.indexOf(w) === 0; });
     });
@@ -857,6 +871,9 @@ function renderDeals(flashId){
       '<p class="deal-meta"><strong>Next:</strong> ' + esc(d.next) +
       ' — <span class="' + (isOpen(d) && d.due && daysLate(d.due) > 0 ? "due over" : "") + '">' +
       dueLabel(d) + '</span>' +
+      (d.close ? ' · closes ' + fmtDate(d.close) +
+        (isOpen(d) && daysLate(d.close) > 0
+          ? ' <span class="due over">(close date slipped)</span>' : '') : '') +
       ' · last touch ' + fmtDate(d.lastTouch) + '<br>' +
       'Last fact from <span class="src">' + esc(d.src) + '</span>' +
       (d.snoozedUntil && d.snoozedUntil > TODAY

@@ -108,7 +108,9 @@ Model-facing prompt: `INTAKE-PROMPT.md`. Full contract reference:
 `person`. Optional: `email`, `company`, `aliases` (confirmed alternate names),
 `deal_title`, `amount`, `stage`
 (one of discovery, qualified, proposal, negotiation, won, lost),
-`next_action`, `due_date` (YYYY-MM-DD), `lost_reason`, `correction`
+`next_action`, `due_date` (YYYY-MM-DD, next step due), `close_date`
+(YYYY-MM-DD, expected signing date, distinct from due_date; never
+copy one into the other), `lost_reason`, `correction`
 (boolean), `confidence` (0 to 1), `uncertain_fields` (list of field names),
 `currency` (three-letter code, default USD; totals are reported per
 currency and never silently mixed in the Markdown export).

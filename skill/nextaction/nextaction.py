@@ -48,7 +48,7 @@ def _waiting_on_them(next_action):
             r"|\bwaiting (on|for)\b", _re.I)
     return bool(next_action and _WAITING_RE.search(next_action))
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
-              "deal_title", "amount", "stage", "next_action", "due_date",
+              "deal_title", "amount", "stage", "next_action", "due_date", "close_date",
               "lost_reason", "correction", "confidence", "uncertain_fields",
               "owner_confirmed", "evidence", "source_text",
               "currency"}
@@ -63,6 +63,9 @@ FIELD_PHRASES = {
     "through as a negative number)", "amount_invalid": "the amount "
     "(it did not read as a number)", "due_date": "the due date",
     "due_date_invalid": "the due date (it did not read as a date)",
+    "close_date": "the expected close date",
+    "close_date_invalid": "the expected close date (it did not read "
+    "as a date)",
     "stage": "the stage", "stage_unknown": "the stage (the word used "
     "is not one of the pipeline stages)",
     "stage_reopen_terminal": "reopening a closed deal",
@@ -94,7 +97,8 @@ def _field_phrases(fields):
 
 
 FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
-              "due_date_invalid": "due_date", "stage_unknown": "stage",
+              "due_date_invalid": "due_date", "close_date_invalid": "close_date",
+              "stage_unknown": "stage",
               "stage_reopen_terminal": "stage",
               "currency_invalid": "currency",
               "currency_conflict": "currency",
@@ -205,6 +209,8 @@ def _deal_label(deal):
         bits.append(deal["next_action"])
     if deal.get("due_date"):
         bits.append(f"due {_fmt_date(deal['due_date'])}")
+    if deal.get("close_date"):
+        bits.append(f"closes {_fmt_date(deal['close_date'])}")
     return ", ".join(bits) + f" ({deal['id']})"
 
 
@@ -404,6 +410,8 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
             out["stage"] = ev["stage"].strip().lower()
     if ev.get("due_date") is not None:
         out["due_date"] = ev["due_date"]  # validated in apply, queued if bad
+    if ev.get("close_date") is not None:
+        out["close_date"] = ev["close_date"]  # same: queued if bad
     if ev.get("amount") is not None:
         out["amount"] = ev["amount"]  # parsed in apply, queued if bad
     if ev.get("currency") is not None:
@@ -499,9 +507,14 @@ IMPORT_HEADERS = {
     "next action": "next_action", "next step": "next_action",
     "next steps": "next_action", "follow up": "next_action",
     "follow up action": "next_action",
-    "due date": "due_date", "close date": "due_date",
-    "closing date": "due_date", "expected close date": "due_date",
-    "follow up date": "due_date", "deadline": "due_date",
+    "due date": "due_date", "follow up date": "due_date",
+    "deadline": "due_date", "next step date": "due_date",
+    # A close date is when the deal is expected to sign, not when
+    # the next step is due. Conflating them (the old mapping) made
+    # every imported forecast read as an overdue promise.
+    "close date": "close_date", "closing date": "close_date",
+    "expected close date": "close_date", "close_date": "close_date",
+    "expected signing date": "close_date", "sign date": "close_date",
     "email": "email", "e mail": "email", "email address": "email",
     "contact email": "email",
     "sources": "sources", "source": "sources",
@@ -533,7 +546,8 @@ IMPORT_STAGES = {
     "lost": "lost", "closed lost": "lost",
 }
 EXPORT_HEADERS = ["person", "company", "title", "stage", "amount",
-                  "currency", "next_action", "due_date", "sources"]
+                  "currency", "next_action", "due_date", "close_date",
+                  "sources"]
 _CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 _CURRENCY_CODES = {"USD", "EUR", "GBP", "JPY", "IDR", "SGD", "AUD",
                    "CAD", "CHF", "CNY", "INR", "MYR", "THB", "PHP",
@@ -755,14 +769,15 @@ def _validate_store(data):
             if key in deal and not isinstance(deal[key], list):
                 raise _store_error(f"deal {did} has a broken {key} list")
             deal.setdefault(key, [])
-        for key in ("next_action", "due_date", "lost_reason",
-                    "last_touched", "imported_on", "snoozed_until"):
+        for key in ("next_action", "due_date", "close_date",
+                    "lost_reason", "last_touched", "imported_on",
+                    "snoozed_until"):
             if deal.get(key) is not None and not isinstance(
                     deal[key], str):
                 raise _store_error(f"deal {did} has a broken {key}")
             deal.setdefault(key, None)
-        for key in ("due_date", "last_touched", "imported_on",
-                    "snoozed_until"):
+        for key in ("due_date", "close_date", "last_touched",
+                    "imported_on", "snoozed_until"):
             if deal.get(key):
                 try:
                     parse_date(deal[key])
@@ -1029,6 +1044,9 @@ class Store:
                 if context.get("due_date") \
                         and d.get("due_date") == context["due_date"]:
                     score += 1
+                if context.get("close_date") \
+                        and d.get("close_date") == context["close_date"]:
+                    score += 1
                 if context.get("deal_title") \
                         and norm(d.get("title")) == norm(context["deal_title"]) \
                         and norm(context["deal_title"]) != "untitled deal":
@@ -1184,7 +1202,7 @@ class Store:
             if STAGES.index(dd["stage"]) > STAGES.index(kd["stage"]) \
                     and dd["stage"] not in TERMINAL:
                 kd["stage"] = dd["stage"]
-            for key in ("amount", "next_action", "due_date",
+            for key in ("amount", "next_action", "due_date", "close_date",
                         "lost_reason"):
                 if kd.get(key) is None and dd.get(key) is not None:
                     kd[key] = dd[key]
@@ -1544,7 +1562,10 @@ class Store:
                 "overdue": d["overdue"],
                 "waiting_overdue": d.get("waiting_overdue", []),
                 "due_today": d["due_today"],
-                "due_soon": d["due_soon"], "stale": d["stale"],
+                "due_soon": d["due_soon"],
+                "closing_soon": d.get("closing_soon", []),
+                "slipped_close": d.get("slipped_close", []),
+                "stale": d["stale"],
                 "unscheduled": d["unscheduled"],
                 "snoozed": d.get("snoozed", []),
                 "questions": d["questions"], "totals": d["totals"]}
@@ -1563,6 +1584,14 @@ class Store:
                     + note)
         lines = [f"# Weekly review, {_fmt_date(r['since'])} to "
                  f"{_fmt_date(r['date'], year=True)}", ""]
+        _listed = {x["deal_id"] for x in
+                   r["overdue"] + r.get("waiting_overdue", [])
+                   + r["due_today"] + r["due_soon"] + r["stale"]
+                   + r["unscheduled"] + r.get("snoozed", [])}
+        _closing = [x for x in r.get("closing_soon", [])
+                    if x["deal_id"] not in _listed]
+        _slipped = [x for x in r.get("slipped_close", [])
+                    if x["deal_id"] not in _listed]
         sections = (("Won", r["won"], "nothing won this week"),
                     ("Lost", r["lost"], "nothing lost this week"),
                     ("Overdue on you", r["overdue"],
@@ -1573,6 +1602,10 @@ class Store:
                     ("Due today", r["due_today"], "nothing due today"),
                     ("Due in the next 7 days", r["due_soon"],
                      "nothing due in the next 7 days"),
+                    ("Close date slipped, still open", _slipped,
+                     "no close date has slipped"),
+                    ("Closing in the next 14 days", _closing,
+                     "nothing closing in the next 14 days"),
                     ("Stale", r["stale"], "no deals gone quiet"),
                     ("Snoozed", r.get("snoozed", []),
                      "nothing snoozed"),
@@ -1600,6 +1633,10 @@ class Store:
                                (r["due_today"], "due today"),
                                (r["due_soon"],
                                 "due in the next 7 days"),
+                               (r.get("slipped_close", []),
+                                "past their expected close date"),
+                               (r.get("closing_soon", []),
+                                "closing in the next 14 days"),
                                (r["stale"], "stale"),
                                (r["unscheduled"], "with no due date")):
                 if rows:
@@ -1634,6 +1671,16 @@ class Store:
         clear = []
         for title, rows, clear_label in sections:
             if not rows:
+                # Closing sections list only deals not already shown
+                # above; an empty section there does not mean
+                # nothing is closing, and the clear sentence must
+                # not contradict the needs line.
+                if title == "Closing in the next 14 days" \
+                        and r.get("closing_soon"):
+                    continue
+                if title == "Close date slipped, still open" \
+                        and r.get("slipped_close"):
+                    continue
                 clear.append(clear_label)
                 continue
             lines.extend(["", f"## {title} ({len(rows)})"])
@@ -1649,6 +1696,8 @@ class Store:
                     bits.append(f"next: {esc(x['next_action'])}")
                 if x.get("due_date"):
                     bits.append(f"due {_fmt_date(x['due_date'])}")
+                if x.get("close_date"):
+                    bits.append(f"closes {_fmt_date(x['close_date'])}")
                 if x["stage"] == "lost" and x.get("lost_reason"):
                     bits.append(f"lost because: {esc(x['lost_reason'])}")
                 if x.get("snoozed_until"):
@@ -1827,7 +1876,9 @@ class Store:
                      forced_deal_id=None):
         """Apply one extracted event. Required: source_msg_id, person.
         Optional: email, company, aliases (confirmed alternate names),
-        deal_title, amount, stage, next_action, due_date, lost_reason,
+        deal_title, amount, stage, next_action, due_date, close_date
+        (expected signing date, distinct from the next-step due date),
+        lost_reason,
         correction (bool), confidence (0-1), uncertain_fields (list),
         currency. Uncertain identity fields and low-confidence events are
         held behind a question with their payload, never stored as fact."""
@@ -1863,7 +1914,8 @@ class Store:
         merged_person = self._merge_split_answer(ev, owner_channel)
         if merged_person is not None:
             storable_now = [f for f in ("amount", "stage", "next_action",
-                                        "due_date", "lost_reason")
+                                        "due_date", "close_date",
+                                        "lost_reason")
                             if ev.get(f) is not None]
             if not storable_now:
                 self.data["applied_events"].append(digest)
@@ -1874,7 +1926,7 @@ class Store:
         uncertain = [f for f in (ev.get("uncertain_fields") or [])
                      if f in ev and f != "deal_title"]
         storable = [f for f in ("amount", "stage", "next_action", "due_date",
-                                "lost_reason") if ev.get(f) is not None]
+                                "close_date", "lost_reason") if ev.get(f) is not None]
         low_conf = ev.get("confidence") is not None and ev["confidence"] < 0.7 \
             and bool(storable or uncertain)
         if "person" in uncertain or low_conf:
@@ -1882,7 +1934,7 @@ class Store:
                             | ({"low_confidence"} if low_conf else set()))
             phrases = ", ".join(
                 self._value_phrase(FIELD_BASE.get(f, f), ev)
-                if FIELD_BASE.get(f, f) in ("amount", "due_date",
+                if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
                                             "stage", "next_action")
                 else FIELD_PHRASES.get(f, f.replace("_", " "))
                 for f in fields)
@@ -1904,8 +1956,8 @@ class Store:
         # first: a failed deal_ambiguous apply must not mutate the
         # person's identity (alias, company, email, sources) unsourced.
         context = {k: ev.get(k) for k in
-                   ("amount", "stage", "due_date", "next_action",
-                    "deal_title") if k not in uncertain}
+                   ("amount", "stage", "due_date", "close_date",
+                    "next_action", "deal_title") if k not in uncertain}
         if forced_person_id:
             resolved, res_ambiguous = \
                 self.person(forced_person_id), False
@@ -1982,7 +2034,8 @@ class Store:
             deal = {"id": self._id("d"), "person_id": person["id"],
                     "title": ev.get("deal_title") or "Untitled deal",
                     "stage": "discovery", "amount": None, "amount_history": [],
-                    "next_action": None, "due_date": None, "lost_reason": None,
+                    "next_action": None, "due_date": None,
+                    "close_date": None, "lost_reason": None,
                     "currency": "USD", "facts": []}
             self.data["deals"].append(deal)
             id_facts.append(("deal_title", deal["title"]))
@@ -2196,6 +2249,37 @@ class Store:
                     if deal["due_date"] != due:
                         deal["due_date"] = due
                         fact("due_date", due)
+
+        if "close_date" in uncertain:
+            queued.append("close_date")
+        elif ev.get("close_date") and deal["stage"] == "lost":
+            if not transitioned_to_lost:
+                queued.append("terminal_deal_change")
+        elif ev.get("close_date"):
+            try:
+                close_d = parse_date(ev["close_date"])
+                while (today - close_d).days > 180:
+                    try:
+                        close_d = close_d.replace(
+                            year=close_d.year + 1)
+                    except ValueError:  # Feb 29
+                        close_d = close_d.replace(
+                            year=close_d.year + 1, day=28)
+                close = close_d.isoformat()
+            except (ValueError, TypeError):
+                queued.append("close_date_invalid")
+            else:
+                if frozen_next and deal.get("close_date") \
+                        and deal["close_date"] != close:
+                    queued.append("terminal_deal_change")
+                else:
+                    confirmed.add("close_date")
+                    if deal.get("close_date") != close:
+                        # A moved close date is a slip, kept as a
+                        # sourced fact so the timeline shows the
+                        # forecast moving, not just its latest value.
+                        deal["close_date"] = close
+                        fact("close_date", close)
 
         if applied or is_new_person or (not storable and not queued):
             person["last_touched"] = today.isoformat()
@@ -2412,6 +2496,8 @@ class Store:
             return f"the amount ({shown})"
         if field == "due_date":
             return f"the due date ({value})"
+        if field == "close_date":
+            return f"the expected close date ({value})"
         if field == "stage":
             return f"the stage ({value})"
         if field == "next_action":
@@ -2425,8 +2511,8 @@ class Store:
             return None
         phrases = ", ".join(
             self._value_phrase(FIELD_BASE.get(f, f), ev, deal)
-            if FIELD_BASE.get(f, f) in ("amount", "due_date", "stage",
-                                        "next_action")
+            if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
+                                        "stage", "next_action")
             else FIELD_PHRASES.get(f, f.replace("_", " "))
             for f in fields)
         held = {FIELD_BASE.get(f, f): ev[FIELD_BASE.get(f, f)]
@@ -2850,6 +2936,7 @@ class Store:
     def answer(self, question=None, yes=False, dismiss=False,
                name=None, company=None, email=None, deal_id=None,
                deal_title=None, amount=None, due_date=None,
+               close_date=None,
                stage=None, next_action=None, today=None,
                person_id=None, new_person=False):
         """Owner answers a waiting question in plain words, no
@@ -2863,12 +2950,13 @@ class Store:
         return self._locked(lambda: self._answer(
             question, yes, dismiss, name, company, email, deal_id,
             deal_title, amount, due_date, stage, next_action, today,
+            close_date,
             person_id, new_person))
 
     def _answer(self, question, yes, dismiss, name, company, email,
                 deal_id, deal_title, amount, due_date, stage,
-                next_action, today, person_id=None,
-                new_person=False):
+                next_action, today, close_date=None,
+                person_id=None, new_person=False):
         today = parse_date(today) if today else date.today()
         questions = self.data["questions"]
         if not questions:
@@ -2932,6 +3020,15 @@ class Store:
                 return {"ok": False, "error":
                         "that due date did not read as a date; "
                         "use YYYY-MM-DD, like 2026-12-26. Nothing "
+                        "was changed"}
+        if close_date is not None:
+            try:
+                overrides["close_date"] = \
+                    parse_date(close_date).isoformat()
+            except (ValueError, TypeError):
+                return {"ok": False, "error":
+                        "that close date did not read as a date; "
+                        "use YYYY-MM-DD, like 2027-01-15. Nothing "
                         "was changed"}
         if stage is not None:
             if stage not in STAGES:
@@ -3091,7 +3188,7 @@ class Store:
                     "say --yes to confirm the values exactly as "
                     "the question named them, give a corrected "
                     "value (--amount, --name, --company, "
-                    "--deal-id, --due-date, --stage, "
+                    "--deal-id, --due-date, --close-date, --stage, "
                     "--next-action), or --dismiss to store "
                     "nothing. Nothing was changed"}
         person = self.person(q["person_id"]) \
@@ -3229,7 +3326,8 @@ class Store:
                   "next_action": "next action",
                   "next_action_mention": "next action mentioned",
                   "next_action_done": "done",
-                  "due_date": "due", "lost_reason": "lost because",
+                  "due_date": "due", "close_date": "closes",
+                  "lost_reason": "lost because",
                   "snoozed_until": "snoozed until",
                   "snooze_cleared": "woke from snooze",
                   "imported_sources": "imported sources"}
@@ -3246,6 +3344,8 @@ class Store:
                    if deal.get("next_action") else "")
                 + (f" · due {_fmt_date(deal['due_date'])}"
                    if deal.get("due_date") else " · no due date")
+                + (f" · closes {_fmt_date(deal['close_date'])}"
+                   if deal.get("close_date") else "")
                 + (f" · snoozed until {_fmt_date(deal['snoozed_until'])}"
                    if deal.get("snoozed_until") else "")
                 + (f" · lost because: {esc(deal['lost_reason'])}"
@@ -3277,7 +3377,8 @@ class Store:
                 for value in grouped[field]:
                     if field == "stage" and isinstance(value, str):
                         value = value.title()
-                    if field in ("due_date", "snoozed_until") \
+                    if field in ("due_date", "close_date",
+                                 "snoozed_until") \
                             and isinstance(value, str):
                         value = _fmt_date(value)
                     if field == "amount" and isinstance(
@@ -3452,6 +3553,7 @@ class Store:
                          "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                          "currency": d.get("currency", "USD"),
                          "next_action": d["next_action"], "due_date": d["due_date"],
+                         "close_date": d.get("close_date"),
                          "lost_reason": d.get("lost_reason"),
                          "snoozed_until": d.get("snoozed_until"),
                          "waiting_on_them": _waiting_on_them(
@@ -3481,6 +3583,7 @@ class Store:
                  "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                  "currency": d.get("currency", "USD"),
                  "next_action": d["next_action"], "due_date": None,
+                 "close_date": d.get("close_date"),
                  "lost_reason": d.get("lost_reason"),
                  "waiting_on_them": _waiting_on_them(
                      d.get("next_action")),
@@ -3498,6 +3601,7 @@ class Store:
                "title": d["title"], "stage": d["stage"],
                "amount": d["amount"], "currency": d.get("currency", "USD"),
                "next_action": d["next_action"], "due_date": d["due_date"],
+               "close_date": d.get("close_date"),
                "lost_reason": d.get("lost_reason"),
                "snoozed_until": d.get("snoozed_until"),
                "waiting_on_them": _waiting_on_them(d.get("next_action")),
@@ -3507,6 +3611,9 @@ class Store:
                "last_touched": d.get("last_touched")}
         if today is not None and d["due_date"]:
             row["days_overdue"] = (today - parse_date(d["due_date"])).days
+        if today is not None and d.get("close_date"):
+            row["days_to_close"] = (parse_date(d["close_date"])
+                                    - today).days
         if today is not None:
             lt = d.get("last_touched")
             row["days_since_touch"] = (today - parse_date(lt)).days if lt else None
@@ -3587,7 +3694,30 @@ class Store:
             | {r["deal_id"] for r in recently_imported}
         unscheduled = [r for r in self.unscheduled(today)
                        if r["deal_id"] not in shown]
+        # Forecast lens, distinct from the promise lens above: an
+        # open deal whose expected close date has passed is a
+        # slipped forecast, and one closing inside 14 days is where
+        # the weighted pipeline actually lands. Snoozed deals are
+        # parked on purpose and stay out, like every other section.
+        closing_soon, slipped_close = [], []
+        for d in self.data["deals"]:
+            if d["stage"] in TERMINAL or not d.get("close_date"):
+                continue
+            if d.get("snoozed_until") and \
+                    parse_date(d["snoozed_until"]) > today:
+                continue
+            row = self._deal_row(d, today)
+            if row["days_to_close"] < 0:
+                slipped_close.append(row)
+            elif row["days_to_close"] <= 14:
+                closing_soon.append(row)
+        closing_soon.sort(key=lambda r: (r["close_date"],
+                                         -(r["amount"] or 0)))
+        slipped_close.sort(key=lambda r: (r["days_to_close"],
+                                          -(r["amount"] or 0)))
         return {"date": today.isoformat(), "stale_days": stale_days,
+                "closing_soon": closing_soon,
+                "slipped_close": slipped_close,
                 "overdue": overdue,
                 "waiting_overdue": waiting_overdue,
                 "due_today": due_today,
@@ -3609,10 +3739,21 @@ class Store:
         short_date = _fmt_date
         d = self.digest(today, stale_days)
         t = d["totals"]
+        _listed_ids = {r["deal_id"] for r in
+                       d["overdue"] + d.get("waiting_overdue", [])
+                       + d["due_today"] + d.get("due_soon", [])
+                       + d["stale"] + d["unscheduled"]
+                       + d.get("recently_imported", [])
+                       + d.get("snoozed", [])}
+        closing_unlisted = [r for r in d.get("closing_soon", [])
+                            if r["deal_id"] not in _listed_ids]
+        slipped_unlisted = [r for r in d.get("slipped_close", [])
+                            if r["deal_id"] not in _listed_ids]
         need = (len(d["overdue"]) + len(d.get("waiting_overdue", []))
                 + len(d["due_today"])
                 + len(d.get("due_soon", [])) + len(d["stale"])
-                + len(d["unscheduled"]))
+                + len(d["unscheduled"]) + len(closing_unlisted)
+                + len(slipped_unlisted))
         lines = [f"# Morning digest, {short_date(d['date'])} "
                  f"{parse_date(d['date']).year}", ""]
         if need or d["questions"]:
@@ -3631,6 +3772,12 @@ class Store:
                 bits.append(f"{len(d['stale'])} stale")
             if d["unscheduled"]:
                 bits.append(f"{len(d['unscheduled'])} with no due date")
+            if d.get("slipped_close"):
+                bits.append(f"{len(d['slipped_close'])} past their "
+                            f"expected close date")
+            if d.get("closing_soon"):
+                bits.append(f"{len(d['closing_soon'])} closing in "
+                            f"the next 14 days")
             if d["questions"]:
                 bits.append(f"{len(d['questions'])} question"
                             + ("s" if len(d["questions"]) != 1 else "")
@@ -3682,6 +3829,34 @@ class Store:
                         f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
                         for cur, amt in sorted(by_cur.items()))
                     + " (chase, not your miss).")
+        if d.get("closing_soon") or d.get("slipped_close"):
+            def _by_cur(rows, weighted=False):
+                out = {}
+                for r in rows:
+                    if r["amount"] is not None:
+                        v = r["weighted_amount"] if weighted \
+                            else r["amount"]
+                        out[r["currency"]] = out.get(r["currency"], 0) + v
+                return ", ".join(
+                    f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
+                    for cur, amt in sorted(out.items()))
+            if d.get("slipped_close"):
+                amt = _by_cur(d["slipped_close"])
+                lines.append(
+                    "Close date slipped, still open: "
+                    + (amt + " across " if amt else "")
+                    + _count(len(d["slipped_close"]), "deal")
+                    + ". The forecast date passed; the deal did not "
+                      "close.")
+            if d.get("closing_soon"):
+                amt = _by_cur(d["closing_soon"])
+                wtd = _by_cur(d["closing_soon"], weighted=True)
+                lines.append(
+                    "Closing in the next 14 days: "
+                    + (amt + " open" if amt else
+                       _count(len(d["closing_soon"]), "deal"))
+                    + (f", {wtd} weighted by stage odds" if wtd
+                       else "") + ".")
         if not self.data["deals"]:
             lines.append("No deals yet. Forward a customer chat with "
                          "a promise in it, and tomorrow's list will "
@@ -3701,6 +3876,8 @@ class Store:
                     + f" — {esc(r['next_action']) or 'no next action set'}"
                     + note(r))
                 lines.append(f"  {money(r)} · {r['stage'].title()}"
+                             + (f" · closes {short_date(r['close_date'])}"
+                                if r.get("close_date") else "")
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
@@ -3753,6 +3930,18 @@ class Store:
                                 r["title"] != "Untitled deal" else ""))
         section("No due date", d["unscheduled"], lambda r: "",
                 clear_label="every open deal has a due date")
+        if slipped_unlisted:
+            section("Close date slipped, still open", slipped_unlisted,
+                    lambda r: f" (expected to close "
+                              f"{short_date(r['close_date'])}, "
+                              f"{-r['days_to_close']}d ago)")
+        if closing_unlisted:
+            section("Closing in the next 14 days", closing_unlisted,
+                    lambda r: f" (closes {short_date(r['close_date'])}"
+                              + (f", next step due "
+                                 f"{short_date(r['due_date'])}"
+                                 if r.get("due_date") else
+                                 ", no next step dated") + ")")
         if d.get("snoozed"):
             lines.extend(["", f"## Snoozed ({len(d['snoozed'])})"])
             for r in d["snoozed"]:
@@ -3819,6 +4008,8 @@ class Store:
                 + f" — {esc(r['next_action']) or 'no next action set'}"
                 + f" ({when})")
             lines.append(f"   {amt} · {r['stage'].title()}"
+                         + (f" · closes {_fmt_date(r['close_date'])}"
+                            if r.get("close_date") else "")
                          + (f" · {esc(r['title'])}"
                             if r.get("title") and
                             r["title"] != "Untitled deal" else ""))
@@ -3868,6 +4059,8 @@ class Store:
                        if deal.get("next_action") else "")
                     + (f" · due {_fmt_date(deal['due_date'])}"
                        if deal.get("due_date") else " · no due date")
+                    + (f" · closes {_fmt_date(deal['close_date'])}"
+                       if deal.get("close_date") else "")
                     + (f" · snoozed until "
                        f"{_fmt_date(deal['snoozed_until'])}"
                        if deal.get("snoozed_until") else "")
@@ -4024,6 +4217,8 @@ class Store:
                     item["next_action"] = clean(d["next_action"])
                 if d.get("due_date"):
                     item["due_date"] = d["due_date"]
+                if d.get("close_date"):
+                    item["close_date"] = d["close_date"]
                 context.append(item)
             if context:
                 entry["deals"] = context[:self.ROSTER_DEALS_MAX]
@@ -4052,7 +4247,8 @@ class Store:
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["person", "company", "title", "stage", "amount",
-                    "currency", "next_action", "due_date", "sources"])
+                    "currency", "next_action", "due_date", "close_date",
+                    "sources"])
         people = self._people_by_id()
         for d in self.data["deals"]:
             p = people[d["person_id"]]
@@ -4061,6 +4257,7 @@ class Store:
                         d["amount"] if d["amount"] is not None else "",
                         d.get("currency", "USD"),
                         cell(d["next_action"]), d["due_date"] or "",
+                        d.get("close_date") or "",
                         cell(";".join(sorted(
                             {f["source_msg_id"] for f in d["facts"]})))])
         return buf.getvalue()
@@ -4279,6 +4476,12 @@ class Store:
             if date_error:
                 problems.append(f"the date {raw['due_date']!r} "
                                 f"{date_error}")
+            close_date, close_error = _parse_import_date(
+                raw.get("close_date"), date_format)
+            if close_error:
+                problems.append(
+                    f"the close date {raw['close_date']!r} "
+                    f"{close_error}")
             currency = (raw.get("currency") or "").upper() or None
             if currency and not re.fullmatch(r"[A-Z]{3}", currency):
                 problems.append(f"the currency {raw['currency']!r} "
@@ -4306,7 +4509,7 @@ class Store:
                 "stage": stage, "amount": amount,
                 "currency": currency,
                 "next_action": raw.get("next_action") or None,
-                "due_date": due_date,
+                "due_date": due_date, "close_date": close_date,
                 "lost_reason": raw.get("lost_reason") or None,
                 "sources": raw.get("sources") or None}
             self._import_one(row_no, row_data, base, report)
@@ -4365,6 +4568,9 @@ class Store:
                         and d.get("currency", "USD") == row["currency"]
                         and (not d["due_date"] or not row["due_date"]
                              or d["due_date"] == row["due_date"])
+                        and (not d.get("close_date")
+                             or not row.get("close_date")
+                             or d["close_date"] == row["close_date"])
                         and d["stage"] == row["stage"])
                 cands = [d for d in self.data["deals"]
                          if d["person_id"] == person["id"]
@@ -4414,6 +4620,7 @@ class Store:
                                    else []),
                 "next_action": row["next_action"],
                 "due_date": row["due_date"],
+                "close_date": row.get("close_date"),
                 "lost_reason": row["lost_reason"],
                 "currency": row["currency"], "facts": [],
                 "imported_on": getattr(self, "_import_today", None)
@@ -4435,6 +4642,7 @@ class Store:
             fact("currency", row["currency"])
         fact("next_action", row["next_action"])
         fact("due_date", row["due_date"])
+        fact("close_date", row.get("close_date"))
         fact("lost_reason", row["lost_reason"])
         fact("imported_sources", row["sources"])
         self.data["deals"].append(deal)
@@ -4508,6 +4716,7 @@ class Store:
                 f"says {row['stage']}; the one on file stays")
         for field, label in (("next_action", "next action"),
                              ("due_date", "due date"),
+                             ("close_date", "close date"),
                              ("lost_reason", "lost reason")):
             incoming = row[field]
             if not incoming:
@@ -4592,6 +4801,8 @@ class Store:
             for r in rows:
                 flag = (f" ({r['days_overdue']}d overdue)"
                         if dated and r.get("days_overdue", 0) > 0 else "")
+                if r.get("close_date"):
+                    flag += f" · closes {_fmt_date(r['close_date'])}"
                 out.append(
                     f"| {esc(r['person'])} | {esc(r['company'])} | "
                     + (f"{esc(_real_title(r['title']) or '')} | "
@@ -4599,7 +4810,9 @@ class Store:
                     + f"{r['stage'].title()} | {amount(r)} | "
                     f"{esc(r['next_action'])} |"
                     + (f" {_fmt_date(r['due_date'])}{flag} |"
-                       if dated else "")
+                       if dated else
+                       (f" closes {_fmt_date(r['close_date'])} |"
+                        if r.get("close_date") else ""))
                     + f" {esc(sources(r['deal_id']))} |")
             return out
 
@@ -4810,6 +5023,7 @@ def main(argv=None):
     an.add_argument("--amount", default=None,
                     help="corrected amount, digits only, like 4500")
     an.add_argument("--due-date", default=None, help="YYYY-MM-DD")
+    an.add_argument("--close-date", default=None, help="YYYY-MM-DD")
     an.add_argument("--stage", default=None)
     an.add_argument("--next-action", default=None)
     an.add_argument("--person-id", default=None,
@@ -4976,7 +5190,8 @@ def main(argv=None):
                 question=a.question, yes=a.yes, dismiss=a.dismiss,
                 name=a.name, company=a.company, email=a.email,
                 deal_id=a.deal_id, deal_title=a.deal_title,
-                amount=a.amount, due_date=a.due_date, stage=a.stage,
+                amount=a.amount, due_date=a.due_date,
+                close_date=a.close_date, stage=a.stage,
                 next_action=a.next_action, today=a.today,
                 person_id=a.person_id, new_person=a.new_person)
             print(json.dumps(result))

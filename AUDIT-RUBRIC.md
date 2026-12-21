@@ -354,9 +354,12 @@ breakdown; ball-in-their-court deals split into waiting_overdue,
 never Start here (chase only when nothing of the owner's is due),
 never "overdue on you"; weekly review prints win rate by count
 and closed value. Q8 daily usefulness and Q10 depth strengthened.
-Still unimpressed, queued: no close date distinct from next-step
-due date, won counts before invoice paid, no champion/economic
-buyer, no age-in-stage, no pipeline coverage vs a target.
+Still unimpressed, queued: won counts before invoice paid, no
+champion/economic buyer, no age-in-stage, no pipeline coverage
+vs a target. Close date distinct from next-step due shipped
+2026-12-22 pro round 2: slipped-close and closing-14d digest and
+review, import Close Date no longer an overdue promise, slip
+history on timeline, tests 207/207, rescore unchanged.
 Tests 187 engine. Spend $0 of $0.05 cap.
 
 Fixed 2026-12-22 pro-level lane C: mockup brought to the digest's
