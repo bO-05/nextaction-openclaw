@@ -64,8 +64,12 @@ def expected_events(expected):
                            "deal_title": d["title"]})
         final = {"source_msg_id": f"exp-{d['deal_id']}-final",
                  "person": d["person"], "company": d["company"],
-                 "deal_title": d["title"], "stage": d["stage"],
-                 "correction": True}
+                 "deal_title": d["title"], "stage": d["stage"]}
+        if d["stage"] not in ("won", "lost"):
+            # A correction-claimed terminal stage queues for the
+            # owner by design; perfect extraction of a won/lost
+            # message carries no correction flag.
+            final["correction"] = True
         if d.get("next_action"):
             final["next_action"] = d["next_action"]
         if d.get("due_date"):

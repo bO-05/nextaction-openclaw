@@ -1,0 +1,25 @@
+{
+ "model": "ministral-14b-2512",
+ "batch_size": 1,
+ "roster_intake": true,
+ "roster_deal_context": true,
+ "verify_pass": false,
+ "prompt": "INTAKE-PROMPT.md compact",
+ "fixture": "fixture-heldout",
+ "messages": 55,
+ "messages_total": 55,
+ "events": 54,
+ "prompt_tokens": 94132,
+ "completion_tokens": 2884,
+ "seconds": 77.02,
+ "list_price_usd_per_1m": [
+  0.2,
+  0.2
+ ],
+ "cost_usd_list_price": 0.019403,
+ "cost_per_message_usd": 0.000353,
+ "roster_chars_mean": 1276.3,
+ "roster_chars_max": 2461,
+ "cap_usd": 0.03,
+ "aborted_at_cap": false
+}

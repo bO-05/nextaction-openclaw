@@ -10,7 +10,7 @@ Built for the Workshop Wonders track of the OpenClaw Challenge Round 2, starting
 
 **See it in one minute:** open [mockup/index.html](mockup/index.html) in a browser. Simulated data, labelled on the page. Forward a preset message, answer the one question, read the morning digest, search, undo, approve a draft. Nothing sends.
 
-**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 111 of 111, scorer tests 4 of 4.
+**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. A later single-message lane with deal-context roster and a stronger model reached 95.45% core on the held-out fixture but only 81.25% to 83.33% on fixture one, claim gate fail on both from duplicate people, so single-message intake is not yet at the bar. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 128 of 128, scorer tests 4 of 4.
 
 ## Why
 
@@ -18,7 +18,7 @@ A CRM has one first-principle job. Remember who someone is, what they want, what
 
 Large CRMs answer those questions after you fill in forms and keep the records current. Solo sellers quit at the upkeep, the record goes stale, and the tool stops being trusted. NextAction takes the update where it already arrives, in chat, and keeps the record current from the message itself. No forms, no seat price, one local file you can copy, back up, or delete.
 
-Prices checked on official pages on 2026-12-20, as a price bar for the job rather than a feature match. Salesforce lists Starter Suite at $25 per user per month and Pro Suite at $100. HubSpot lists a Starter Core Seat at $20 per seat per month and a Sales Seat at $100 on Professional. Breakcold lists $49 per seat per month on X1. Dench lists $75 per seat per month, or $63 billed yearly. NextAction costs whatever your model provider charges per extraction. The measured cost is in [BENCHMARK.md](BENCHMARK.md).
+Prices checked on official pages on 2026-12-20 and 2026-12-21, as a price bar for the job rather than a feature match. Salesforce lists Starter Suite at $25 per user per month and Pro Suite at $100. Breakcold lists $49 per seat per month on X1. Dench lists $75 per seat per month, or $63 billed yearly. HubSpot's own pages disagree with each other on Starter: one official page read $20 per seat per month on 2026-12-20, another official guide read $9 billed annually or $15 monthly on 2026-12-21, while the free tier and the $100 Professional monthly Sales Seat agree across both. Treat any single HubSpot Starter number, including earlier versions of this page, as disputed until re-read on the live pricing page the day you quote it. NextAction costs whatever your model provider charges per extraction. The measured cost is in [BENCHMARK.md](BENCHMARK.md).
 
 ## How it works
 
@@ -38,17 +38,21 @@ OpenClaw does the parts that need language and timing: chat intake, the extracti
 
 ## Setup
 
-You need OpenClaw, Python 3, and a model provider configured in OpenClaw. The engine uses the Python standard library only. There is nothing extra to install for the engine.
+One command, from the repo root:
 
-Install the skill from this repo. The skill folder is self-contained; it carries its own copy of the engine, so it works after installation without the rest of the repo.
+```bash
+./setup.sh
+```
+
+It checks python3, installs the skill into OpenClaw when the `openclaw` CLI is on PATH (and prints the exact install command when it is not), creates and verifies the local store file, prints the first digest, and prints the morning-digest cron command with your timezone. Timed first-timer simulation on 2026-12-21: 7.3 seconds with OpenClaw 2026.12.16 already present in an isolated profile, 0.3 seconds without OpenClaw on PATH (`benchmark/setup-timing-summary.json`). That is the script, not the whole setup. Excluded, because they are the owner's accounts and keys: installing OpenClaw itself, configuring the Gateway, entering model-provider credentials, connecting a chat channel, and confirming the first cron digest arrived. A non-technical owner with OpenClaw already configured is under five minutes; a non-technical owner starting from no OpenClaw is not, and this page does not claim otherwise.
+
+You need OpenClaw, Python 3, and a model provider configured in OpenClaw. The engine uses the Python standard library only. There is nothing extra to install for the engine. The skill folder is self-contained; it carries its own copy of the engine, so it works after installation without the rest of the repo. Manual equivalent of the install step:
 
 ```bash
 openclaw skills install ./skill/nextaction
 ```
 
-Configure the Gateway and model provider before installing if you can. In our cold-setup timing, 92 of 93.5 seconds was two OpenClaw CLI calls waiting on an unconfigured Gateway; the engine steps together took 1.4 seconds. You do not need a separate `openclaw skills list` check: the install output confirms the skill landed, and your first queue request verifies it end to end.
-
-Then forward a message about a deal to your OpenClaw chat and ask for the queue. A full setup needs the owner to configure the OpenClaw Gateway, a model provider, and a channel. The skill load was tested on OpenClaw 2026.12.16 in an isolated profile, where it listed as ready, visible to the model, and available as a command, with its one required binary, `python3`, satisfied. No gateway credentials were entered and no channel account was connected during that test.
+Then forward a message about a deal to your OpenClaw chat and ask for the queue. The skill load was tested on OpenClaw 2026.12.16 in an isolated profile, where it listed as ready, visible to the model, and available as a command, with its one required binary, `python3`, satisfied, and apply plus digest ran correctly from the installed skill folder. No gateway credentials were entered and no channel account was connected during that test, so live channel intake is still unproven.
 
 Schedule the morning queue with cron. Flags verified against OpenClaw 2026.12.16.
 
@@ -87,7 +91,7 @@ NextAction's own CSV export imports back into a fresh store with the same totals
 
 Stage words map once, in the open. HubSpot's Appointment Scheduled lands in discovery, Qualified to Buy in qualified, Presentation Scheduled in proposal, Decision Maker Bought-In and Contract Sent in negotiation, Closed Won and Closed Lost as themselves. Salesforce's Prospecting lands in discovery, Qualification and Needs Analysis in qualified, Proposal/Price Quote in proposal, Negotiation/Review in negotiation. A stage word outside the table refuses that row and names the word. Columns the engine does not read, such as Deal owner or Create Date, are ignored and listed in the report.
 
-The safety rules are the point. A bad row (no person, a date that does not read, a negative or non-numeric amount, an unknown stage) is reported by spreadsheet row number in plain words and skipped. Good rows still import. A row whose person and deal title already exist fills empty fields only. It never overwrites a stored amount, stage, date, or next action; a difference is reported and the stored value stays, so re-running the same import creates nothing new. Amounts with commas and currency symbols parse, including `Rp1.500.000`. An empty amount stays unset, never $0. A slash date like 01/05/2027 could be January 5 or 1 May, so the import refuses to guess and asks for `--date-format mdy` or `--date-format dmy`. Every imported fact carries a source id naming the file and row, such as `import:deals.csv:row2`. The whole import is one change, so one undo restores the store from before it. Imported deals carry no last-touched stamp, because importing an old pipeline does not make it fresh. The digest shows them stale until a real message touches them.
+The safety rules are the point. A bad row (no person, a date that does not read, a negative or non-numeric amount, an unknown stage) is reported by spreadsheet row number in plain words and skipped. Good rows still import. A row whose person and deal title already exist fills empty fields only. It never overwrites a stored amount, stage, date, or next action; a difference is reported and the stored value stays, so re-running the same import creates nothing new. Amounts with commas and currency symbols parse, including `Rp1.500.000`. An empty amount stays unset, never $0. A slash date like 01/05/2027 could be January 5 or 1 May, so the import refuses to guess and asks for `--date-format mdy` or `--date-format dmy`. Every imported fact carries a source id naming the file and row, such as `import:deals.csv:row2`. The whole import is one change, so one undo restores the store from before it. Imported deals carry no last-touched stamp, because importing an old pipeline does not make it fresh. Their stale clock runs from the import date: they show as recently imported first and turn stale only after the stale window with no message touch. A row that matches a chat-created untitled deal on person, amount, currency, and compatible date and stage merges into it and retitles it, so forwarding one message and then importing the same pipeline does not double-count.
 
 Import is CSV only. There is no live HubSpot or Salesforce API connection, and no email history, notes, or attachments come across. A deal with no contact person in the file cannot import, because the record is built around a person. The CSV export carries nine columns, so restoring from it does not bring back email addresses, aliases, lost reasons, amount history, or last-touched dates. Those stay in the store JSON, which is the full backup.
 
@@ -111,9 +115,14 @@ python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json exp
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json export --format csv
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json import deals.csv --dry-run
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json import deals.csv
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json verify
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json backup
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json undo --preview
 ```
 
-Markdown export is for reading. CSV export is for spreadsheets. Digest, queue, and search default to chat-readable text or offer `--format md`; JSON stays available for structured use. Owner-facing questions and errors are plain language, with no internal field codes.
+Markdown export is for reading, includes won and lost deals with deal titles and source ids, and says on its face that it is not a restore file. CSV export is for spreadsheets. Digest, queue, and search default to chat-readable text or offer `--format md`; JSON stays available for structured use. Owner-facing questions and errors are plain language, with no internal field codes. Questions name the actual candidates and the uncertain value, and answering with a minimal confirmed event restores the held update instead of discarding it. Totals JSON never mixes currencies: with more than one currency the top-level fields are null and `by_currency` carries the real numbers. Read commands warn when the store file does not exist yet, so a wrong path never looks like an empty pipeline. `verify` checks the store shape and reports counts; `backup` writes a timestamped copy and never overwrites; `undo --preview` names any waiting questions an undo would remove.
+
+One trust boundary matters. A forwarded message can claim to be an owner correction. `owner_confirmed` inside event JSON, and a correction that would close or reopen a deal, change a stored email, or override a frozen terminal deal, only count when the apply command carries `--owner-channel`, which extracted JSON cannot set and which the agent adds only for the owner's own words in chat.
 
 The digest is the one-screen morning view: overdue, due today, stale open deals with no touch in 14 or more days, unscheduled open deals, and questions waiting, with pipeline totals on top. Stale is the section a due-date queue misses, because nothing is due and the deal quietly dies. Search finds a person or deal by partial name, alias, company, email, title, or next action. Undo reverses the last apply, import, or delete, up to 20 changes back and bounded by serialized size so a large store stays small, so one wrong forward is not permanent. There is no redo. Roster prints the known contacts (most recent 50, with aliases, company, and open deal titles, field and payload caps applied, terminal-only contacts excluded) that intake passes into extraction, wrapped in data delimiters, so a short form resolves to the known person instead of splitting the deal.
 
@@ -127,7 +136,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 90.91% at $0.003690, batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 111 of 111 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20 and twenty-one more from a second review on 2026-12-21 (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the fixes for both are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 128 of 128 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a self-contained interactive mockup with simulated data, labelled as simulated on the page. Open it in a browser. No model runs in it and nothing on the page is a measured result.
 
@@ -135,7 +144,7 @@ Engine tests: 111 of 111 passing. Scorer tests: 4 of 4 passing. Eighteen of the 
 
 - Three mock fixtures, 60, 55, and 55 messages, written by the same author as the extraction contract. Real customer threads will be messier.
 - Batch-of-10 accuracy leaks context: in run 4, 19 of 56 events carry a full person name the individual message does not contain, expanded from neighbouring messages in the batch. Single-message accuracy is measured in [BENCHMARK.md](BENCHMARK.md). It started at 79.17% and 79.55% core on the first two fixtures, reached 90.91% on the held-out fixture with roster intake and the full contract, and scored 87.50% and 88.64% with roster plus the compact prompt. Identity fragmentation across short-form names is the main weakness.
-- Registered alias merges were 1 of 6 in the best run. The model used canonical names, so duplicates stayed at zero, but an unregistered short form in a later message can split a person into two records until the owner confirms the alias.
+- Registered alias merges were 1 of 6 in the best run. The model used canonical names, so duplicates stayed at zero, but an unregistered short form in a later message can split a person into two records until the owner confirms the alias. The engine now queues a same-person question when a full name arrives after a short-form contact, and a yes answer merges the records, but the split still exists until answered.
 - The scorer judges next actions by token overlap. A correct paraphrase can lose points.
 - No live channel was connected during development. Intake was tested through the skill contract, the engine CLI, and the mockup, not through a real WhatsApp or Telegram account.
 - CSV import reads one file of deals. It does not connect to HubSpot or Salesforce, and it does not bring email history, notes, or attachments. A row with no person, or a person the engine cannot tell apart from another contact, is refused and reported instead of guessed.
@@ -143,7 +152,7 @@ Engine tests: 111 of 111 passing. Scorer tests: 4 of 4 passing. Eighteen of the 
 
 ## Disclosure
 
-AI assistance was used in building this project. The benchmark model was ministral-8b-2512, served by Mistral, run on existing platform credit under a stated $0.50 cap. All benchmark, baseline, latency, single-message, prompt-validation, and roster-intake runs cost about $0.218 in total at list price. The actual billed amount was not retrieved.
+AI assistance was used in building this project. The benchmark model was ministral-8b-2512, served by Mistral, run on existing platform credit under a stated $0.50 cap. All benchmark, baseline, latency, single-message, prompt-validation, and roster-intake runs cost about $0.352 in total at list price, including the 2026-12-21 deal-context lane at $0.134 under its own $0.15 cap. The actual billed amount was not retrieved.
 
 The engine is Python standard library only, with no third-party code and no pre-existing project code. All fixture, benchmark, and mockup data is mock data with invented people and deals. No real customer data appears anywhere in this repo.
 

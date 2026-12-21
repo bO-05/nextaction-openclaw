@@ -12,17 +12,19 @@
  "aliases_merged": "4/6",
  "duplicate_people": 5,
  "extra_deals": 5,
- "queued_questions": 5,
- "rejected_events": 0,
- "false_alarms": 10,
+ "queued_questions": 7,
+ "rejected_events": 1,
+ "false_alarms": 13,
  "claim_gate_pass": false,
  "sourced_fact_rate": 1.0,
- "facts": 153,
+ "facts": 152,
  "totals": {
   "open_pipeline": 118900.0,
   "won": 6600.0,
   "lost": 3400.0,
   "open_deals": 13,
+  "currency": "USD",
+  "mixed_currencies": false,
   "by_currency": {
    "USD": {
     "open_pipeline": 118900.0,

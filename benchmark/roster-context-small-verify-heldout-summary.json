@@ -1,0 +1,25 @@
+{
+ "model": "mistral-small-2603",
+ "batch_size": 1,
+ "roster_intake": true,
+ "roster_deal_context": true,
+ "verify_pass": true,
+ "prompt": "INTAKE-PROMPT.md compact",
+ "fixture": "fixture-heldout",
+ "messages": 55,
+ "messages_total": 55,
+ "events": 55,
+ "prompt_tokens": 139207,
+ "completion_tokens": 6390,
+ "seconds": 153.38,
+ "list_price_usd_per_1m": [
+  0.15,
+  0.6
+ ],
+ "cost_usd_list_price": 0.024715,
+ "cost_per_message_usd": 0.000449,
+ "roster_chars_mean": 1270.2,
+ "roster_chars_max": 2456,
+ "cap_usd": 0.04,
+ "aborted_at_cap": false
+}

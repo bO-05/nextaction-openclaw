@@ -23,6 +23,8 @@
   "won": 5700.0,
   "lost": 2900.0,
   "open_deals": 9,
+  "currency": "USD",
+  "mixed_currencies": false,
   "by_currency": {
    "USD": {
     "open_pipeline": 98300.0,

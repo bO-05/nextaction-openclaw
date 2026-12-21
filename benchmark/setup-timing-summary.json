@@ -1,0 +1,23 @@
+{
+ "measured_at": "2026-12-21",
+ "method": "first-timer simulation: repo copied to a fresh directory, ./setup.sh run once, README path followed literally",
+ "without_openclaw_on_path": {
+  "seconds": 0.32,
+  "result": "python3 check, exact skill-install command printed, empty store created and verified, first digest printed, cron command printed with timezone",
+  "excluded": "OpenClaw install, Gateway configuration, model provider credentials, channel connection"
+ },
+ "with_openclaw_2026_12_16_isolated_home": {
+  "seconds": 7.26,
+  "result": "skill installed into isolated profile, store created and verified, first digest printed, cron command printed",
+  "skill_check": "nextaction Ready, visible to model yes, available as command yes, python3 requirement satisfied",
+  "installed_engine": "apply and digest run from the installed skill folder, correct totals",
+  "excluded": "OpenClaw download/install itself (already present), Gateway configuration, model provider credentials, channel connection, first cron delivery confirmation"
+ },
+ "owner_steps_remaining": [
+  "Install OpenClaw if not present",
+  "Configure the Gateway (auth token/password, pairing)",
+  "Configure a model provider with your own credentials",
+  "Connect a chat channel account (for example WhatsApp or Telegram)",
+  "Run the printed cron add command and confirm the first digest arrives"
+ ]
+}

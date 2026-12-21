@@ -1,0 +1,427 @@
+[
+ {
+  "source_msg_id": "h001",
+  "person": "Beatriz Lima",
+  "company": "Lima Ceramics",
+  "amount": 5200,
+  "currency": "USD",
+  "next_action": "Discuss ordering page fix"
+ },
+ {
+  "source_msg_id": "h002",
+  "person": "Beatriz Lima",
+  "company": "Lima Ceramics",
+  "deal_title": "Untitled deal",
+  "next_action": "Discuss scope change",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h003",
+  "person": "Beatriz Lima",
+  "email": "beatriz@limaceramics.example",
+  "company": "Lima Ceramics",
+  "amount": 6100,
+  "currency": "USD",
+  "stage": "proposal",
+  "next_action": "Send revised proposal"
+ },
+ {
+  "source_msg_id": "h004",
+  "person": "Beatriz Lima",
+  "company": "Lima Ceramics",
+  "deal_title": "Untitled deal",
+  "next_action": "Send revised proposal",
+  "due_date": "2026-12-17"
+ },
+ {
+  "source_msg_id": "h005",
+  "person": "Beatriz Lima",
+  "company": "Lima Ceramics",
+  "deal_title": "Untitled deal",
+  "next_action": "Send revised proposal"
+ },
+ {
+  "source_msg_id": "h006",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair"
+ },
+ {
+  "source_msg_id": "h007",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "amount": 12400,
+  "currency": "USD",
+  "stage": "qualified",
+  "next_action": "Send revised proposal"
+ },
+ {
+  "source_msg_id": "h008",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "next_action": "Send revised proposal"
+ },
+ {
+  "source_msg_id": "h009",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "deal_title": "Untitled deal",
+  "next_action": "Run workshop demo",
+  "due_date": "2026-12-24"
+ },
+ {
+  "source_msg_id": "h010",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "deal_title": "Untitled deal",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h011",
+  "person": "Fatima Noor",
+  "email": "fatima@noorpharmacy.example",
+  "company": "Noor Pharmacy Group",
+  "amount": 21750,
+  "stage": "qualified",
+  "next_action": "Run workshop demo",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h012",
+  "person": "Fatima Noor",
+  "company": "Noor Pharmacy Group",
+  "amount": 19800,
+  "currency": "USD",
+  "stage": "negotiation",
+  "next_action": "Run workshop demo"
+ },
+ {
+  "source_msg_id": "h013",
+  "person": "Fatima Noor",
+  "company": "Noor Pharmacy Group",
+  "deal_title": "Untitled deal",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-18"
+ },
+ {
+  "source_msg_id": "h014",
+  "person": "Fatima Noor",
+  "email": "fatima@noorpharmacy.example",
+  "company": "Noor Pharmacy Group",
+  "deal_title": "Untitled deal",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-23",
+  "correction": true
+ },
+ {
+  "source_msg_id": "h015",
+  "person": "Fatima Noor",
+  "company": "Noor Pharmacy Group",
+  "deal_title": "Untitled deal",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-23"
+ },
+ {
+  "source_msg_id": "h016",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping"
+ },
+ {
+  "source_msg_id": "h017",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "deal_title": "Untitled deal",
+  "amount": 7300,
+  "currency": "USD",
+  "stage": "proposal",
+  "next_action": "Send revised proposal"
+ },
+ {
+  "source_msg_id": "h018",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "deal_title": "Untitled deal",
+  "next_action": "Show proposal to brother"
+ },
+ {
+  "source_msg_id": "h019",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "deal_title": "Untitled deal",
+  "next_action": "Follow up on proposal",
+  "due_date": "2026-12-16"
+ },
+ {
+  "source_msg_id": "h020",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "deal_title": "Untitled deal",
+  "next_action": "Follow up on proposal",
+  "due_date": "2026-12-16"
+ },
+ {
+  "source_msg_id": "h021",
+  "person": "Ingrid Solberg",
+  "email": "ingrid@solbergaccounting.example",
+  "company": "Solberg Accounting",
+  "amount": 9800,
+  "currency": "USD",
+  "next_action": "Explore automation",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h022",
+  "person": "Ingrid Solberg",
+  "company": "Solberg Accounting",
+  "deal_title": "Untitled deal",
+  "stage": "discovery",
+  "next_action": "Explore automation"
+ },
+ {
+  "source_msg_id": "h023",
+  "person": "Ingrid Solberg",
+  "company": "Solberg Accounting",
+  "deal_title": "Untitled deal",
+  "next_action": "Schedule intro call",
+  "due_date": "2026-12-15"
+ },
+ {
+  "source_msg_id": "h024",
+  "person": "Ingrid Solberg",
+  "next_action": "Schedule intro call",
+  "due_date": "2026-12-29"
+ },
+ {
+  "source_msg_id": "h025",
+  "person": "Ingrid Solberg",
+  "company": "Solberg Accounting",
+  "deal_title": "Untitled deal",
+  "stage": "discovery",
+  "next_action": "Schedule intro call",
+  "due_date": "2026-12-29"
+ },
+ {
+  "source_msg_id": "h026",
+  "person": "Kwame Asante",
+  "company": "Asante Events"
+ },
+ {
+  "source_msg_id": "h027",
+  "person": "Kwame Asante",
+  "company": "Asante Events",
+  "deal_title": "Untitled deal",
+  "amount": 6600,
+  "currency": "USD",
+  "stage": "won",
+  "next_action": "Confirm acceptance"
+ },
+ {
+  "source_msg_id": "h028",
+  "person": "Kwame Asante",
+  "email": "kwame@asanteevents.example",
+  "company": "Asante Events",
+  "amount": 6600,
+  "stage": "agreement",
+  "next_action": "Schedule kickoff",
+  "due_date": "2026-12-09"
+ },
+ {
+  "source_msg_id": "h029",
+  "person": "Asante",
+  "stage": "won",
+  "next_action": "Schedule kickoff",
+  "due_date": "2026-01-05"
+ },
+ {
+  "source_msg_id": "h030",
+  "person": "Kwame Asante",
+  "next_action": "Process payment"
+ },
+ {
+  "source_msg_id": "h031",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School"
+ },
+ {
+  "source_msg_id": "h032",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "deal_title": "Untitled deal",
+  "amount": 3400,
+  "currency": "USD",
+  "stage": "proposal",
+  "next_action": "Send revised proposal",
+  "due_date": "2026-12-29"
+ },
+ {
+  "source_msg_id": "h033",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "stage": "lost",
+  "lost_reason": "Customer decided to build in-house",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h034",
+  "person": "Rosa Delgado",
+  "stage": "lost",
+  "lost_reason": "owner building in-house",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h035",
+  "person": null
+ },
+ {
+  "source_msg_id": "h036",
+  "person": "Karim Grocers",
+  "company": "Karim Grocers",
+  "amount": 8900,
+  "stage": "discovery",
+  "next_action": "Respond to budget inquiry"
+ },
+ {
+  "source_msg_id": "h037",
+  "person": "Karim Grocers",
+  "stage": "qualified"
+ },
+ {
+  "source_msg_id": "h038",
+  "person": "Karim Grocers",
+  "email": "yusuf@karimgrocers.example",
+  "company": "Karim Grocers",
+  "amount": 10450,
+  "stage": "qualified",
+  "next_action": "Respond to budget inquiry",
+  "due_date": "2026-12-11"
+ },
+ {
+  "source_msg_id": "h039",
+  "person": "Yusuf",
+  "next_action": "Send stock-count pilot plan",
+  "due_date": "2026-12-22"
+ },
+ {
+  "source_msg_id": "h040",
+  "person": "Yusuf",
+  "next_action": "Send stock-count pilot plan"
+ },
+ {
+  "source_msg_id": "h041",
+  "person": "Elena Vasquez",
+  "email": "elena@vasquezarchitecture.example",
+  "company": "Vasquez Architecture",
+  "amount": 14200,
+  "stage": "discovery",
+  "next_action": "Review project intake attachments",
+  "due_date": "2026-12-09"
+ },
+ {
+  "source_msg_id": "h042",
+  "person": "Elena Vasquez"
+ },
+ {
+  "source_msg_id": "h043",
+  "person": "Elena Vasquez",
+  "company": "Vasquez Architecture",
+  "deal_title": "Untitled deal",
+  "stage": "discovery",
+  "next_action": "Review project intake attachments",
+  "due_date": "2026-12-09"
+ },
+ {
+  "source_msg_id": "h044",
+  "person": "Elena Vasquez",
+  "company": "Vasquez Architecture",
+  "next_action": "Review project intake attachments",
+  "due_date": "2026-12-29"
+ },
+ {
+  "source_msg_id": "h045",
+  "person": "Elena Vasquez",
+  "company": "Vasquez Architecture",
+  "deal_title": "Untitled deal",
+  "next_action": "Review project intake attachments",
+  "due_date": "2026-12-29"
+ },
+ {
+  "source_msg_id": "h046",
+  "person": "Peter Lindqvist",
+  "company": "Lindqvist Heating"
+ },
+ {
+  "source_msg_id": "h047",
+  "person": "Peter Lindqvist",
+  "company": "Lindqvist Heating",
+  "amount": 16750,
+  "currency": "USD",
+  "stage": "negotiation",
+  "next_action": "Follow up on quote",
+  "due_date": "2026-12-07"
+ },
+ {
+  "source_msg_id": "h048",
+  "person": "Peter Lindqvist",
+  "email": "peter@lindqvisticheating.example",
+  "company": "Lindqvist Heating",
+  "stage": "negotiation",
+  "next_action": "Schedule call with partner",
+  "due_date": "2026-12-12"
+ },
+ {
+  "source_msg_id": "h049",
+  "person": "Peter Lindqvist",
+  "email": "peter@lindqvisticheating.example",
+  "company": "Lindqvist Heating",
+  "deal_title": "Untitled deal",
+  "next_action": "Schedule call with partner",
+  "due_date": "2026-12-21",
+  "correction": true
+ },
+ {
+  "source_msg_id": "h050",
+  "person": "Peter Lindqvist",
+  "company": "Lindqvist Heating",
+  "deal_title": "Untitled deal",
+  "next_action": "Schedule call with partner",
+  "due_date": "2026-12-21"
+ },
+ {
+  "source_msg_id": "h051",
+  "person": "Hana Kimura",
+  "email": "hana@kimuraveterinary.example",
+  "company": "Kimura Veterinary",
+  "amount": 11250,
+  "deal_title": "Appointment reminders and records migration",
+  "stage": "discovery",
+  "next_action": "Schedule intro call",
+  "due_date": "2026-12-29"
+ },
+ {
+  "source_msg_id": "h052",
+  "person": "Hana Kimura",
+  "company": "Kimura Veterinary",
+  "deal_title": "Appointment reminders and records migration",
+  "stage": "proposal",
+  "next_action": "Send migration detail to records team"
+ },
+ {
+  "source_msg_id": "h053",
+  "person": "Hana Kimura",
+  "email": "hana@kimuraveterinary.example",
+  "company": "Kimura Veterinary",
+  "deal_title": "Appointment reminders and records migration",
+  "next_action": "Schedule intro call",
+  "due_date": "2026-12-19"
+ },
+ {
+  "source_msg_id": "h054",
+  "person": "Hana Kimura",
+  "next_action": "Schedule intro call",
+  "due_date": "2026-12-19"
+ },
+ {
+  "source_msg_id": "h055",
+  "person": "Hana Kimura",
+  "next_action": "Schedule intro call"
+ }
+]
