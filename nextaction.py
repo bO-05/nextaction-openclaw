@@ -2325,7 +2325,141 @@ class Store:
                 "person": person["name"], "amount": new_amount,
                 "was_amount": old_amount, "note": note}
 
+    def _person_or_error(self, person_id):
+        person = next((x for x in self.data["people"]
+                       if x["id"] == person_id), None)
+        if person is None:
+            return None, {"ok": False, "error":
+                          f"no person with id {person_id} in this "
+                          f"store; nothing was changed. Search the "
+                          f"name first, the person id is on each "
+                          f"result"}
+        return person, None
+
+    def rename(self, person_id, name, today=None):
+        """Owner fixes a wrong or short name in plain words. The
+        old name stays as an alias, so a future message using it
+        still finds this person instead of splitting the deal.
+        Refuses a name another contact already owns; that is a
+        merge, not a rename. One undo reverses."""
+        return self._locked(lambda: self._rename(
+            person_id, name, today))
+
+    def _rename(self, person_id, name, today):
+        today = parse_date(today) if today else date.today()
+        person, err = self._person_or_error(person_id)
+        if err:
+            return err
+        new_name = _clean_str(name)
+        if not new_name or len(new_name) > 200:
+            return {"ok": False, "error":
+                    "the new name was empty or too long; nothing "
+                    "was changed"}
+        if norm(new_name) == norm(person["name"]):
+            return {"ok": False, "error":
+                    f"that contact is already called "
+                    f"{person['name']}; nothing was changed"}
+        clash = next((x for x in self.data["people"]
+                      if x["id"] != person_id and (
+                          norm(x["name"]) == norm(new_name) or
+                          norm(new_name) in
+                          [norm(a) for a in x["aliases"]])), None)
+        if clash is not None:
+            return {"ok": False, "error":
+                    f"{clash['name']} ({clash['id']}) already uses "
+                    f"that name, so this looks like one person "
+                    f"split in two; merge instead: merge --from "
+                    f"{person_id} --into {clash['id']}. Nothing "
+                    f"was changed"}
+        old_name = person["name"]
+        self._snapshot(f"rename {old_name}", today)
+        person["name"] = new_name
+        person["aliases"] = [a for a in person["aliases"]
+                             if norm(a) != norm(new_name)]
+        if norm(old_name) not in [norm(a) for a in person["aliases"]]:
+            person["aliases"].append(old_name)
+        person["last_touched"] = today.isoformat()
+        self.save()
+        return {"ok": True, "person_id": person_id,
+                "person": new_name, "was": old_name,
+                "note": f"{old_name} is now {new_name}; the old "
+                        f"name stays as an alias so messages "
+                        f"using it still land here, and undo "
+                        f"brings the old name back"}
+
+    def merge(self, from_id, into_id, today=None):
+        """Owner says two contacts are one person. Every deal
+        moves across whole, never collapsed into another deal,
+        so no amount or due date is silently dropped. The
+        dropped name stays as an alias, questions follow, a
+        conflicting email or company keeps the surviving
+        contact's value and is named in the note. One undo
+        reverses the whole merge."""
+        return self._locked(lambda: self._merge_people(
+            from_id, into_id, today))
+
+    def _merge_people(self, from_id, into_id, today):
+        today = parse_date(today) if today else date.today()
+        if from_id == into_id:
+            return {"ok": False, "error":
+                    "those are the same contact id, so there is "
+                    "nothing to merge; nothing was changed"}
+        drop, err = self._person_or_error(from_id)
+        if err:
+            return err
+        keep, err = self._person_or_error(into_id)
+        if err:
+            return err
+        self._snapshot(
+            f"merge {drop['name']} into {keep['name']}", today)
+        moved = [d for d in self.data["deals"]
+                 if d["person_id"] == from_id]
+        for deal in moved:
+            deal["person_id"] = into_id
+        questions = 0
+        for q in self.data["questions"]:
+            if q.get("person_id") == from_id:
+                q["person_id"] = into_id
+                questions += 1
+            if q.get("merge_candidate_id") == from_id:
+                q["merge_candidate_id"] = into_id
+        for alias in [drop["name"]] + list(drop.get("aliases", [])):
+            if norm(alias) != norm(keep["name"]) and \
+                    norm(alias) not in [norm(a)
+                                        for a in keep["aliases"]]:
+                keep["aliases"].append(alias)
+        keep["sources"] = list(dict.fromkeys(
+            keep.get("sources", []) + drop.get("sources", [])))
+        conflicts = []
+        for field in ("email", "company"):
+            if not keep.get(field) and drop.get(field):
+                keep[field] = drop[field]
+            elif keep.get(field) and drop.get(field) and \
+                    norm(keep[field]) != norm(drop[field]):
+                conflicts.append(
+                    f"{field}: kept {keep[field]}, dropped "
+                    f"{drop[field]}")
+        touched = [x for x in (keep.get("last_touched"),
+                               drop.get("last_touched")) if x]
+        keep["last_touched"] = max(touched) if touched else \
+            today.isoformat()
+        self.data["people"].remove(drop)
+        self.save()
+        note = (f"{drop['name']} merged into {keep['name']}: "
+                f"{len(moved)} deal(s) and {questions} waiting "
+                f"question(s) moved across whole, the old name "
+                f"stays as an alias, and undo splits them back")
+        if conflicts:
+            note += "; " + "; ".join(conflicts)
+        return {"ok": True, "person_id": into_id,
+                "person": keep["name"], "merged_from": from_id,
+                "merged_name": drop["name"],
+                "deals_moved": len(moved),
+                "questions_moved": questions,
+                "conflicts": conflicts, "note": note}
+
     def timeline(self, query):
+
         """Per-person history: every sourced fact across their
         deals, grouped by message, oldest first. Facts recorded
         before dates were kept say so instead of inventing one."""
@@ -2881,7 +3015,7 @@ class Store:
                     f"changed.\n")
         lines = []
         for r in results:
-            lines.append(f"**{esc(r['person'])}**"
+            lines.append(f"**{esc(r['person'])}** ({r['person_id']})"
                          + (f" ({esc(r['company'])})" if r.get("company")
                             else "")
                          + (f" · also {', '.join(esc(a) for a in r['aliases'])}"
@@ -3784,6 +3918,16 @@ def main(argv=None):
     co.add_argument("--amount", required=True,
                     help="corrected amount, digits only, like 4500")
     co.add_argument("--today", default=None)
+    rn = sub.add_parser("rename", help="fix a contact's name; the old name stays as an alias")
+    rn.add_argument("--person-id", required=True)
+    rn.add_argument("--name", required=True, help="the correct name")
+    rn.add_argument("--today", default=None)
+    mg = sub.add_parser("merge", help="merge two contacts the owner says are one person; deals move whole, undo splits them back")
+    mg.add_argument("--from", dest="from_id", required=True,
+                    help="person id that goes away")
+    mg.add_argument("--into", dest="into_id", required=True,
+                    help="person id that stays")
+    mg.add_argument("--today", default=None)
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
     tl.add_argument("--format", choices=["md", "json"], default="md")
@@ -3925,6 +4069,14 @@ def main(argv=None):
         elif a.cmd == "correct":
             result = store.correct(a.deal_id, amount=a.amount,
                                    today=a.today)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "rename":
+            result = store.rename(a.person_id, a.name, today=a.today)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "merge":
+            result = store.merge(a.from_id, a.into_id, today=a.today)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":

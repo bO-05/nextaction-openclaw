@@ -215,7 +215,7 @@ When the owner or the customer pushes a promise to a new date
 ("Maya asked for Friday instead"), run `reschedule` with that
 date; the due date itself moves, so the digest stops counting
 it overdue. Snooze is only for parking a deal the owner does
-not want to see yet. When the owner says an amount is wrong ("that was 4,500 not 45,000"), run `correct --deal-id <id> --amount <digits>`; never hand-craft apply JSON for a typo. When the owner asks what happened with a person, run `timeline`
+not want to see yet. When the owner says an amount is wrong ("that was 4,500 not 45,000"), run `correct --deal-id <id> --amount <digits>`; never hand-craft apply JSON for a typo. When the owner says a name is wrong, run `rename --person-id <id> --name <correct name>`; the old name stays as an alias. When the owner says two contacts are the same person, search first for both person ids, then run `merge --from <duplicate-id> --into <kept-id>`; deals move whole and undo splits them back. Never merge on your own guess, only on the owner saying so. When the owner asks what happened with a person, run `timeline`
 instead of reconstructing from memory; it groups sourced facts by
 message, oldest first, and names ambiguity instead of guessing.
 Deal ids are on search and timeline results.

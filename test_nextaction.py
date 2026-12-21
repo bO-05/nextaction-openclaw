@@ -2330,3 +2330,76 @@ class CorrectTests(unittest.TestCase):
                     s.correct("d999", amount=1, today="2026-12-21")):
             self.assertFalse(bad["ok"], bad)
         self.assertEqual(s.data["deals"][0]["amount"], 45000)
+
+class MergeRenameTests(unittest.TestCase):
+    def _split(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "company": "Northwind Bakery",
+                       "deal_title": "Website redesign",
+                       "amount": 4500, "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-23"}, today="2026-12-21")
+        s.apply_event({"source_msg_id": "m2", "person": "Mya Chen",
+                       "email": "maya@northwind.example",
+                       "deal_title": "Menu board", "amount": 900,
+                       "stage": "discovery",
+                       "next_action": "Send menu draft",
+                       "due_date": "2026-12-24"}, today="2026-12-21")
+        assert len(s.data["people"]) == 2, s.data["people"]
+        return s
+
+    def test_merge_moves_deals_whole_and_undo_splits(self):
+        s = self._split()
+        r = s.merge("p002", "p001", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["deals_moved"], 1)
+        self.assertEqual(len(s.data["people"]), 1)
+        keep = s.data["people"][0]
+        self.assertIn("Mya Chen", keep["aliases"])
+        self.assertEqual(keep["email"], "maya@northwind.example")
+        # Both deals survive whole; totals unchanged, nothing collapsed.
+        self.assertEqual(sorted(d["amount"] for d in s.data["deals"]),
+                         [900, 4500])
+        self.assertEqual(s.totals()["open_pipeline"], 5400)
+        # A later message under the typo name lands on the survivor.
+        s.apply_event({"source_msg_id": "m3", "person": "Mya Chen",
+                       "deal_title": "Menu board", "amount": 950},
+                      today="2026-12-21")
+        self.assertEqual(len(s.data["people"]), 1)
+        s.undo()  # undo the m3 apply
+        s.undo()  # undo the merge
+        self.assertEqual(len(s.data["people"]), 2)
+
+    def test_merge_conflicts_named_and_plain_errors(self):
+        s = self._split()
+        s.data["people"][1]["company"] = "Other Co"
+        r = s.merge("p002", "p001", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(any("company" in c for c in r["conflicts"]))
+        self.assertEqual(s.data["people"][0]["company"],
+                         "Northwind Bakery")
+        for bad in (s.merge("p001", "p001", today="2026-12-21"),
+                    s.merge("p999", "p001", today="2026-12-21"),
+                    s.merge("p001", "p999", today="2026-12-21")):
+            self.assertFalse(bad["ok"], bad)
+            self.assertIn("nothing was changed", bad["error"].lower())
+        self.assertEqual(len(s.data["people"]), 1)
+
+    def test_rename_keeps_old_name_as_alias_and_refuses_clash(self):
+        s = self._split()
+        r = s.rename("p002", "Maya C. Chen", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        person = s.data["people"][1]
+        self.assertEqual(person["name"], "Maya C. Chen")
+        self.assertIn("Mya Chen", person["aliases"])
+        clash = s.rename("p002", "Maya Chen", today="2026-12-21")
+        self.assertFalse(clash["ok"])
+        self.assertIn("merge --from p002 --into p001", clash["error"])
+        for bad in (s.rename("p002", "  ", today="2026-12-21"),
+                    s.rename("p002", "Maya C. Chen",
+                             today="2026-12-21"),
+                    s.rename("p999", "Anyone", today="2026-12-21")):
+            self.assertFalse(bad["ok"], bad)
+        s.undo()
+        self.assertEqual(s.data["people"][1]["name"], "Mya Chen")

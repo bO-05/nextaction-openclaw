@@ -57,9 +57,9 @@ in a bounded path, stated plainly. Fail means not true today.
    sections, weekly review. Grade: PASS.
 9. Ease of correction? Bar: owner fixes typo, date, done, snooze in
    plain words, no JSON. Evidence: reschedule, done, snooze, and
-   correct amount shipped 2026-12-21 with undo and plain errors.
-   Grade: PARTIAL. Manual merge/rename and answer-question shortcut
-   still missing.
+   correct amount, rename, and merge shipped 2026-12-21 with undo
+   and plain errors; merge moves deals whole, never collapsed.
+   Grade: PARTIAL. Answer-question shortcut still missing.
 10. Depth versus incumbents? Bar: materially better for the narrow
     owner than HubSpot, Salesforce, Breakcold, Dench on entry tax,
     price, locality, refusal to silently merge. Evidence: teardown,
@@ -85,7 +85,7 @@ in a bounded path, stated plainly. Fail means not true today.
 1. Live integration proof, FAIL, owner-gated. Wizard rerun loop ready;
    needs Gilang gateway, model, channel, cron confirm. Never fake.
 2. Show-dont-tell live proof, PARTIAL, blocked by gap 1 plus video gate.
-3. Manual merge/rename duplicate by hand, PARTIAL ease of correction.
+3. Manual merge/rename duplicate by hand, FIXED 2026-12-21 22:10 run.
 4. Answer-question shortcut in plain words, PARTIAL noob path.
 5. Real-user evidence beyond self-authored fixtures, PARTIAL real
    problem proof. One real seller week would flip this.
@@ -96,3 +96,8 @@ Fixed in this audit run: amount-typo correction had no plain path, only
 hand-crafted apply JSON. Shipped `correct --deal-id --amount` with
 sourced owner fact, amount history, undo, plain errors, README and
 SKILL wording, 2 new tests, suite 161/161.
+
+Fixed in 22:10 loop run: rename and merge commands (old name kept
+as alias, deals move whole, conflicts named, undo splits back),
+search shows person id, README test count corrected 150 to 155,
+3 new tests, suite 164/164. Q9 stays PARTIAL on answer shortcut.
