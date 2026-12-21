@@ -1,0 +1,1142 @@
+[
+ {
+  "message_id": "m001",
+  "seconds": 1.63,
+  "usage": {
+   "prompt_tokens": 1432,
+   "total_tokens": 1501,
+   "completion_tokens": 69,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 0,
+  "roster_chars": 70,
+  "content": "{\"events\":[{\"source_msg_id\":\"m001\",\"person\":\"Maya Chen\",\"email\":\"maya@northwindbakery.example\",\"company\":\"Northwind Bakery\",\"amount\":3000,\"currency\":\"USD\",\"stage\":\"discovery\",\"next_action\":\"Schedule discovery call\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m002",
+  "seconds": 1.43,
+  "usage": {
+   "prompt_tokens": 1481,
+   "total_tokens": 1530,
+   "completion_tokens": 49,
+   "prompt_tokens_details": {
+    "cached_tokens": 1300
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 1,
+  "roster_chars": 279,
+  "content": "{\"events\":[{\"source_msg_id\":\"m002\",\"person\":\"Maya Chen\",\"company\":\"Northwind Bakery\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Schedule discovery call\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m003",
+  "seconds": 1.34,
+  "usage": {
+   "prompt_tokens": 1493,
+   "total_tokens": 1559,
+   "completion_tokens": 66,
+   "prompt_tokens_details": {
+    "cached_tokens": 1396
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 1,
+  "roster_chars": 279,
+  "content": "{\"events\":[{\"source_msg_id\":\"m003\",\"person\":\"Maya Chen\",\"email\":\"maya@northwindbakery.example\",\"company\":\"Northwind Bakery\",\"amount\":4500,\"stage\":\"proposal\",\"next_action\":\"Send revised quote\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m004",
+  "seconds": 1.44,
+  "usage": {
+   "prompt_tokens": 1475,
+   "total_tokens": 1538,
+   "completion_tokens": 63,
+   "prompt_tokens_details": {
+    "cached_tokens": 1332
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 1,
+  "roster_chars": 273,
+  "content": "{\"events\":[{\"source_msg_id\":\"m004\",\"person\":\"Maya Chen\",\"company\":\"Northwind Bakery\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Send revised quote\",\"due_date\":\"2026-12-18\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m005",
+  "seconds": 1.37,
+  "usage": {
+   "prompt_tokens": 1491,
+   "total_tokens": 1551,
+   "completion_tokens": 60,
+   "prompt_tokens_details": {
+    "cached_tokens": 1348
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 1,
+  "roster_chars": 297,
+  "content": "{\"events\":[{\"source_msg_id\":\"m005\",\"person\":\"Maya Chen\",\"email\":\"maya@northwindbakery.example\",\"company\":\"Northwind Bakery\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Send revised quote\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m006",
+  "seconds": 1.39,
+  "usage": {
+   "prompt_tokens": 1497,
+   "total_tokens": 1530,
+   "completion_tokens": 33,
+   "prompt_tokens_details": {
+    "cached_tokens": 1412
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 1,
+  "roster_chars": 297,
+  "content": "{\"events\":[{\"source_msg_id\":\"m006\",\"person\":\"Jonah Park\",\"company\":\"Park Dental\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m007",
+  "seconds": 1.36,
+  "usage": {
+   "prompt_tokens": 1531,
+   "total_tokens": 1576,
+   "completion_tokens": 45,
+   "prompt_tokens_details": {
+    "cached_tokens": 1364
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 2,
+  "roster_chars": 430,
+  "content": "{\"events\":[{\"source_msg_id\":\"m007\",\"person\":\"Jonah Park\",\"company\":\"Park Dental\",\"amount\":8000,\"stage\":\"qualified\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m008",
+  "seconds": 1.49,
+  "usage": {
+   "prompt_tokens": 1546,
+   "total_tokens": 1616,
+   "completion_tokens": 70,
+   "prompt_tokens_details": {
+    "cached_tokens": 1412
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 2,
+  "roster_chars": 463,
+  "content": "{\"events\":[{\"source_msg_id\":\"m008\",\"person\":\"Jonah Park\",\"email\":\"jonah@parkdental.example\",\"company\":\"Park Dental\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Schedule demo\",\"due_date\":\"2026-12-22\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m009",
+  "seconds": 1.3,
+  "usage": {
+   "prompt_tokens": 1565,
+   "total_tokens": 1626,
+   "completion_tokens": 61,
+   "prompt_tokens_details": {
+    "cached_tokens": 1428
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 2,
+  "roster_chars": 517,
+  "content": "{\"events\":[{\"source_msg_id\":\"m009\",\"person\":\"Jonah Park\",\"company\":\"Park Dental\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Schedule demo call\",\"due_date\":\"2026-12-22\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m010",
+  "seconds": 1.49,
+  "usage": {
+   "prompt_tokens": 1561,
+   "total_tokens": 1622,
+   "completion_tokens": 61,
+   "prompt_tokens_details": {
+    "cached_tokens": 1428
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 2,
+  "roster_chars": 522,
+  "content": "{\"events\":[{\"source_msg_id\":\"m010\",\"person\":\"Jonah Park\",\"company\":\"Park Dental\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Schedule demo call\",\"due_date\":\"2026-12-22\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m011",
+  "seconds": 1.31,
+  "usage": {
+   "prompt_tokens": 1584,
+   "total_tokens": 1662,
+   "completion_tokens": 78,
+   "prompt_tokens_details": {
+    "cached_tokens": 1476
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 2,
+  "roster_chars": 522,
+  "content": "{\"events\":[{\"source_msg_id\":\"m011\",\"person\":\"Priya Nair\",\"email\":\"priya@nairlogistics.example\",\"company\":\"Nair Logistics\",\"amount\":18000,\"currency\":\"USD\",\"deal_title\":\"Untitled deal\",\"stage\":\"discovery\",\"next_action\":\"Send proposal\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m012",
+  "seconds": 1.42,
+  "usage": {
+   "prompt_tokens": 1631,
+   "total_tokens": 1692,
+   "completion_tokens": 61,
+   "prompt_tokens_details": {
+    "cached_tokens": 1444
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 3,
+  "roster_chars": 722,
+  "content": "{\"events\":[{\"source_msg_id\":\"m012\",\"person\":\"Priya Nair\",\"company\":\"Nair Logistics\",\"amount\":15000,\"currency\":\"USD\",\"stage\":\"negotiation\",\"next_action\":\"Send proposal\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m013",
+  "seconds": 1.37,
+  "usage": {
+   "prompt_tokens": 1630,
+   "total_tokens": 1688,
+   "completion_tokens": 58,
+   "prompt_tokens_details": {
+    "cached_tokens": 1476
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 3,
+  "roster_chars": 724,
+  "content": "{\"events\":[{\"source_msg_id\":\"m013\",\"person\":\"Priya Nair\",\"company\":\"Nair Logistics\",\"next_action\":\"Return contract redlines\",\"due_date\":\"2026-12-19\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m014",
+  "seconds": 1.49,
+  "usage": {
+   "prompt_tokens": 1660,
+   "total_tokens": 1742,
+   "completion_tokens": 82,
+   "prompt_tokens_details": {
+    "cached_tokens": 1508
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 3,
+  "roster_chars": 759,
+  "content": "{\"events\":[{\"source_msg_id\":\"m014\",\"person\":\"Priya Nair\",\"email\":\"priya@nairlogistics.example\",\"company\":\"Nair Logistics\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Return contract redlines\",\"due_date\":\"2026-12-21\",\"correction\":true,\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m015",
+  "seconds": 1.46,
+  "usage": {
+   "prompt_tokens": 1641,
+   "total_tokens": 1706,
+   "completion_tokens": 65,
+   "prompt_tokens_details": {
+    "cached_tokens": 1380
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 3,
+  "roster_chars": 759,
+  "content": "{\"events\":[{\"source_msg_id\":\"m015\",\"person\":\"Priya Nair\",\"company\":\"Nair Logistics\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Send contract redlines\",\"due_date\":\"2026-12-21\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m016",
+  "seconds": 1.34,
+  "usage": {
+   "prompt_tokens": 1645,
+   "total_tokens": 1688,
+   "completion_tokens": 43,
+   "prompt_tokens_details": {
+    "cached_tokens": 1428
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 3,
+  "roster_chars": 757,
+  "content": "{\"events\":[{\"source_msg_id\":\"m016\",\"person\":\"Sam Ortiz\",\"company\":\"Ortiz Fitness\",\"aliases\":[\"Ortiz Fitness\"],\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m017",
+  "seconds": 1.76,
+  "usage": {
+   "prompt_tokens": 1694,
+   "total_tokens": 1762,
+   "completion_tokens": 68,
+   "prompt_tokens_details": {
+    "cached_tokens": 1524
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 4,
+  "roster_chars": 919,
+  "content": "{\"events\":[{\"source_msg_id\":\"m017\",\"person\":\"Sam Ortiz\",\"aliases\":[\"Ortiz Fitness\"],\"company\":\"Ortiz Fitness\",\"amount\":6000,\"currency\":\"USD\",\"stage\":\"proposal\",\"next_action\":\"Send member app v1\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m018",
+  "seconds": 1.5,
+  "usage": {
+   "prompt_tokens": 1708,
+   "total_tokens": 1749,
+   "completion_tokens": 41,
+   "prompt_tokens_details": {
+    "cached_tokens": 1572
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 4,
+  "roster_chars": 986,
+  "content": "{\"events\":[{\"source_msg_id\":\"m018\",\"person\":\"Sam Ortiz\",\"company\":\"Ortiz Fitness\",\"next_action\":\"Review with partner\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m019",
+  "seconds": 1.38,
+  "usage": {
+   "prompt_tokens": 1708,
+   "total_tokens": 1755,
+   "completion_tokens": 47,
+   "prompt_tokens_details": {
+    "cached_tokens": 1588
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 4,
+  "roster_chars": 987,
+  "content": "{\"events\":[{\"source_msg_id\":\"m019\",\"person\":\"Sam Ortiz\",\"next_action\":\"Follow up\",\"due_date\":\"2026-12-15\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m020",
+  "seconds": 1.5,
+  "usage": {
+   "prompt_tokens": 1720,
+   "total_tokens": 1767,
+   "completion_tokens": 47,
+   "prompt_tokens_details": {
+    "cached_tokens": 1588
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 4,
+  "roster_chars": 1001,
+  "content": "{\"events\":[{\"source_msg_id\":\"m020\",\"person\":\"Sam Ortiz\",\"next_action\":\"Follow up\",\"due_date\":\"2026-12-15\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m021",
+  "seconds": 1.41,
+  "usage": {
+   "prompt_tokens": 1740,
+   "total_tokens": 1810,
+   "completion_tokens": 70,
+   "prompt_tokens_details": {
+    "cached_tokens": 1636
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 4,
+  "roster_chars": 1001,
+  "content": "{\"events\":[{\"source_msg_id\":\"m021\",\"person\":\"Lena Hoffmann\",\"email\":\"lena@hoffmannlegal.example\",\"company\":\"Hoffmann Legal\",\"amount\":9500,\"currency\":\"USD\",\"stage\":\"discovery\",\"next_action\":\"Explore automation options\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m022",
+  "seconds": 1.48,
+  "usage": {
+   "prompt_tokens": 1782,
+   "total_tokens": 1843,
+   "completion_tokens": 61,
+   "prompt_tokens_details": {
+    "cached_tokens": 1524
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1216,
+  "content": "{\"events\":[{\"source_msg_id\":\"m022\",\"person\":\"Lena Hoffmann\",\"company\":\"Hoffmann Legal\",\"stage\":\"discovery\",\"next_action\":\"Schedule intro call\",\"due_date\":\"2026-12-21\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m023",
+  "seconds": 1.78,
+  "usage": {
+   "prompt_tokens": 1795,
+   "total_tokens": 1854,
+   "completion_tokens": 59,
+   "prompt_tokens_details": {
+    "cached_tokens": 1572
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1233,
+  "content": "{\"events\":[{\"source_msg_id\":\"m023\",\"person\":\"Lena Hoffmann\",\"email\":\"lena@hoffmannlegal.example\",\"company\":\"Hoffmann Legal\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Schedule intro call\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m024",
+  "seconds": 1.51,
+  "usage": {
+   "prompt_tokens": 1804,
+   "total_tokens": 1870,
+   "completion_tokens": 66,
+   "prompt_tokens_details": {
+    "cached_tokens": 1460
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1233,
+  "content": "{\"events\":[{\"source_msg_id\":\"m024\",\"person\":\"Lena Hoffmann\",\"email\":\"lena@hoffmannlegal.example\",\"company\":\"Hoffmann Legal\",\"next_action\":\"Schedule intro call\",\"due_date\":\"2026-12-23\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m025",
+  "seconds": 1.51,
+  "usage": {
+   "prompt_tokens": 1796,
+   "total_tokens": 1858,
+   "completion_tokens": 62,
+   "prompt_tokens_details": {
+    "cached_tokens": 1524
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1233,
+  "content": "{\"events\":[{\"source_msg_id\":\"m025\",\"person\":\"Lena Hoffmann\",\"company\":\"Hoffmann Legal\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Intro call\",\"due_date\":\"2026-12-23\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m026",
+  "seconds": 1.73,
+  "usage": {
+   "prompt_tokens": 1804,
+   "total_tokens": 1841,
+   "completion_tokens": 37,
+   "prompt_tokens_details": {
+    "cached_tokens": 1508
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m026\",\"person\":\"David Okafor\",\"company\":\"Okafor Realty\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m027",
+  "seconds": 1.48,
+  "usage": {
+   "prompt_tokens": 1835,
+   "total_tokens": 1891,
+   "completion_tokens": 56,
+   "prompt_tokens_details": {
+    "cached_tokens": 1684
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1361,
+  "content": "{\"events\":[{\"source_msg_id\":\"m027\",\"person\":\"David Okafor\",\"company\":\"Okafor Realty\",\"amount\":4000,\"stage\":\"won\",\"next_action\":\"Confirm acceptance in writing\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m028",
+  "seconds": 1.78,
+  "usage": {
+   "prompt_tokens": 1804,
+   "total_tokens": 1864,
+   "completion_tokens": 60,
+   "prompt_tokens_details": {
+    "cached_tokens": 1684
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m028\",\"person\":\"David Okafor\",\"company\":\"Okafor Realty\",\"amount\":4000,\"currency\":\"USD\",\"stage\":\"won\",\"next_action\":\"Schedule kickoff\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m029",
+  "seconds": 1.54,
+  "usage": {
+   "prompt_tokens": 1796,
+   "total_tokens": 1849,
+   "completion_tokens": 53,
+   "prompt_tokens_details": {
+    "cached_tokens": 1716
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m029\",\"person\":\"Okafor\",\"stage\":\"won\",\"next_action\":\"Kickoff\",\"due_date\":\"2026-12-28\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m030",
+  "seconds": 1.31,
+  "usage": {
+   "prompt_tokens": 1792,
+   "total_tokens": 1821,
+   "completion_tokens": 29,
+   "prompt_tokens_details": {
+    "cached_tokens": 1716
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m030\",\"person\":\"David Okafor\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m031",
+  "seconds": 0.97,
+  "usage": {
+   "prompt_tokens": 1801,
+   "total_tokens": 1834,
+   "completion_tokens": 33,
+   "prompt_tokens_details": {
+    "cached_tokens": 1716
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m031\",\"person\":\"Grace Liu\",\"company\":\"Liu Tutoring\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m032",
+  "seconds": 1.7,
+  "usage": {
+   "prompt_tokens": 1833,
+   "total_tokens": 1890,
+   "completion_tokens": 57,
+   "prompt_tokens_details": {
+    "cached_tokens": 1684
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1357,
+  "content": "{\"events\":[{\"source_msg_id\":\"m032\",\"person\":\"Grace Liu\",\"company\":\"Liu Tutoring\",\"amount\":2500,\"currency\":\"USD\",\"stage\":\"proposal\",\"next_action\":\"Send scheduling tool quote\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m033",
+  "seconds": 1.42,
+  "usage": {
+   "prompt_tokens": 1865,
+   "total_tokens": 1923,
+   "completion_tokens": 58,
+   "prompt_tokens_details": {
+    "cached_tokens": 1716
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1432,
+  "content": "{\"events\":[{\"source_msg_id\":\"m033\",\"person\":\"Grace Liu\",\"email\":\"grace@liututoring.example\",\"company\":\"Liu Tutoring\",\"stage\":\"lost\",\"lost_reason\":\"Budget freeze until March\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m034",
+  "seconds": 1.5,
+  "usage": {
+   "prompt_tokens": 1795,
+   "total_tokens": 1841,
+   "completion_tokens": 46,
+   "prompt_tokens_details": {
+    "cached_tokens": 1684
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m034\",\"person\":\"Grace Liu\",\"stage\":\"lost\",\"lost_reason\":\"budget freeze\",\"next_action\":\"Revisit March\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m035",
+  "seconds": 1.43,
+  "usage": {
+   "prompt_tokens": 1792,
+   "total_tokens": 1819,
+   "completion_tokens": 27,
+   "prompt_tokens_details": {
+    "cached_tokens": 1716
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m035\",\"person\":\"Grace Liu\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m036",
+  "seconds": 1.47,
+  "usage": {
+   "prompt_tokens": 1808,
+   "total_tokens": 1863,
+   "completion_tokens": 55,
+   "prompt_tokens_details": {
+    "cached_tokens": 1716
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 5,
+  "roster_chars": 1224,
+  "content": "{\"events\":[{\"source_msg_id\":\"m036\",\"person\":\"Omar Haddad\",\"company\":\"Haddad Foods\",\"amount\":6500,\"stage\":\"discovery\",\"next_action\":\"Answer budget question\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m037",
+  "seconds": 1.66,
+  "usage": {
+   "prompt_tokens": 1859,
+   "total_tokens": 1901,
+   "completion_tokens": 42,
+   "prompt_tokens_details": {
+    "cached_tokens": 1684
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1431,
+  "content": "{\"events\":[{\"source_msg_id\":\"m037\",\"person\":\"Omar Haddad\",\"company\":\"Haddad Foods\",\"stage\":\"qualified\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m038",
+  "seconds": 1.89,
+  "usage": {
+   "prompt_tokens": 1871,
+   "total_tokens": 1940,
+   "completion_tokens": 69,
+   "prompt_tokens_details": {
+    "cached_tokens": 1716
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1431,
+  "content": "{\"events\":[{\"source_msg_id\":\"m038\",\"person\":\"Omar Haddad\",\"email\":\"omar@haddadfoods.example\",\"company\":\"Haddad Foods\",\"amount\":7200,\"stage\":\"qualified\",\"next_action\":\"Send sample import file\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m039",
+  "seconds": 1.57,
+  "usage": {
+   "prompt_tokens": 1858,
+   "total_tokens": 1920,
+   "completion_tokens": 62,
+   "prompt_tokens_details": {
+    "cached_tokens": 1604
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1432,
+  "content": "{\"events\":[{\"source_msg_id\":\"m039\",\"person\":\"Omar Haddad\",\"company\":\"Haddad Foods\",\"next_action\":\"Send sample import by Dec 21\",\"due_date\":\"2026-12-21\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m040",
+  "seconds": 1.45,
+  "usage": {
+   "prompt_tokens": 1874,
+   "total_tokens": 1916,
+   "completion_tokens": 42,
+   "prompt_tokens_details": {
+    "cached_tokens": 1524
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1461,
+  "content": "{\"events\":[{\"source_msg_id\":\"m040\",\"person\":\"Omar Haddad\",\"company\":\"Haddad Foods\",\"next_action\":\"Test sample\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m041",
+  "seconds": 1.35,
+  "usage": {
+   "prompt_tokens": 1890,
+   "total_tokens": 1944,
+   "completion_tokens": 54,
+   "prompt_tokens_details": {
+    "cached_tokens": 1380
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 6,
+  "roster_chars": 1461,
+  "content": "{\"events\":[{\"source_msg_id\":\"m041\",\"person\":\"Nina Petrova\",\"company\":\"Petrova Studio\",\"aliases\":[\"Petrova Studio\"],\"amount\":3800,\"currency\":\"USD\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m042",
+  "seconds": 1.42,
+  "usage": {
+   "prompt_tokens": 1943,
+   "total_tokens": 1981,
+   "completion_tokens": 38,
+   "prompt_tokens_details": {
+    "cached_tokens": 1684
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 7,
+  "roster_chars": 1661,
+  "content": "{\"events\":[{\"source_msg_id\":\"m042\",\"person\":\"Nina Petrova\",\"aliases\":[\"Nina P.\"],\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m043",
+  "seconds": 1.53,
+  "usage": {
+   "prompt_tokens": 1940,
+   "total_tokens": 1997,
+   "completion_tokens": 57,
+   "prompt_tokens_details": {
+    "cached_tokens": 1700
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 7,
+  "roster_chars": 1671,
+  "content": "{\"events\":[{\"source_msg_id\":\"m043\",\"person\":\"Nina Petrova\",\"company\":\"Petrova Studio\",\"aliases\":[\"Nina P.\"],\"stage\":\"discovery\",\"next_action\":\"Schedule portfolio review call\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m044",
+  "seconds": 1.38,
+  "usage": {
+   "prompt_tokens": 1949,
+   "total_tokens": 2006,
+   "completion_tokens": 57,
+   "prompt_tokens_details": {
+    "cached_tokens": 1604
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 7,
+  "roster_chars": 1718,
+  "content": "{\"events\":[{\"source_msg_id\":\"m044\",\"person\":\"Nina Petrova\",\"company\":\"Petrova Studio\",\"next_action\":\"Schedule portfolio review call\",\"due_date\":\"2026-12-22\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m045",
+  "seconds": 1.56,
+  "usage": {
+   "prompt_tokens": 1965,
+   "total_tokens": 2042,
+   "completion_tokens": 77,
+   "prompt_tokens_details": {
+    "cached_tokens": 1540
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 7,
+  "roster_chars": 1742,
+  "content": "{\"events\":[{\"source_msg_id\":\"m045\",\"person\":\"Nina Petrova\",\"aliases\":[\"Petrova Studio\",\"Nina P.\"],\"company\":\"Petrova Studio\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Schedule portfolio review call\",\"due_date\":\"2026-12-22\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m046",
+  "seconds": 1.4,
+  "usage": {
+   "prompt_tokens": 1972,
+   "total_tokens": 2006,
+   "completion_tokens": 34,
+   "prompt_tokens_details": {
+    "cached_tokens": 1876
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 7,
+  "roster_chars": 1742,
+  "content": "{\"events\":[{\"source_msg_id\":\"m046\",\"person\":\"Tom Becker\",\"company\":\"Becker Plumbing\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m047",
+  "seconds": 1.31,
+  "usage": {
+   "prompt_tokens": 2016,
+   "total_tokens": 2070,
+   "completion_tokens": 54,
+   "prompt_tokens_details": {
+    "cached_tokens": 1844
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 8,
+  "roster_chars": 1880,
+  "content": "{\"events\":[{\"source_msg_id\":\"m047\",\"person\":\"Tom Becker\",\"company\":\"Becker Plumbing\",\"amount\":11000,\"stage\":\"negotiation\",\"next_action\":\"Follow-up\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m048",
+  "seconds": 1.79,
+  "usage": {
+   "prompt_tokens": 2029,
+   "total_tokens": 2085,
+   "completion_tokens": 56,
+   "prompt_tokens_details": {
+    "cached_tokens": 1892
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 8,
+  "roster_chars": 1942,
+  "content": "{\"events\":[{\"source_msg_id\":\"m048\",\"person\":\"Tom Becker\",\"company\":\"Becker Plumbing\",\"next_action\":\"Schedule call before signing\",\"due_date\":\"2026-12-16\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m049",
+  "seconds": 1.42,
+  "usage": {
+   "prompt_tokens": 2053,
+   "total_tokens": 2118,
+   "completion_tokens": 65,
+   "prompt_tokens_details": {
+    "cached_tokens": 1700
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 8,
+  "roster_chars": 1985,
+  "content": "{\"events\":[{\"source_msg_id\":\"m049\",\"person\":\"Tom Becker\",\"email\":\"tom@beckerplumbing.example\",\"company\":\"Becker Plumbing\",\"next_action\":\"Owner approval call\",\"due_date\":\"2026-12-20\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m050",
+  "seconds": 1.52,
+  "usage": {
+   "prompt_tokens": 2042,
+   "total_tokens": 2097,
+   "completion_tokens": 55,
+   "prompt_tokens_details": {
+    "cached_tokens": 1380
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 8,
+  "roster_chars": 1976,
+  "content": "{\"events\":[{\"source_msg_id\":\"m050\",\"person\":\"Tom Becker\",\"company\":\"Becker Plumbing\",\"next_action\":\"Owner approval call\",\"due_date\":\"2026-12-20\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m051",
+  "seconds": 1.37,
+  "usage": {
+   "prompt_tokens": 2060,
+   "total_tokens": 2120,
+   "completion_tokens": 60,
+   "prompt_tokens_details": {
+    "cached_tokens": 1956
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 8,
+  "roster_chars": 1976,
+  "content": "{\"events\":[{\"source_msg_id\":\"m051\",\"person\":\"Aisha Rahman\",\"email\":\"aisha@rahmanclinics.example\",\"company\":\"Rahman Clinics\",\"amount\":13500,\"stage\":\"discovery\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m052",
+  "seconds": 1.3,
+  "usage": {
+   "prompt_tokens": 2096,
+   "total_tokens": 2151,
+   "completion_tokens": 55,
+   "prompt_tokens_details": {
+    "cached_tokens": 1924
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 9,
+  "roster_chars": 2148,
+  "content": "{\"events\":[{\"source_msg_id\":\"m052\",\"person\":\"Aisha Rahman\",\"company\":\"Rahman Clinics\",\"deal_title\":\"Untitled deal\",\"stage\":\"proposal\",\"next_action\":\"IT security review\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m053",
+  "seconds": 1.35,
+  "usage": {
+   "prompt_tokens": 2112,
+   "total_tokens": 2189,
+   "completion_tokens": 77,
+   "prompt_tokens_details": {
+    "cached_tokens": 1844
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 9,
+  "roster_chars": 2182,
+  "content": "{\"events\":[{\"source_msg_id\":\"m053\",\"person\":\"Aisha Rahman\",\"email\":\"aisha@rahmanclinics.example\",\"company\":\"Rahman Clinics\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Complete IT security questionnaire\",\"due_date\":\"2026-12-19\",\"confidence\":0.95}]}"
+ },
+ {
+  "message_id": "m054",
+  "seconds": 1.4,
+  "usage": {
+   "prompt_tokens": 2120,
+   "total_tokens": 2196,
+   "completion_tokens": 76,
+   "prompt_tokens_details": {
+    "cached_tokens": 1908
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 9,
+  "roster_chars": 2222,
+  "content": "{\"events\":[{\"source_msg_id\":\"m054\",\"person\":\"Aisha Rahman\",\"email\":\"aisha@rahmanclinics.example\",\"company\":\"Rahman Clinics\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Complete IT security questionnaire\",\"due_date\":\"2026-12-19\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m055",
+  "seconds": 1.56,
+  "usage": {
+   "prompt_tokens": 2119,
+   "total_tokens": 2184,
+   "completion_tokens": 65,
+   "prompt_tokens_details": {
+    "cached_tokens": 2036
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 9,
+  "roster_chars": 2222,
+  "content": "{\"events\":[{\"source_msg_id\":\"m055\",\"person\":\"Aisha Rahman\",\"company\":\"Rahman Clinics\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Complete IT security questionnaire\",\"due_date\":\"2026-12-19\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m056",
+  "seconds": 1.28,
+  "usage": {
+   "prompt_tokens": 2121,
+   "total_tokens": 2154,
+   "completion_tokens": 33,
+   "prompt_tokens_details": {
+    "cached_tokens": 2052
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 9,
+  "roster_chars": 2222,
+  "content": "{\"events\":[{\"source_msg_id\":\"m056\",\"person\":\"Leo Martins\",\"company\":\"Martins Coffee\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m057",
+  "seconds": 1.59,
+  "usage": {
+   "prompt_tokens": 2167,
+   "total_tokens": 2216,
+   "completion_tokens": 49,
+   "prompt_tokens_details": {
+    "cached_tokens": 1924
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 10,
+  "roster_chars": 2359,
+  "content": "{\"events\":[{\"source_msg_id\":\"m057\",\"person\":\"Leo Martins\",\"company\":\"Martins Coffee\",\"amount\":5400,\"currency\":\"USD\",\"stage\":\"qualified\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m058",
+  "seconds": 1.38,
+  "usage": {
+   "prompt_tokens": 2183,
+   "total_tokens": 2237,
+   "completion_tokens": 54,
+   "prompt_tokens_details": {
+    "cached_tokens": 1844
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 10,
+  "roster_chars": 2392,
+  "content": "{\"events\":[{\"source_msg_id\":\"m058\",\"person\":\"Leo Martins\",\"company\":\"Martins Coffee\",\"next_action\":\"Schedule tasting\",\"due_date\":\"2026-12-27\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m059",
+  "seconds": 1.33,
+  "usage": {
+   "prompt_tokens": 2193,
+   "total_tokens": 2254,
+   "completion_tokens": 61,
+   "prompt_tokens_details": {
+    "cached_tokens": 1604
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 10,
+  "roster_chars": 2449,
+  "content": "{\"events\":[{\"source_msg_id\":\"m059\",\"person\":\"Leo Martins\",\"company\":\"Martins Coffee\",\"deal_title\":\"Untitled deal\",\"next_action\":\"Schedule tasting\",\"due_date\":\"2026-12-27\",\"confidence\":0.9}]}"
+ },
+ {
+  "message_id": "m060",
+  "seconds": 1.41,
+  "usage": {
+   "prompt_tokens": 2193,
+   "total_tokens": 2220,
+   "completion_tokens": 27,
+   "prompt_tokens_details": {
+    "cached_tokens": 2116
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "service_tier": "standard"
+  },
+  "roster_people": 10,
+  "roster_chars": 2449,
+  "content": "{\"events\":[{\"source_msg_id\":\"m060\",\"person\":\"Leo Martins\",\"confidence\":0.9}]}"
+ }
+]

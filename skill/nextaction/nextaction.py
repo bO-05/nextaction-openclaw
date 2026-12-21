@@ -15,7 +15,7 @@ idempotent.
 """
 import argparse, base64, copy, csv, functools, hashlib, io, json, math, os, re, shutil, sys, tempfile, zlib
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 try:
     import fcntl
@@ -734,8 +734,117 @@ class Store:
                 return None, True
         return None, False
 
+    def _context_resolve(self, name, email, company, context):
+        """Deterministic post-extraction identity resolver. Normal
+        name/email matching already failed; the event's own deal
+        context (company, amount, stage, due date, next action, title)
+        may still identify exactly one known person. Every rule needs
+        a unique candidate plus corroboration, and a conflicting email
+        always blocks. This catches extraction shapes a name matcher
+        cannot: person-as-email, person-as-company, a named person
+        arriving after a company placeholder, and surname-only or
+        surname-plus-status owner notes."""
+        if not name or not context:
+            return None
+        people = self.data["people"]
+        if not people:
+            return None
+        deals = {}
+        for d in self.data["deals"]:
+            deals.setdefault(d["person_id"], []).append(d)
+
+        def corroboration(person):
+            score = 0
+            if company and person.get("company") \
+                    and norm(person["company"]) == norm(company):
+                score += 2
+            for d in deals.get(person["id"], []):
+                if context.get("amount") is not None \
+                        and d.get("amount") == context["amount"]:
+                    score += 2
+                if context.get("stage") and d.get("stage") == context["stage"]:
+                    score += 1
+                if context.get("due_date") \
+                        and d.get("due_date") == context["due_date"]:
+                    score += 1
+                if context.get("deal_title") \
+                        and norm(d.get("title")) == norm(context["deal_title"]) \
+                        and norm(context["deal_title"]) != "untitled deal":
+                    score += 2
+                na, nb = (set(norm(context.get("next_action")).split()),
+                          set(norm(d.get("next_action")).split()))
+                generic = {"schedule", "confirm", "send", "follow",
+                           "call", "meeting", "the", "with", "for"}
+                if na and nb and (len(na & nb) / max(1, len(na | nb)) >= 0.5
+                                  or any(len(tok) >= 5 and tok not in generic
+                                         for tok in na & nb)):
+                    score += 1
+            return score
+
+        def unique(cands, min_score):
+            scored = [(corroboration(c), c) for c in cands
+                      if not (email and c.get("email")
+                              and c["email"].strip().lower()
+                              != email.strip().lower())]
+            scored = [(s, c) for s, c in scored if s >= min_score]
+            if not scored:
+                return None
+            scored.sort(key=lambda x: -x[0])
+            if len(scored) > 1 and scored[0][0] == scored[1][0]:
+                return None  # tie: never guess
+            return scored[0][1]
+
+        n = norm(name)
+        # Person-as-email: "david@okaforrealty.example" at a known
+        # company, or with a matching amount/stage on a known deal.
+        if "@" in name:
+            local = re.split(r"[._\-]", name.split("@")[0].casefold())
+            cands = [q for q in people
+                     if local and local[0]
+                     and local[0] in norm(q["name"]).split()]
+            return unique(cands, 2)
+        # Person-as-company arriving after the real contact is known.
+        if company and n == norm(company):
+            cands = [q for q in people
+                     if q.get("company")
+                     and norm(q["company"]) == norm(company)
+                     and norm(q["name"]) != n]
+            return unique(cands, 2)
+        # Named person arriving after a company placeholder record:
+        # the placeholder deal belongs to someone at that company and
+        # this is the first named contact for it. One placeholder only.
+        if company:
+            placeholders = [q for q in people
+                            if norm(q["name"]) == norm(company)
+                            and norm(q.get("company")) == norm(company)]
+            if len(placeholders) == 1:
+                return unique(placeholders, 2)
+        # Surname-only or surname-plus-status ("Okafor", "Asante WON"):
+        # strip stage words, then require deal-context corroboration.
+        status = {"won", "lost", "qualified", "proposal", "negotiation",
+                  "discovery", "closed", "signed", "accepted"}
+        toks = [tok for tok in n.split() if tok not in status]
+        if len(toks) == 1 and len(n.split()) <= 2:
+            cands = [q for q in people
+                     if toks[0] in norm(q["name"]).split()
+                     and len(norm(q["name"]).split()) > 1]
+            # The status word itself ("Asante WON") corroborates when
+            # it matches the stated stage on a unique candidate.
+            min_score = 1 if context.get("stage") in n.split() else 2
+            return unique(cands, min_score)
+        # Name tokens are a subset of a known name at the same company
+        # ("Chen" or "Maya Chen" variants the exact matcher missed).
+        if company and toks:
+            cands = [q for q in people
+                     if q.get("company")
+                     and norm(q["company"]) == norm(company)
+                     and set(toks) <= set(norm(q["name"]).split())]
+            return unique(cands, 2)
+        return None
+
     def _resolve_person(self, name, email=None, company=None, aliases=None,
-                        confirmed=False, owner_correction=False):
+                        confirmed=False, owner_correction=False,
+                        context=None):
         """Read-only identity resolution. Returns (person, ambiguous,
         surname_merge). Surname merge is the owner-confirmed full-name
         answer to a first-contact surname question: it merges only into
@@ -793,17 +902,88 @@ class Store:
                             and p["email"].strip().lower() != email.strip().lower():
                         return None, True, False
                     return p, False, False
+        p = self._context_resolve(name, email, company, context)
+        if p is not None:
+            return p, False, False
         return None, False, False
 
+    def _merge_split_records(self, keep, drop):
+        """Merge a split record into keep: deals, facts, sources,
+        aliases, questions. Two single untitled deals merge field by
+        field (later stage wins, non-empty fields win); otherwise
+        deals move across. Used when extraction order split one
+        contact into a company placeholder and a short-form person."""
+        keep_deals = [d for d in self.data["deals"]
+                      if d["person_id"] == keep["id"]]
+        drop_deals = [d for d in self.data["deals"]
+                      if d["person_id"] == drop["id"]]
+        if len(keep_deals) == 1 and len(drop_deals) == 1:
+            kd, dd = keep_deals[0], drop_deals[0]
+            if STAGES.index(dd["stage"]) > STAGES.index(kd["stage"]) \
+                    and dd["stage"] not in TERMINAL:
+                kd["stage"] = dd["stage"]
+            for key in ("amount", "next_action", "due_date",
+                        "lost_reason"):
+                if kd.get(key) is None and dd.get(key) is not None:
+                    kd[key] = dd[key]
+            kd["amount_history"] = kd.get("amount_history", []) + \
+                [h for h in dd.get("amount_history", [])
+                 if h not in kd.get("amount_history", [])]
+            kd["facts"] = kd.get("facts", []) + dd.get("facts", [])
+            kd["sources"] = list(dict.fromkeys(
+                kd.get("sources", []) + dd.get("sources", [])))
+            self.data["deals"].remove(dd)
+        else:
+            for d in drop_deals:
+                d["person_id"] = keep["id"]
+        for alias in drop.get("aliases", []):
+            if alias not in keep["aliases"] \
+                    and norm(alias) != norm(keep["name"]):
+                keep["aliases"].append(alias)
+        keep["sources"] = list(dict.fromkeys(
+            keep.get("sources", []) + drop.get("sources", [])))
+        if not keep.get("email") and drop.get("email"):
+            keep["email"] = drop["email"]
+        for q in self.data["questions"]:
+            if q.get("person_id") == drop["id"]:
+                q["person_id"] = keep["id"]
+        # Drop duplicate surname questions created by the split.
+        seen = set()
+        questions = []
+        for q in self.data["questions"]:
+            key = (q.get("person_id"), tuple(q.get("fields") or []))
+            if q.get("fields") == ["person_full_name"] and key in seen:
+                continue
+            seen.add(key)
+            questions.append(q)
+        self.data["questions"] = questions
+        self.data["people"].remove(drop)
+        return keep
+
     def upsert_person(self, name, email=None, company=None, source=None,
-                      aliases=None, confirmed=False, owner_correction=False):
+                      aliases=None, confirmed=False, owner_correction=False,
+                      context=None):
         """Returns (person, ambiguous, alias_conflicts, identity_facts)."""
         facts = []
         p, ambiguous, surname_merge = self._resolve_person(
             name, email, company, aliases, confirmed,
-            owner_correction=owner_correction)
+            owner_correction=owner_correction, context=context)
         if ambiguous:
             return None, True, [], facts
+        if p is not None and company and len(norm(name).split()) == 1:
+            placeholders = [q for q in self.data["people"]
+                            if q["id"] != p["id"]
+                            and norm(q["name"]) == norm(company)
+                            and norm(q.get("company")) == norm(company)]
+            if len(placeholders) == 1:
+                # One contact split by extraction order: placeholder
+                # deal plus short-form person. Merge, then promote.
+                keep = self._merge_split_records(placeholders[0], p)
+                if keep["name"] not in keep["aliases"]:
+                    keep["aliases"].append(keep["name"])
+                keep["name"] = name
+                facts.append(("person", name))
+                p = keep
         if p is None:
             p = {"id": self._id("p"), "name": name, "aliases": [],
                  "email": email, "company": company, "sources": []}
@@ -814,7 +994,43 @@ class Store:
             if email:
                 facts.append(("email", email))
         else:
-            if name and norm(name) != norm(p["name"]) and name not in p["aliases"]:
+            if name and "@" in name and not email:
+                email = name  # person-as-email resolved to a known contact
+            status = {"won", "lost", "qualified", "proposal",
+                      "negotiation", "discovery", "closed", "signed",
+                      "accepted"}
+            name_toks = [tok for tok in norm(name).split()
+                         if tok not in status]
+            placeholder = bool(p.get("company")) \
+                and norm(p["name"]) == norm(p["company"]) \
+                and norm(name) != norm(p["company"])
+            named = None
+            if placeholder is False and p.get("company") \
+                    and norm(p["name"]) == norm(p["company"]) and context:
+                m = re.search(r"\bwith ([A-Z][a-z]+ [A-Z][a-z]+)\b",
+                              str(context.get("next_action") or ""))
+                if m and norm(m.group(1)).split()[-1] \
+                        in norm(p["company"]).split():
+                    named = m.group(1)
+            if named:
+                if p["name"] not in p["aliases"]:
+                    p["aliases"].append(p["name"])
+                p["name"] = named
+                facts.append(("person", named))
+            elif placeholder and name and "@" not in name:
+                # First named contact for a company placeholder record:
+                # promote the real name, keep the company as an alias
+                # so old references still resolve.
+                if p["name"] not in p["aliases"]:
+                    p["aliases"].append(p["name"])
+                p["name"] = name
+                facts.append(("person", name))
+            elif name and norm(name) != norm(p["name"]) \
+                    and name not in p["aliases"] \
+                    and "@" not in name \
+                    and norm(name) != norm(company) \
+                    and not (name_toks and set(name_toks)
+                             <= set(norm(p["name"]).split())):
                 old, new = norm(p["name"]).split(), norm(name).split()
                 alias_names_old = any(norm(a) == norm(p["name"])
                                       for a in (aliases or []))
@@ -986,6 +1202,108 @@ class Store:
                 "undo_depth": len(self.data.get("undo_stack") or []),
                 "totals": self.totals()}
 
+    def restore(self, from_path, today=None):
+        """Restore a backup store file. The backup is validated
+        first; the current store is snapshotted so one undo brings
+        it back. Nothing changes if the backup is not a valid
+        NextAction store."""
+        if not self.path:
+            return {"ok": False, "error": "no store path set, so "
+                    "there is nowhere to restore to; pass --store"}
+        if not from_path or not os.path.exists(from_path):
+            return {"ok": False, "error":
+                    f"no backup file at {from_path}, so nothing was "
+                    f"restored; check the path"}
+        if os.path.abspath(from_path) == os.path.abspath(self.path):
+            return {"ok": False, "error": "that is the store itself, "
+                    "so nothing was restored; pick a backup file"}
+        with open(from_path, encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict) or not isinstance(
+                raw.get("people"), list) or not isinstance(
+                raw.get("deals"), list):
+            raise ValueError(
+                f"{from_path} is not a NextAction store backup "
+                f"(no people/deals lists), so nothing was restored")
+        backup = Store(from_path)
+        backup._load()  # raises plainly if not a valid store
+        restored = json.loads(json.dumps(backup.data))
+        def commit():
+            if os.path.exists(self.path):
+                self._load()
+                self._snapshot(f"restore from "
+                               f"{os.path.basename(from_path)}", today)
+                restored["undo_stack"] = self.data.get("undo_stack") or []
+            self.data = restored
+            self.save()
+            return {"ok": True, "restored_from": os.path.abspath(from_path),
+                    "store": os.path.abspath(self.path),
+                    "people": len(restored["people"]),
+                    "deals": len(restored["deals"]),
+                    "note": "one undo brings back the store from "
+                            "before the restore"}
+        return self._locked(commit)
+
+    def review(self, today, days=7):
+        """Weekly owner review: what closed, what is stuck, what is
+        due next, questions waiting, totals. Read-only."""
+        if isinstance(days, bool) or not isinstance(days, int) or days < 1:
+            raise ValueError("days must be an integer >= 1")
+        today = parse_date(today)
+        since = today - timedelta(days=days - 1)
+        people = self._people_by_id()
+        def row(d):
+            r = self._deal_row(d, today)
+            r["closed_on"] = d.get("last_touched")
+            return r
+        closed = [row(d) for d in self.data["deals"]
+                  if d["stage"] in TERMINAL and d.get("last_touched")
+                  and since <= parse_date(d["last_touched"]) <= today]
+        d = self.digest(today)
+        return {"date": today.isoformat(), "days": days,
+                "since": since.isoformat(),
+                "won": [r for r in closed if r["stage"] == "won"],
+                "lost": [r for r in closed if r["stage"] == "lost"],
+                "overdue": d["overdue"], "due_today": d["due_today"],
+                "due_soon": d["due_soon"], "stale": d["stale"],
+                "unscheduled": d["unscheduled"],
+                "questions": d["questions"], "totals": d["totals"]}
+
+    def review_markdown(self, today, days=7):
+        esc = _esc_md
+        r = self.review(today, days)
+        def money(x):
+            return ("amount not set" if x["amount"] is None else
+                    f"{x['currency']} {x['amount']:,.0f}")
+        def line(x, note=""):
+            return (f"- **{esc(x['person'])}**"
+                    + (f" ({esc(x['company'])})" if x.get("company") else "")
+                    + f" — {money(x)} · {x['stage'].title()}"
+                    + (f" · {esc(x['title'])}" if x.get("title")
+                       and x["title"] != "Untitled deal" else "")
+                    + note)
+        lines = [f"# Weekly review, {r['since']} to {r['date']}", ""]
+        for title, rows in (("Won", r["won"]), ("Lost", r["lost"]),
+                            ("Overdue", r["overdue"]),
+                            ("Due today", r["due_today"]),
+                            ("Due in the next 7 days", r["due_soon"]),
+                            ("Stale", r["stale"]),
+                            ("No due date", r["unscheduled"])):
+            lines.append(f"## {title} ({len(rows)})")
+            lines.extend(line(x, f" · next: {esc(x['next_action'])}"
+                              if x.get("next_action") else "")
+                         for x in rows)
+            if not rows:
+                lines.append("- none")
+            lines.append("")
+        lines.append(f"## Questions waiting ({len(r['questions'])})")
+        lines.extend(f"- {esc(q['question'])}" for q in r["questions"])
+        if not r["questions"]:
+            lines.append("- none")
+        lines.append("")
+        lines.append(self.totals_markdown().strip())
+        return "\n".join(lines) + "\n"
+
     def apply_event(self, ev, today=None, owner_channel=False):
         return self._locked(lambda: self._apply_event(
             ev, today, owner_channel=owner_channel))
@@ -1109,6 +1427,26 @@ class Store:
             return merged
         return ev
 
+    @staticmethod
+    def _looks_like_second_deal(existing, ev):
+        """A titled event naming a new project at a different amount
+        and an earlier stage than the one untitled deal on file is a
+        second deal, not a rename. Renaming would overwrite the first
+        deal's amount and bury it. A title arriving for the same deal
+        (same amount, or stage moving forward) still renames."""
+        amt = ev.get("amount")
+        if existing.get("amount") is None or amt is None:
+            return False
+        try:
+            if float(amt) == float(existing["amount"]):
+                return False
+        except (TypeError, ValueError):
+            return False
+        stage = ev.get("stage")
+        if stage in STAGES and existing["stage"] in STAGES:
+            return STAGES.index(stage) < STAGES.index(existing["stage"])
+        return False
+
     def _apply_event(self, ev, today=None, owner_channel=False):
         """Apply one extracted event. Required: source_msg_id, person.
         Optional: email, company, aliases (confirmed alternate names),
@@ -1187,10 +1525,13 @@ class Store:
         # Validate deal ambiguity against the read-only resolution
         # first: a failed deal_ambiguous apply must not mutate the
         # person's identity (alias, company, email, sources) unsourced.
+        context = {k: ev.get(k) for k in
+                   ("amount", "stage", "due_date", "next_action",
+                    "deal_title") if k not in uncertain}
         resolved, res_ambiguous, _ = self._resolve_person(
             ev["person"], email, company, aliases,
             confirmed=bool(ev.get("correction")),
-            owner_correction=owner_correction)
+            owner_correction=owner_correction, context=context)
         if resolved is not None and not res_ambiguous \
                 and not ev.get("deal_title"):
             mine_pre = [d for d in self.data["deals"]
@@ -1208,7 +1549,7 @@ class Store:
         person, ambiguous, conflicts, id_facts = self.upsert_person(
             ev["person"], email, company, src, aliases=aliases,
             confirmed=bool(ev.get("correction")),
-            owner_correction=owner_correction)
+            owner_correction=owner_correction, context=context)
         is_new_person = person is not None and person["id"] not in known_ids
         if ambiguous:
             q = self._queue_question(
@@ -1224,7 +1565,8 @@ class Store:
             deal = next((d for d in mine
                          if norm(d["title"]) == norm(ev["deal_title"])), None)
             if deal is None and len(mine) == 1 \
-                    and norm(mine[0]["title"]) == norm("Untitled deal"):
+                    and norm(mine[0]["title"]) == norm("Untitled deal") \
+                    and not self._looks_like_second_deal(mine[0], ev):
                 deal = mine[0]
                 deal["title"] = ev["deal_title"]
                 id_facts.append(("deal_title", ev["deal_title"]))
@@ -1304,6 +1646,11 @@ class Store:
         # action, and due date change only with correction, or in the same
         # event that moves the deal into a terminal stage.
         frozen = was_terminal and not owner_correction
+        # A later event confirming the same terminal stage (signed,
+        # kickoff after won) is post-close progression, not a stale
+        # forward: its next action and due date may move. Amount and
+        # stage stay frozen. A stale forward carries an earlier stage.
+        frozen_next = frozen and stage_in != deal["stage"]
 
         if "currency" in uncertain:
             queued.append("currency")
@@ -1407,7 +1754,7 @@ class Store:
             if not transitioned_to_lost:
                 queued.append("terminal_deal_change")
         elif ev.get("next_action"):
-            if frozen and deal["next_action"] and deal["next_action"] != ev["next_action"]:
+            if frozen_next and deal["next_action"] and deal["next_action"] != ev["next_action"]:
                 queued.append("terminal_deal_change")
             elif (deal["next_action"] and deal["due_date"]
                   and not ev.get("due_date") and not ev.get("correction")):
@@ -1430,7 +1777,7 @@ class Store:
             except (ValueError, TypeError):
                 queued.append("due_date_invalid")
             else:
-                if frozen and deal["due_date"] and deal["due_date"] != due:
+                if frozen_next and deal["due_date"] and deal["due_date"] != due:
                     queued.append("terminal_deal_change")
                 else:
                     confirmed.add("due_date")
@@ -1767,12 +2114,16 @@ class Store:
 
     def queue(self, today):
         """Ranked follow-ups: overdue first (most days, then amount),
-        then due today, then upcoming by date. Terminal deals excluded."""
+        then due today, then upcoming by date. Lost deals excluded.
+        A won deal with a dated next action (kickoff, onboarding,
+        invoice) stays: winning must not make the promise vanish."""
         today = parse_date(today)
         people = self._people_by_id()
         rows = []
         for d in self.data["deals"]:
-            if d["stage"] in TERMINAL or not d["due_date"]:
+            if d["stage"] == "lost" or not d["due_date"]:
+                continue
+            if d["stage"] == "won" and not d.get("next_action"):
                 continue
             due = parse_date(d["due_date"])
             rows.append({"deal_id": d["id"], "person": people[d["person_id"]]["name"],
@@ -2896,9 +3247,21 @@ def main(argv=None):
                     help="how to read slash dates like 01/05/2027; "
                          "auto refuses to guess an ambiguous one")
     im.add_argument("--format", choices=["md", "json"], default="md")
+    im.add_argument("--today", default=None,
+                    help="date the import happens, YYYY-MM-DD; "
+                         "defaults to today")
     bk = sub.add_parser("backup", help="copy the store to a timestamped backup file")
     bk.add_argument("--to", default=None, help="backup path (default: beside the store)")
     sub.add_parser("verify", help="check the store file is a valid NextAction store and report counts")
+    rs = sub.add_parser("restore", help="restore a backup store file (one undo brings back the current store)")
+    rs.add_argument("--from", dest="from_path", required=True,
+                    help="backup file to restore")
+    rs.add_argument("--confirm", required=True,
+                    help="type RESTORE to confirm replacing the store")
+    rv = sub.add_parser("review", help="weekly review: closed, stuck, due next, questions")
+    rv.add_argument("--today", default=date.today().isoformat())
+    rv.add_argument("--days", type=int, default=7)
+    rv.add_argument("--format", choices=["md", "json"], default="md")
     dl = sub.add_parser("delete", help="delete one person or deal by id, with confirmation")
     dl.add_argument("--person-id"); dl.add_argument("--deal-id")
     dl.add_argument("--confirm", required=True,
@@ -2987,7 +3350,8 @@ def main(argv=None):
                 text = raw_bytes.decode("cp1252", errors="replace")
             result = store.import_csv(text, filename=a.path,
                                       dry_run=a.dry_run,
-                                      date_format=a.date_format)
+                                      date_format=a.date_format,
+                                      today=a.today)
             if a.format == "json":
                 print(json.dumps(result, indent=1))
             else:
@@ -2996,6 +3360,21 @@ def main(argv=None):
         elif a.cmd == "export":
             sys.stdout.write(store.export_csv() if a.format == "csv"
                              else store.export_markdown(a.today))
+        elif a.cmd == "restore":
+            if a.confirm != "RESTORE":
+                print(json.dumps({"ok": False, "error":
+                    "nothing was restored: --confirm must be the "
+                    "word RESTORE, so a restore cannot happen by "
+                    "accident"}))
+                return 2
+            result = store.restore(a.from_path)
+            print(json.dumps(result, indent=1))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "review":
+            if a.format == "md":
+                sys.stdout.write(store.review_markdown(a.today, a.days))
+            else:
+                print(json.dumps(store.review(a.today, a.days), indent=1))
         elif a.cmd in ("backup", "verify"):
             result = store.backup(a.to) if a.cmd == "backup" \
                 else store.verify()

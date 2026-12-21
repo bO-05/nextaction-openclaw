@@ -1921,3 +1921,173 @@ class TestBarkFixes20261221(unittest.TestCase):
             self.assertIn("no store file", missing["error"])
             restored = Store(b["backup"])
             self.assertEqual(restored.totals()["open_pipeline"], 500)
+
+
+class TestDailyWeekBarks(unittest.TestCase):
+    """Lane C simulated-week barks: won follow-through vanishing,
+    second deal overwriting the first, no restore, no weekly review."""
+
+    def test_won_kickoff_stays_in_queue_and_digest(self):
+        s = Store()
+        s.apply_event(ev(amount=9000, stage="won", next_action="Kickoff",
+                         due_date="2026-12-28"), today="2026-12-18")
+        q = s.queue("2026-12-21")
+        self.assertEqual([r["next_action"] for r in q], ["Kickoff"])
+        self.assertIn("Kickoff", s.digest_markdown("2026-12-21"))
+        self.assertEqual(s.totals()["open_pipeline"], 0)
+
+    def test_second_titled_deal_does_not_overwrite_first(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "a1", "person": "Ana Ruiz",
+                       "company": "Hotel Sol", "amount": 8000,
+                       "stage": "qualified", "next_action": "Site visit",
+                       "due_date": "2026-12-16"}, today="2026-12-16")
+        s.apply_event({"source_msg_id": "a2", "person": "Ana Ruiz",
+                       "company": "Hotel Sol", "deal_title": "Catering",
+                       "amount": 3000, "stage": "discovery",
+                       "next_action": "Send catering menu",
+                       "due_date": "2026-12-22"}, today="2026-12-16")
+        deals = sorted(s.data["deals"], key=lambda d: d["amount"])
+        self.assertEqual(len(deals), 2)
+        self.assertEqual(s.totals()["open_pipeline"], 11000)
+
+    def test_title_arriving_for_same_deal_still_renames(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "a1", "person": "Ana Ruiz",
+                       "amount": 8000, "stage": "qualified"})
+        s.apply_event({"source_msg_id": "a2", "person": "Ana Ruiz",
+                       "deal_title": "Website", "amount": 8000,
+                       "stage": "proposal"})
+        self.assertEqual(len(s.data["deals"]), 1)
+        self.assertEqual(s.data["deals"][0]["title"], "Website")
+
+    def test_restore_validates_and_undo_brings_back(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            s = Store(path)
+            s.apply_event({"source_msg_id": "m1", "person": "Ana Ruiz",
+                           "amount": 500}, today="2026-12-14")
+            b = s.backup()
+            s.apply_event({"source_msg_id": "m2", "person": "Bob Ray",
+                           "amount": 700}, today="2026-12-15")
+            r = Store(path).restore(b["backup"], today="2026-12-16")
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(Store(path).totals()["open_pipeline"], 500)
+            Store(path).undo()
+            self.assertEqual(Store(path).totals()["open_pipeline"], 1200)
+            bad = os.path.join(d, "bad.json")
+            with open(bad, "w") as f:
+                f.write("{}")
+            with self.assertRaises(Exception):
+                Store(path).restore(bad)
+            self.assertEqual(Store(path).totals()["open_pipeline"], 1200)
+
+    def test_weekly_review_closed_and_stuck(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Sam Lee",
+                       "amount": 9000, "stage": "won",
+                       "next_action": "Kickoff",
+                       "due_date": "2026-12-28"}, today="2026-12-18")
+        s.apply_event({"source_msg_id": "m2", "person": "Priya Nair",
+                       "amount": 12000, "stage": "negotiation",
+                       "next_action": "Wait for legal",
+                       "due_date": "2026-12-10"}, today="2026-12-14")
+        r = s.review("2026-12-21", days=7)
+        self.assertEqual([x["person"] for x in r["won"]], ["Sam Lee"])
+        self.assertEqual([x["person"] for x in r["overdue"]],
+                         ["Priya Nair"])
+        md = s.review_markdown("2026-12-21")
+        self.assertIn("Weekly review", md)
+        self.assertIn("Kickoff", md)
+
+
+class TestContextResolver(unittest.TestCase):
+    """Deterministic post-extraction identity resolver: extraction
+    shapes a name matcher cannot catch, resolved only with a unique
+    candidate plus deal-context corroboration."""
+
+    def test_person_as_email_resolves_to_known_contact(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "David Okafor",
+                       "company": "Okafor Realty", "amount": 4000,
+                       "stage": "won"})
+        s.apply_event({"source_msg_id": "m2",
+                       "person": "david@okaforrealty.example",
+                       "company": "Okafor Realty", "amount": 4000,
+                       "stage": "won", "next_action": "Schedule kickoff",
+                       "due_date": "2026-12-28"})
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(len(s.data["deals"]), 1)
+        self.assertEqual(s.data["people"][0]["email"],
+                         "david@okaforrealty.example")
+        self.assertEqual(s.data["deals"][0]["due_date"], "2026-12-28")
+        self.assertEqual(s.totals()["won"], 4000)
+
+    def test_surname_status_note_resolves_with_corroboration(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Kwame Asante",
+                       "company": "Asante Events", "amount": 6600,
+                       "stage": "won",
+                       "next_action": "Confirm acceptance in writing"})
+        s.apply_event({"source_msg_id": "m2", "person": "Asante WON",
+                       "stage": "won", "next_action": "Kickoff",
+                       "due_date": "2027-01-05"})
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.data["deals"][0]["next_action"], "Kickoff")
+        self.assertEqual(s.data["deals"][0]["due_date"], "2027-01-05")
+
+    def test_surname_without_corroboration_never_guesses(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Kwame Asante",
+                       "company": "Asante Events", "amount": 6600,
+                       "stage": "proposal"})
+        s.apply_event({"source_msg_id": "m2", "person": "Asante",
+                       "next_action": "Send invoice"})
+        self.assertEqual(len(s.data["people"]), 2)
+
+    def test_company_placeholder_merges_with_short_form(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Karim Grocers",
+                       "company": "Karim Grocers", "amount": 8900,
+                       "stage": "discovery"})
+        s.apply_event({"source_msg_id": "m2", "person": "Yusuf",
+                       "stage": "qualified"})
+        s.apply_event({"source_msg_id": "m3", "person": "Yusuf",
+                       "company": "Karim Grocers", "amount": 10450,
+                       "next_action": "Send pilot plan",
+                       "due_date": "2026-12-22"})
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.data["people"][0]["name"], "Yusuf")
+        self.assertEqual(len(s.data["deals"]), 1)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "qualified")
+        self.assertEqual(deal["amount"], 10450)
+        self.assertEqual(deal["due_date"], "2026-12-22")
+
+    def test_placeholder_promoted_by_named_call(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Park Dental",
+                       "company": "Park Dental", "amount": 8000,
+                       "stage": "qualified"})
+        s.apply_event({"source_msg_id": "m2", "person": "Park Dental",
+                       "company": "Park Dental",
+                       "next_action": "Schedule demo call with Jonah Park",
+                       "due_date": "2026-12-22"})
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.data["people"][0]["name"], "Jonah Park")
+        self.assertIn("Park Dental", s.data["people"][0]["aliases"])
+
+    def test_conflicting_email_blocks_context_resolution(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "David Okafor",
+                       "company": "Okafor Realty",
+                       "email": "david@okaforrealty.example",
+                       "amount": 4000, "stage": "won"})
+        r = s.apply_event({"source_msg_id": "m2",
+                           "person": "david@other.example",
+                           "company": "Okafor Realty", "amount": 4000,
+                           "stage": "won"})
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.data["people"][0]["email"],
+                         "david@okaforrealty.example")
