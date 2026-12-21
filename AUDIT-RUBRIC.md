@@ -142,8 +142,10 @@ late". Signature: ledger paper, red late stamp, chat panel as proof.
 UI/UX questions, pass bar, grade 2026-12-21:
 
 U1 Five-second mission? Bar: stranger says "forward chat, morning
-   list, never forget" from first screen both widths. Grade: PARTIAL.
-   Desktop pass, mobile chat panel starts below fold.
+   list, never forget" from first screen both widths. Grade: PASS
+   after 22:38 run. Mobile order is scene, chat proof, pitch, CTAs;
+   Chromium 390x844 phone 187-693px, morning list 425-678px, both
+   fully above the 844 fold; desktop 1280x900 phone 80-516px.
 U2 One obvious next action, thumb reach? Bar: single primary CTA
    52px, no equal-weight rivals, mobile stacked full width. Grade:
    PASS after this run (was squeezed two-column wrap).
@@ -162,11 +164,22 @@ U6 Empty and error states teach? Bar: empty digest says clear, error
    says nothing stored and what to do. Grade: PASS tested.
 U7 Accessibility floor? Bar: 48px targets, 4.5:1 body contrast,
    visible focus, reduced motion, no horizontal overflow 390px.
-   Grade: PARTIAL. Targets and overflow verified Chromium both
-   widths; contrast and focus not measured this run, do not claim.
+   Grade: PASS after 22:38 run. Contrast computed for every text
+   pair, minimum 5.45:1 (bubble timestamp, was 4.2:1 at 65% opacity,
+   fixed to 80%); muted on paper 7.05, red-ink 8.76, CTA 7.85,
+   placeholder 5.75. Focus outline 3px solid measured on search
+   input (input was missing from the focus rule, fixed), buttons,
+   textarea, links. Reduced-motion block present. OverflowX none
+   at 390 and 1280. Disabled-button opacity not claimed.
 U8 Swap test? Bar: competitor logo swap breaks it. Ledger paper,
    red late stamp, forwarded-bubble proof are ours. Grade: PASS.
 
 Fixed this run: digest question plain reply wording, one money
 format, mobile CTA stack. Tests 168/168. Queue: U1 mobile hero
 chat above fold, U7 contrast/focus measurement, U4 mobile totals.
+
+Fixed 22:38 run: mobile hero reordered scene, chat proof, pitch,
+CTAs (phone fully above fold measured); bubble timestamp contrast
+4.2 to 5.45:1; search input focus ring added. U1 and U7 PARTIAL to
+PASS. Tests 168/168. Queue: U4 mobile totals strip below hero,
+live integration Q5 FAIL owner-gated.

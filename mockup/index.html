@@ -31,7 +31,7 @@
   }
   .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
   button{font:inherit;cursor:pointer;min-height:48px}
-  button:focus-visible,textarea:focus-visible,a:focus-visible,[tabindex]:focus-visible{
+  button:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{
     outline:3px solid var(--focus);outline-offset:2px}
   h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0}
   .mono{font-family:var(--mono)}
@@ -84,7 +84,7 @@
   .bubble{max-width:88%;padding:10px 13px;border-radius:12px;font-size:15px;line-height:1.45;margin:0 0 10px}
   .bubble.cust{background:#f6f0e2;color:var(--ink);border-bottom-left-radius:3px}
   .bubble.me{background:#37543a;color:#eef3e4;margin-left:auto;border-bottom-right-radius:3px}
-  .bubble .when{display:block;font-family:var(--mono);font-size:11px;opacity:.65;margin-top:4px}
+  .bubble .when{display:block;font-family:var(--mono);font-size:11px;opacity:.8;margin-top:4px}
   .digest-card{background:var(--card);color:var(--ink);border-radius:10px;padding:14px 16px;margin-top:12px}
   .digest-card .dc-title{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--red-ink);font-weight:700}
   .digest-card .dc-needs{font-family:var(--serif);font-size:19px;margin:6px 0 8px}
@@ -100,6 +100,19 @@
     .promise .what{font-size:15px}.promise .why{display:none}
     .cta-row{flex-direction:column}
     .cta{width:100%;justify-content:center;text-align:center}
+    /* five-second mobile: scene, then the chat proof itself, then pitch.
+       Tagline and CTAs used to push the phone below the fold. */
+    .hero{display:flex;flex-direction:column;gap:14px}
+    .hero-copy{display:contents}
+    .hero .scene{order:1;margin-top:2px}
+    .hero .phone{order:2}
+    .hero .tagline{order:3}
+    .hero .cta-row{order:4;margin-top:2px}
+    .hero .trustline{order:5;margin-top:0}
+    .wrap{padding-top:14px}
+    .phone{padding:13px}
+    .bubble{font-size:14.5px;margin-bottom:8px}
+    .digest-card{margin-top:10px;padding:12px 14px}
   }
 
   /* ---------- layout ---------- */
@@ -264,7 +277,7 @@
       <span class="sim-badge">Simulated data</span>
     </div>
     <div class="hero">
-      <div>
+      <div class="hero-copy">
         <p class="scene">Tuesday 9:40 pm. "Budget approved, send the revised quote by Thursday."
           You reply "Sure" and close the chat. Thursday comes, <b>the quote never went out</b>.</p>
         <p class="tagline">Forward that message to OpenClaw instead. It becomes a sourced deal record,
