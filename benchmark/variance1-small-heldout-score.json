@@ -1,0 +1,39 @@
+{
+ "expected_deals": 11,
+ "events": 55,
+ "entity_accuracy": 1.0,
+ "stage_accuracy": 1.0,
+ "next_action_accuracy": 0.9091,
+ "date_accuracy": 1.0,
+ "amount_accuracy": 1.0,
+ "core_accuracy": 0.9773,
+ "all_field_accuracy": 0.9818,
+ "alias_merge_rate": 0.3333,
+ "aliases_merged": "2/6",
+ "duplicate_people": 0,
+ "extra_deals": 0,
+ "queued_questions": 0,
+ "rejected_events": 0,
+ "false_alarms": 0,
+ "claim_gate_pass": true,
+ "sourced_fact_rate": 1.0,
+ "facts": 122,
+ "totals": {
+  "open_pipeline": 108050.0,
+  "won": 6600.0,
+  "lost": 3400.0,
+  "open_deals": 9,
+  "currency": "USD",
+  "mixed_currencies": false,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 108050.0,
+    "won": 6600.0,
+    "lost": 3400.0
+   }
+  }
+ },
+ "misses": [
+  "H05 Ingrid Solberg: next_action got 'Schedule intro call after holidays' want 'Intro call'"
+ ]
+}

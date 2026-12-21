@@ -2273,3 +2273,29 @@ class TestWeekBarksLaneD(unittest.TestCase):
                           "stage": "lost"}, today="2026-12-20")
         self.assertFalse(lost.reschedule(
             "d001", "2026-12-26", today="2026-12-21")["ok"])
+
+class VarianceFailureTests(unittest.TestCase):
+    def test_empty_optional_fields_mean_absent(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "Kwame Asante",
+                           "email": "", "company": "Asante Events",
+                           "aliases": ["", "Asante Events"],
+                           "deal_title": "", "next_action": ""},
+                          today="2026-12-02")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertIsNone(s.data["people"][0].get("email"))
+
+    def test_january_date_in_december_rolls_year(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Kwame Asante",
+                       "stage": "won", "amount": 6600,
+                       "next_action": "Kickoff", "due_date": "2026-01-05"},
+                      today="2026-12-09")
+        self.assertEqual(s.data["deals"][0]["due_date"], "2027-01-05")
+        # A genuinely recent overdue date does not roll.
+        s2 = Store()
+        s2.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                        "next_action": "Send quote",
+                        "due_date": "2026-12-01"}, today="2026-12-21")
+        self.assertEqual(s2.data["deals"][0]["due_date"], "2026-12-01")

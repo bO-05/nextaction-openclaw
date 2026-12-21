@@ -167,6 +167,8 @@ def validate_event(ev):
         if ev.get(key) is not None:
             v = _clean_str(ev[key])
             if v is None:
+                if isinstance(ev[key], str):
+                    continue  # empty optional field means absent
                 return None, f"{key} must be a non-empty string"
             limit = 500 if key in ("next_action", "lost_reason") else 200
             if len(v) > limit:
@@ -176,17 +178,20 @@ def validate_event(ev):
             out[key] = v
     if ev.get("email") is not None:
         email = _clean_str(ev["email"])
-        if email is None or "@" not in email or any(c.isspace() for c in email):
+        if email is None and isinstance(ev["email"], str):
+            pass  # empty email means absent, never reject whole event
+        elif email is None or "@" not in email or any(c.isspace() for c in email):
             return None, "email must be a string containing @"
-        out["email"] = email.lower()
+        if email:
+            out["email"] = email.lower()
     if ev.get("aliases") is not None:
         if not isinstance(ev["aliases"], list) or \
-                any(_clean_str(a) is None for a in ev["aliases"]):
-            return None, "aliases must be a list of non-empty strings"
-        if len(ev["aliases"]) > 10 or any(
-                len(_clean_str(a)) > 200 for a in ev["aliases"]):
+                any(not isinstance(a, str) for a in ev["aliases"]):
+            return None, "aliases must be a list of strings"
+        aliases = [a for a in (_clean_str(a) for a in ev["aliases"]) if a]
+        if len(aliases) > 10 or any(len(a) > 200 for a in aliases):
             return None, "aliases are limited to 10 names of 200 characters, so nothing was stored"
-        out["aliases"] = [_clean_str(a) for a in ev["aliases"]]
+        out["aliases"] = aliases
     if ev.get("uncertain_fields") is not None:
         uf = ev["uncertain_fields"]
         if not isinstance(uf, list) or any(not isinstance(f, str) for f in uf):
@@ -1790,7 +1795,18 @@ class Store:
                 queued.append("terminal_deal_change")
         elif ev.get("due_date"):
             try:
-                due = parse_date(ev["due_date"]).isoformat()
+                due_d = parse_date(ev["due_date"])
+                # Year-rollover guard: a December message saying
+                # "Jan 5" extracted with the current year lands
+                # almost a year in the past. A due date more than
+                # 180 days before arrival is that extraction slip,
+                # not a real overdue promise; roll to next occurrence.
+                while (today - due_d).days > 180:
+                    try:
+                        due_d = due_d.replace(year=due_d.year + 1)
+                    except ValueError:  # Feb 29
+                        due_d = due_d.replace(year=due_d.year + 1, day=28)
+                due = due_d.isoformat()
             except (ValueError, TypeError):
                 queued.append("due_date_invalid")
             else:
