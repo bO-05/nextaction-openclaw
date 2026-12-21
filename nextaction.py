@@ -2181,6 +2181,75 @@ class Store:
                 "next_action": next_action, "due_date": new_due,
                 "note": note}
 
+    def reschedule(self, deal_id, due_date, today=None,
+                   next_action=None):
+        """Move a deal's promise to a new due date the owner
+        stated (the customer asked to push it, the owner needs
+        Friday instead). Unlike snooze, the due date itself
+        moves, so the deal stops reading as overdue and the
+        digest tells the truth. Wakes a snoozed deal, records a
+        sourced fact, one undo reverses."""
+        return self._locked(lambda: self._reschedule(
+            deal_id, due_date, today, next_action))
+
+    def _reschedule(self, deal_id, due_date, today, next_action):
+        today = parse_date(today) if today else date.today()
+        deal, err = self._deal_or_error(deal_id)
+        if err:
+            return err
+        if deal["stage"] == "lost":
+            return {"ok": False, "error":
+                    "that deal is lost, so there is no promise "
+                    "to move; nothing was changed"}
+        try:
+            new_due = parse_date(due_date)
+        except (ValueError, TypeError):
+            return {"ok": False, "error":
+                    "the new due date did not read as a date; "
+                    "use YYYY-MM-DD, like 2026-12-26. Nothing "
+                    "was changed"}
+        if new_due < today:
+            return {"ok": False, "error":
+                    "the new due date is in the past; a moved "
+                    "promise needs today or later, or it reads "
+                    "overdue immediately. Nothing was changed"}
+        if next_action is not None:
+            next_action = _clean_str(next_action)
+            if not next_action or len(next_action) > 500:
+                return {"ok": False, "error":
+                        "the new next action was empty or too "
+                        "long; nothing was changed"}
+        old_due = deal.get("due_date")
+        if old_due == new_due.isoformat() and not next_action:
+            return {"ok": False, "error":
+                    f"that deal is already due {old_due}; "
+                    f"nothing was changed"}
+        person = self.person(deal["person_id"])
+        self._snapshot(f"reschedule {person['name']}", today)
+        src = f"owner:reschedule:{today.isoformat()}"
+        deal["due_date"] = new_due.isoformat()
+        deal["snoozed_until"] = None
+        deal["last_touched"] = today.isoformat()
+        person["last_touched"] = today.isoformat()
+        deal.setdefault("facts", []).append(
+            {"field": "due_date", "value": new_due.isoformat(),
+             "source_msg_id": src, "on": today.isoformat()})
+        if next_action:
+            deal["next_action"] = next_action
+            deal["facts"].append(
+                {"field": "next_action", "value": next_action,
+                 "source_msg_id": src, "on": today.isoformat()})
+        self.save()
+        what = deal.get("next_action") or "the next step"
+        note = (f"{what} for {person['name']} moved from "
+                f"{old_due or 'no due date'} to "
+                f"{new_due.isoformat()}; the digest now counts "
+                f"it from the new date")
+        return {"ok": True, "deal_id": deal_id,
+                "person": person["name"],
+                "due_date": new_due.isoformat(),
+                "was_due": old_due, "note": note}
+
     def timeline(self, query):
         """Per-person history: every sourced fact across their
         deals, grouped by message, oldest first. Facts recorded
@@ -3628,6 +3697,13 @@ def main(argv=None):
     dn.add_argument("--due-date", default=None,
                     help="replacement due date, YYYY-MM-DD, only if stated")
     dn.add_argument("--today", default=None)
+    rc = sub.add_parser("reschedule", help="move a deal's due date to a new promise date (unlike snooze, the date itself moves)")
+    rc.add_argument("--deal-id", required=True)
+    rc.add_argument("--due-date", required=True,
+                    help="new due date, YYYY-MM-DD, today or later")
+    rc.add_argument("--next-action", default=None,
+                    help="replacement next action, only if the owner stated one")
+    rc.add_argument("--today", default=None)
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
     tl.add_argument("--format", choices=["md", "json"], default="md")
@@ -3758,6 +3834,12 @@ def main(argv=None):
             result = store.done(a.deal_id, today=a.today,
                                 next_action=a.next_action,
                                 due_date=a.due_date)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "reschedule":
+            result = store.reschedule(a.deal_id, a.due_date,
+                                      today=a.today,
+                                      next_action=a.next_action)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":

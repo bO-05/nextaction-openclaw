@@ -211,7 +211,11 @@ unchanged, and a new message about it wakes it early. When the
 owner says done, sent, or finished with no new promise, run
 `done` and do not invent a replacement date; pass
 `--next-action` and `--due-date` only when the owner stated them.
-When the owner asks what happened with a person, run `timeline`
+When the owner or the customer pushes a promise to a new date
+("Maya asked for Friday instead"), run `reschedule` with that
+date; the due date itself moves, so the digest stops counting
+it overdue. Snooze is only for parking a deal the owner does
+not want to see yet. When the owner asks what happened with a person, run `timeline`
 instead of reconstructing from memory; it groups sourced facts by
 message, oldest first, and names ambiguity instead of guessing.
 Deal ids are on search and timeline results.

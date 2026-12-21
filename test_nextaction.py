@@ -2230,3 +2230,46 @@ class TestWeekBarksLaneD(unittest.TestCase):
                       s.timeline_markdown("Omar"))
         # Older than a week: digest stops nagging, review window too.
         self.assertEqual(s.digest("2026-12-28")["recently_lost"], [])
+
+    def test_reschedule_moves_the_promise_not_just_the_nag(self):
+        s = self._maya()
+        self.assertEqual(len(s.digest("2026-12-21")["overdue"]), 1)
+        r = s.reschedule("d001", "2026-12-26", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["was_due"], "2026-12-18")
+        d = s.digest("2026-12-21")
+        self.assertEqual(d["overdue"], [])
+        self.assertEqual([x["person"] for x in d["due_soon"]],
+                         ["Maya Chen"])
+        self.assertEqual(d["due_soon"][0]["due_date"], "2026-12-26")
+        facts = [f for f in s.data["deals"][0]["facts"]
+                 if f["field"] == "due_date"]
+        self.assertEqual(facts[-1]["source_msg_id"],
+                         "owner:reschedule:2026-12-21")
+        s.undo()
+        self.assertEqual(len(s.digest("2026-12-21")["overdue"]), 1)
+
+    def test_reschedule_wakes_snooze_and_plain_errors(self):
+        s = self._maya()
+        s.snooze("d001", days=14, today="2026-12-21")
+        r = s.reschedule("d001", "2026-12-23", today="2026-12-21",
+                         next_action="Send revised quote")
+        self.assertTrue(r["ok"], r)
+        self.assertIsNone(s.data["deals"][0]["snoozed_until"])
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Send revised quote")
+        for bad in (s.reschedule("d999", "2026-12-23",
+                                 today="2026-12-21"),
+                    s.reschedule("d001", "2026-12-20",
+                                 today="2026-12-21"),
+                    s.reschedule("d001", "2026-12-23",
+                                 today="2026-12-21"),
+                    s.reschedule("d001", "next friday",
+                                 today="2026-12-21")):
+            self.assertFalse(bad["ok"])
+            self.assertIn("nothing was changed", bad["error"].lower())
+        lost = Store()
+        lost.apply_event({"source_msg_id": "m1", "person": "Omar",
+                          "stage": "lost"}, today="2026-12-20")
+        self.assertFalse(lost.reschedule(
+            "d001", "2026-12-26", today="2026-12-21")["ok"])

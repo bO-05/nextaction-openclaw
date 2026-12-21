@@ -769,7 +769,8 @@ function renderDeals(flashId){
         : '') +
       (d.stage !== "Lost" && (d.next || d.due)
         ? '<button type="button" class="btn secondary" data-act="done" data-id="' + d.id + '">Done ✓</button>' +
-          '<button type="button" class="btn secondary" data-act="snooze" data-id="' + d.id + '">Snooze 7d</button>'
+          '<button type="button" class="btn secondary" data-act="snooze" data-id="' + d.id + '">Snooze 7d</button>' +
+          '<button type="button" class="btn secondary" data-act="push" data-id="' + d.id + '">Push due 7d</button>'
         : '') +
       '<button type="button" class="btn secondary" data-act="timeline" data-id="' + d.id +
       '" aria-expanded="false">Timeline</button>' +
@@ -803,8 +804,9 @@ function renderDeals(flashId){
         $("intakeStatus").textContent =
           d.person + " is now " + d.stage + ". Undo is in the intake panel.";
         renderAll(d.id);
-      } else if (act === "done" || act === "snooze"){
-        snapshot((act === "done" ? "done " : "snooze ") + d.person);
+      } else if (act === "done" || act === "snooze" || act === "push"){
+        snapshot((act === "done" ? "done " : act === "push"
+          ? "reschedule " : "snooze ") + d.person);
         d.history = d.history || [];
         if (act === "done"){
           var finished = d.next;
@@ -816,6 +818,20 @@ function renderDeals(flashId){
           $("intakeStatus").textContent = "Done: " + finished +
             " for " + d.person + " is finished. No new date was " +
             "invented; the deal shows under no due date.";
+        } else if (act === "push"){
+          var base = (d.due && d.due > TODAY) ? d.due : TODAY;
+          var nd = new Date(base + "T00:00:00Z");
+          nd.setUTCDate(nd.getUTCDate() + 7);
+          var was = d.due;
+          d.due = nd.toISOString().slice(0, 10);
+          d.snoozedUntil = null;
+          d.lastTouch = TODAY; d.src = "owner:reschedule";
+          d.history.push({on:TODAY, src:"owner:reschedule",
+            text:"due date moved from " + (was || "no due date") +
+              " to " + d.due});
+          $("intakeStatus").textContent = (d.next || "Next step") +
+            " for " + d.person + " moved to " + d.due +
+            ". The digest counts it from the new date.";
         } else {
           d.snoozedUntil = "2026-12-27";
           d.history.push({on:TODAY, src:"owner:snooze",
