@@ -113,26 +113,35 @@
     /* money at a glance: totals strip joins the first screen, one
        compact ledger row right under the chat proof, before the pitch.
        It used to sit below the whole hero (1041px on a 390x844 phone). */
-    header.top{display:flex;flex-direction:column;gap:14px}
+    header.top{display:flex;flex-direction:column;gap:10px}
     .hero{display:contents}
     header.top .brandrow{order:0}
-    header.top .scene{order:1}
+    header.top .scene{order:1;font-size:18px;line-height:1.35}
     header.top .phone{order:2}
     header.top .totals{order:3;margin-top:0;grid-template-columns:repeat(4,1fr)}
-    header.top .tagline{order:4}
-    header.top .cta-row{order:5}
+    /* one obvious next action in thumb reach: the primary CTA joins the
+       first screen right under the money strip; the pitch tagline moves
+       below it (scene + chat already showed the mission), and the ghost
+       CTA is dropped on mobile because the morning list is already on
+       screen inside the phone. Desktop keeps both CTAs. */
+    header.top .cta-row{order:4;margin-top:0}
+    header.top .cta.ghost{display:none}
+    header.top .tagline{order:5}
     header.top .truth{order:7;margin-top:0}
-    .totals .total{padding:8px 8px 9px;border-left:1px solid var(--rule)}
+    .totals .total{padding:6px 8px 7px;border-left:1px solid var(--rule)}
     .totals .total:first-child{border-left:none;padding-left:2px}
     .totals .total:nth-child(even){padding-left:8px}
     .totals .total .label{font-size:10px;letter-spacing:.08em;white-space:nowrap}
     .totals .total .value{font-size:15px;white-space:nowrap}
     .totals .total .sub{display:none}
     .totals #tOverdueCell .sub{display:block;font-size:11px;line-height:1.35}
-    .wrap{padding-top:14px}
-    .phone{padding:13px}
-    .bubble{font-size:14.5px;margin-bottom:8px}
-    .digest-card{margin-top:10px;padding:12px 14px}
+    .wrap{padding-top:12px}
+    .phone{padding:12px}
+    .bubble{font-size:14.5px;margin-bottom:7px}
+    .digest-card{margin-top:8px;padding:10px 13px}
+    .digest-card .dc-needs{font-size:17px;margin:4px 0 6px}
+    .digest-card li{margin:4px 0}
+    .digest-card .dc-foot{margin-top:7px;padding-top:6px}
   }
 
   /* ---------- layout ---------- */
