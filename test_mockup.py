@@ -1,0 +1,47 @@
+import pathlib
+import unittest
+
+
+class TestMockupProfessionalFloor(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (pathlib.Path(__file__).parent / "mockup" / "index.html").read_text()
+
+    def test_landmarks_and_focus_management(self):
+        for needle in [
+            'class="skip" href="#main"',
+            '<main id="main" tabindex="-1">',
+            'aria-controls="tl-',
+            'expandedTimelines',
+            'restoreAct',
+            'moveFocus',
+            'focusStatus("intakeStatus")',
+            'aria-current',
+        ]:
+            self.assertIn(needle, self.html)
+
+    def test_human_surfaces_and_coherent_hero(self):
+        for needle in [
+            "Needs you: 3 overdue, 2 due today.",
+            "Book demo call</strong> — Jonah Park, $6,800",
+            "Nothing is snoozed",
+            "Decide the next step",
+            "fmtDate(d.due)",
+        ]:
+            self.assertIn(needle, self.html)
+        for robot in ["stage=<b>", "amount=<b>", "Clear: \" + clear.join"]:
+            self.assertNotIn(robot, self.html)
+
+    def test_accessibility_floor(self):
+        for needle in [
+            "@media (forced-colors:active)",
+            "@media (prefers-reduced-motion:reduce)",
+            "min-height:48px",
+            "outline:3px solid var(--focus)",
+        ]:
+            self.assertIn(needle, self.html)
+        self.assertNotIn("article.deal.closed{opacity:.72}", self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()

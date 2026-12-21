@@ -30,6 +30,11 @@
       var(--paper);
   }
   .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+  .skip{position:absolute;left:16px;top:-64px;z-index:50;background:var(--ink);color:var(--paper);
+    padding:12px 16px;border-radius:0 0 4px 4px;font-weight:700}
+  .skip:focus{top:0}
+  [tabindex="-1"]:focus{outline:none}
+  [tabindex="-1"]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
   button{font:inherit;cursor:pointer;min-height:48px}
   button:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{
     outline:3px solid var(--focus);outline-offset:2px}
@@ -131,7 +136,7 @@
     .totals .total{padding:6px 8px 7px;border-left:1px solid var(--rule)}
     .totals .total:first-child{border-left:none;padding-left:2px}
     .totals .total:nth-child(even){padding-left:8px}
-    .totals .total .label{font-size:10px;letter-spacing:.08em;white-space:nowrap}
+    .totals .total .label{font-size:11px;letter-spacing:.05em;white-space:nowrap}
     .totals .total .value{font-size:15px;white-space:nowrap}
     .totals .total .sub{display:none}
     .totals #tOverdueCell .sub{display:block;font-size:11px;line-height:1.35}
@@ -169,7 +174,7 @@
   .btn.secondary{background:transparent;color:var(--ink)}
   .btn.secondary:hover{background:var(--paper-2)}
   .btn.danger{background:transparent;color:var(--red-ink);border-color:var(--red)}
-  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled{opacity:.68;cursor:not-allowed}
   .status{font-size:14px;color:var(--muted);margin:10px 0 0;min-height:1.5em}
 
   /* clarification */
@@ -218,7 +223,7 @@
   article.deal{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:16px 18px;
     box-shadow:2px 3px 0 rgba(90,75,45,.14)}
   article.deal.selected{border-color:var(--ink);box-shadow:3px 4px 0 rgba(90,75,45,.28)}
-  article.deal.closed{opacity:.72}
+  article.deal.closed{background:var(--paper-2);border-style:dashed}
   .deal-top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}
   .deal h3{font-size:19px}
   .deal .company{color:var(--muted);font-size:14px}
@@ -270,6 +275,8 @@
   nav.sections a{display:flex;align-items:center;min-height:48px;padding:6px 12px;white-space:nowrap;
     color:var(--ink);text-decoration:none;font-weight:600;border:1px solid transparent;border-radius:4px}
   nav.sections a:hover{border-color:var(--rule);background:var(--paper-2)}
+  nav.sections a[aria-current="true"]{background:var(--ink);color:var(--paper)}
+  nav.sections a[aria-current="true"] .no{color:var(--paper)}
   nav.sections a .no{font-family:var(--mono);font-size:12px;color:var(--red-ink);margin-right:6px}
   nav.sections .spacer{flex:1;min-width:8px}
   #resetBtn{min-height:48px;white-space:nowrap}
@@ -291,6 +298,14 @@
     h1{font-size:28px}
     .total .value{font-size:22px}
   }
+  @media (forced-colors:active){
+    body,.phone,.digest-card,section.panel,article.deal,.bubble,.btn,.cta{background:Canvas;color:CanvasText}
+    .phone,section.panel,article.deal,.question{border:1px solid CanvasText;box-shadow:none}
+    .cta.primary,.btn,.stage-step.now{background:ButtonFace;color:ButtonText;border:1px solid ButtonText}
+    .sim-badge,.stamp{border-color:CanvasText;color:CanvasText;transform:none}
+    a{color:LinkText} button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:Highlight}
+  }
+  @media print{nav.sections,.cta-row,#resetBtn{display:none}.wrap{max-width:none}body{background:#fff}}
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
     .sim-badge,.stamp{transform:none}
@@ -298,6 +313,7 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the working mockup</a>
 <div class="wrap">
 
   <header class="top">
@@ -307,8 +323,9 @@
     </div>
     <div class="hero">
       <div class="hero-copy">
-        <p class="scene">Tuesday 9:40 pm. "Budget approved, send the revised quote by Thursday."
-          You reply "Sure" and close the chat. Thursday comes, <b>the quote never went out</b>.</p>
+        <p class="scene">Tuesday 9:40 pm. Jonah Park says, "Book the demo call for Thursday.
+          Budget is $6,800." You reply "Sure" and close the chat. Sunday comes,
+          <b>the call was never booked</b>.</p>
         <p class="tagline">Forward that message to OpenClaw instead. It becomes a sourced deal record,
           and every morning one list tells you who to follow up, what you promised, and what is overdue.
           Drafts wait for your approval. The agent never sends.</p>
@@ -318,24 +335,24 @@
         </div>
         <p class="trustline">No CRM form · one local file · every fact sourced · uncertainty asked, never guessed</p>
       </div>
-      <div class="phone" aria-label="Example chat: a forwarded customer message becomes the morning list">
+      <div class="phone" role="group" aria-label="Example chat: a forwarded customer message becomes the morning list">
         <div class="ph-head"><span>OpenClaw chat</span><span>example</span></div>
-        <p class="bubble cust">Budget approved, but can we move the call to Thursday?
-          Send the revised quote before then.<span class="when">Maya Chen · Tue 21:40</span></p>
+        <p class="bubble cust">Book the demo call for Thursday. Budget is $6,800.
+          <span class="when">Jonah Park · Tue 21:40</span></p>
         <p class="bubble me">Forwarded to NextAction ✓<span class="when">you · Tue 21:41</span></p>
         <div class="digest-card">
-          <div class="dc-title">Morning list · Thu 08:00</div>
-          <p class="dc-needs">Needs you: 1 overdue, 1 due today.</p>
+          <div class="dc-title">Morning list · Sun 08:00</div>
+          <p class="dc-needs">Needs you: 3 overdue, 2 due today.</p>
           <ol>
-            <li><strong>Send revised quote</strong> — Maya Chen, $12,000 <span class="late">due today</span></li>
             <li><strong>Book demo call</strong> — Jonah Park, $6,800 <span class="late">3d overdue</span></li>
+            <li><strong>Send proposal</strong> — Maya Chen, $9,500 <span class="late">2d overdue</span></li>
           </ol>
-          <p class="dc-foot">Draft for Maya is ready below. You approve it, you send it.</p>
+          <p class="dc-foot">Start with Jonah. A draft waits below; you approve it, you send it.</p>
         </div>
       </div>
     </div>
 
-    <div class="totals" aria-label="Pipeline totals, recomputed from the mock state">
+    <div class="totals" role="group" aria-label="Pipeline totals, recomputed from the mock state">
       <div class="total"><div class="label">Open</div>
         <div class="value" id="tOpen">$0</div><div class="sub" id="tOpenSub"></div></div>
       <div class="total"><div class="label">Won</div>
@@ -358,11 +375,12 @@
     <a href="#sec-draft"><span class="no">5</span>Draft</a>
   </nav>
 
+  <main id="main" tabindex="-1">
   <div class="grid">
     <div class="col">
 
       <section class="panel" id="sec-intake" aria-labelledby="h-intake">
-        <h2 id="h-intake"><span class="no">1</span>Chat intake</h2>
+        <h2 id="h-intake" tabindex="-1"><span class="no">1</span>Chat intake</h2>
         <p class="hint">Pick a forwarded message, or type your own messy update, then extract.
           The structured event lands in the ledger with its source id and the deal card updates.</p>
         <div class="presets" id="presets"></div>
@@ -371,7 +389,7 @@
         <div class="row">
           <button class="btn" id="extractBtn" type="button">Extract → ledger</button><span class="hint" style="align-self:center;margin:0">Ctrl+Enter</span>
         </div>
-        <p class="status" id="intakeStatus" role="status" aria-live="polite"></p>
+        <p class="status" id="intakeStatus" role="status" aria-live="polite" tabindex="-1"></p>
         <div class="row">
           <button class="btn secondary" id="undoBtn" type="button" disabled>Undo last change</button>
         </div>
@@ -387,7 +405,7 @@
       </section>
 
       <section class="panel" id="sec-ledger" aria-labelledby="h-ledger">
-        <h2 id="h-ledger"><span class="no">2</span>Ledger of extracted events</h2>
+        <h2 id="h-ledger" tabindex="-1"><span class="no">2</span>Ledger of extracted events</h2>
         <p class="hint">Newest first. The red stamp is the source message id every fact points back to.</p>
         <ol class="ledger" id="ledger"></ol>
         <p class="empty" id="ledgerEmpty">No events yet this session. Extract a message above and it is entered here.</p>
@@ -397,7 +415,7 @@
     <div class="col">
 
       <section class="panel" id="sec-digest" aria-labelledby="h-queue">
-        <h2 id="h-queue"><span class="no">3</span>Morning digest — Sun 20 Dec 2026</h2>
+        <h2 id="h-queue" tabindex="-1"><span class="no">3</span>Morning digest — Sun 20 Dec 2026</h2>
         <p class="needs" id="needsLine" role="status"></p>
         <p class="hint">Overdue first, then due today, then stale deals nobody touched,
           then deals with no due date. Tap an item to open its deal.</p>
@@ -406,7 +424,7 @@
       </section>
 
       <section id="sec-deals" aria-labelledby="h-deals">
-        <h2 id="h-deals" style="font-size:21px;margin-bottom:12px">
+        <h2 id="h-deals" tabindex="-1" style="font-size:21px;margin-bottom:12px">
           <span class="mono" style="font-size:13px;color:var(--red-ink);margin-right:8px">4</span>Deals</h2>
         <div class="searchrow">
           <input id="searchInput" type="search" placeholder="Search name, company, deal…"
@@ -418,7 +436,7 @@
       </section>
 
       <section class="panel" id="sec-draft" aria-labelledby="h-draft">
-        <h2 id="h-draft"><span class="no">5</span>Draft follow-up — approval-gated</h2>
+        <h2 id="h-draft" tabindex="-1"><span class="no">5</span>Draft follow-up — approval-gated</h2>
         <p class="draft-for">Draft for <strong id="draftFor">—</strong>. Generate it, edit it, then decide.
           The agent never sends; approval only queues it for you.</p>
         <div class="row" style="margin-top:0;margin-bottom:12px">
@@ -431,9 +449,9 @@
           <button class="btn" id="approveBtn" type="button" disabled>Approve</button>
           <button class="btn danger" id="rejectBtn" type="button" disabled>Reject</button>
         </div>
-        <p class="draft-state" id="draftState" role="status" aria-live="polite"></p>
+        <p class="draft-state" id="draftState" role="status" aria-live="polite" tabindex="-1"></p>
         <div class="outbox" id="outboxBox">
-          <h3>Outbox — approved, waiting for you to send</h3>
+          <h3 id="outboxHeading" tabindex="-1">Outbox — approved, waiting for you to send</h3>
           <p class="hint" id="outboxEmpty" style="margin-top:6px">Nothing approved yet. Approved drafts land here with a copy button; regenerating or rejecting a new draft never deletes them.</p>
           <div id="outbox"></div>
         </div>
@@ -443,6 +461,7 @@
 
     </div>
   </div>
+  </main>
 
   <footer>
     NextAction mockup. Simulated data throughout: invented people, invented amounts, a fixed
@@ -567,6 +586,7 @@ function resetMock(){
   $("intakeStatus").textContent = "Mock data reset to the starting ledger.";
   renderAll(null);
   saveState();
+  focusStatus("intakeStatus");
 }
 function showQuestion(q){
   var btns = $("questionBtns"); btns.innerHTML = "";
@@ -636,13 +656,20 @@ function daysLate(due){
   var ms = Date.parse(TODAY + "T00:00:00Z") - Date.parse(due + "T00:00:00Z");
   return Math.round(ms / 86400000);
 }
+var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDate(iso){
+  if (!iso) return "no due date";
+  var p = String(iso).split("-");
+  return p.length === 3 ? Number(p[2]) + " " + MONTHS[Number(p[1]) - 1] : iso;
+}
+function focusStatus(id){ var el = $(id); if (el) el.focus({preventScroll:true}); }
 function dueLabel(d){
   if (!d.due) return "no due date";
   var late = daysLate(d.due);
   if (!isOpen(d)) return d.stage.toLowerCase();
   if (late > 0) return late + (late === 1 ? " day" : " days") + " overdue";
   if (late === 0) return "due today";
-  return "due " + d.due.slice(5);
+  return "due " + fmtDate(d.due);
 }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
@@ -716,46 +743,63 @@ function digestSections(){
       function(d){ return "last touch " + daysLate(d.lastTouch) + "d ago"; }],
     ["No due date", unsched, function(){ return "no due date"; }],
     ["Won, follow through", wonFollow,
-      function(d){ return "due " + d.due.slice(5); }],
+      function(d){ return "due " + fmtDate(d.due); }],
     ["Snoozed", snoozed,
-      function(d){ return "back " + d.snoozedUntil.slice(5); }],
+      function(d){ return "back " + fmtDate(d.snoozedUntil); }],
     ["Recently lost", recentlyLost,
       function(d){ return d.lostReason ? "lost: " + d.lostReason : "lost"; }]
   ];
 }
 function renderDigest(){
   var box = $("digest"); box.innerHTML = "";
-  var clear = [], need = 0, rank = 0;
+  var clear = [], rank = 0, nOverdue = 0, nDueToday = 0;
   digestSections().forEach(function(sec){
     var title = sec[0], items = sec[1], note = sec[2];
-    if (title === "Overdue" || title === "Due today") need += items.length;
+    if (title === "Overdue") nOverdue = items.length;
+    if (title === "Due today") nDueToday = items.length;
     if (!items.length){ clear.push(title.toLowerCase()); return; }
     var wrap = document.createElement("div");
     wrap.className = "digest-sec";
     wrap.innerHTML = "<h3>" + esc(title) + " (" + items.length + ")</h3>";
     var ol = document.createElement("ol"); ol.className = "queue";
+    var actionable = ["Overdue","Due today","Stale, no touch in 14+ days","No due date"].indexOf(title) !== -1;
     items.forEach(function(d){
-      rank++;
+      if (actionable) rank++;
+      var action = d.next || (d.stage === "Lost" ? "Lost deal" :
+        d.stage === "Won" ? "Decide the follow-through" : "Decide the next step");
       var li = document.createElement("li");
       var btn = document.createElement("button");
       btn.type = "button"; btn.className = "q-item";
-      btn.setAttribute("aria-label", "Open deal for " + d.person + ": " + d.next + ", " + note(d));
+      btn.setAttribute("aria-label", "Open deal for " + d.person + ": " + action + ", " + note(d));
       btn.innerHTML =
-        '<span class="rank" aria-hidden="true">' + rank + '</span>' +
-        '<span class="q-main"><span class="act">' + esc(d.next) + '</span>' +
+        '<span class="rank" aria-hidden="true">' + (actionable ? rank : "—") + '</span>' +
+        '<span class="q-main"><span class="act">' + esc(action) + '</span>' +
         '<span class="who">' + esc(d.person) + ' · ' + esc(d.company) + ' · ' + esc(d.title) +
         ' · <span class="mono">' + (d.amount === null ? "amount ?" : dealMoney(d)) + '</span></span></span>' +
         '<span class="due ' + (d.due && daysLate(d.due) > 0 ? "over" : "today") + '">' + note(d) + '</span>';
-      btn.addEventListener("click", function(){ openDeal(d.id, true); });
+      btn.addEventListener("click", function(){ openDeal(d.id, true, true); });
       li.appendChild(btn); ol.appendChild(li);
     });
     wrap.appendChild(ol); box.appendChild(wrap);
   });
   var q = pendingQuestion ? 1 : 0;
-  $("needsLine").textContent = (need || q)
-    ? "Needs you: " + need + " due or overdue" + (q ? ", 1 question waiting" : "") + "."
+  var needs = [];
+  if (nOverdue) needs.push(nOverdue + " overdue");
+  if (nDueToday) needs.push(nDueToday + " due today");
+  if (q) needs.push("1 question waiting");
+  $("needsLine").textContent = needs.length
+    ? "Needs you: " + needs.join(", ") + "."
     : "Nothing needs you today.";
-  $("clearLine").textContent = clear.length ? "Clear: " + clear.join(", ") + "." : "";
+  var clearWords = {
+    "overdue":"Nothing is overdue", "due today":"Nothing is due today",
+    "stale, no touch in 14+ days":"No deal has gone stale",
+    "no due date":"Every open deal has a due date",
+    "won, follow through":"No won deal needs follow-through",
+    "snoozed":"Nothing is snoozed", "recently lost":"Nothing was lost recently"
+  };
+  $("clearLine").textContent = clear.length
+    ? clear.map(function(c){ return clearWords[c] || c; }).join(". ") + "."
+    : "";
   var names = deals.filter(isOpen).map(function(d){ return d.person; });
   $("rosterStrip").innerHTML = "<b>ROSTER → EXTRACTION</b> known contacts passed with " +
     "each message so short forms resolve: " + esc(names.join(", ")) +
@@ -764,32 +808,42 @@ function renderDigest(){
 
 function stageLine(d){
   if (d.stage === "Lost")
-    return '<span class="stage-step lost-now">Lost</span>';
+    return '<span role="listitem" aria-current="step" class="stage-step lost-now">Lost</span>';
   var now = STAGES.indexOf(d.stage);
   return STAGES.map(function(s, i){
     var cls = i < now ? "done" : (i === now ? "now" : "");
-    return '<span class="stage-step ' + cls + '">' + s + '</span>';
+    return '<span role="listitem" class="stage-step ' + cls + '"' +
+      (i === now ? ' aria-current="step"' : '') + '>' + s + '</span>';
   }).join("");
 }
 
+var expandedTimelines = {};
 function renderDeals(flashId){
-  var box = $("deals"); box.innerHTML = "";
+  var box = $("deals");
+  var active = document.activeElement;
+  var restoreAct = active && box.contains(active) ? active.getAttribute("data-act") : null;
+  var restoreId = active && box.contains(active) ? active.getAttribute("data-id") : null;
+  box.innerHTML = "";
   var shown = deals.filter(function(d){
     if (!searchQuery) return true;
-    var hay = (d.person + " " + d.company + " " + d.title + " " + d.next).toLowerCase();
+    var hay = (d.person + " " + (d.alias || "") + " " + d.company + " " + d.title + " " +
+      d.next + " " + d.stage + " " + (d.amount === null ? "amount unknown" : d.amount) + " " +
+      (d.lostReason || "") + " " + fmtDate(d.due) + " " + d.src).toLowerCase();
     return searchQuery.toLowerCase().split(/\s+/).every(function(w){
       return hay.split(/[^a-z0-9]+/).some(function(tok){ return tok.indexOf(w) === 0; });
     });
   });
   $("searchStatus").textContent = searchQuery
     ? shown.length + (shown.length === 1 ? " matching deal" : " matching deals") +
-      " “" + searchQuery + "”." + (shown.length ? "" : " Try part of a name or company.")
+      " “" + searchQuery + "”." + (shown.length ? "" : " Try part of a name, company, stage, amount, or reason.")
     : "";
   shown.forEach(function(d){
     var art = document.createElement("article");
     art.className = "deal" + (d.id === selectedId ? " selected" : "") +
       (isOpen(d) ? "" : " closed") + (d.id === flashId ? " flash" : "");
     art.id = "deal-" + d.id;
+    art.tabIndex = -1;
+    art.setAttribute("aria-label", d.person + ", " + d.title + ", " + d.stage);
     var canAdvance = isOpen(d);
     var nextStage = canAdvance ? STAGES[STAGES.indexOf(d.stage) + 1] : null;
     art.innerHTML =
@@ -799,20 +853,21 @@ function renderDeals(flashId){
       ' · <span class="mono">' + d.id + '</span></div></div>' +
       '<div class="amount' + (d.amount === null ? " none" : "") + '">' +
       (d.amount === null ? "amount ?" : dealMoney(d)) + '</div></div>' +
-      '<div class="stage-line" aria-label="Stage: ' + esc(d.stage) + '">' + stageLine(d) + '</div>' +
+      '<div class="stage-line" role="list" aria-label="Stage: ' + esc(d.stage) + '">' + stageLine(d) + '</div>' +
       '<p class="deal-meta"><strong>Next:</strong> ' + esc(d.next) +
       ' — <span class="' + (isOpen(d) && d.due && daysLate(d.due) > 0 ? "due over" : "") + '">' +
-      dueLabel(d) + '</span>' + (d.due ? ' <span class="mono">(' + d.due + ')</span>' : '') +
-      ' · last touch ' + d.lastTouch + '<br>' +
-      'Last fact sourced from <span class="src">' + esc(d.src) + '</span>' +
+      dueLabel(d) + '</span>' +
+      ' · last touch ' + fmtDate(d.lastTouch) + '<br>' +
+      'Last fact from <span class="src">' + esc(d.src) + '</span>' +
       (d.snoozedUntil && d.snoozedUntil > TODAY
-        ? '<br>Snoozed until ' + d.snoozedUntil + ' — parked, resurfaces then.' : '') +
+        ? '<br>Snoozed until ' + fmtDate(d.snoozedUntil) + ' — parked, resurfaces then.' : '') +
       (d.stage === "Lost" && d.lostReason
         ? '<br>Lost because: ' + esc(d.lostReason) : '') + '</p>' +
-      '<div class="timeline" id="tl-' + d.id + '" hidden><strong>Timeline</strong><ul>' +
+      '<div class="timeline" id="tl-' + d.id + '"' + (expandedTimelines[d.id] ? '' : ' hidden') +
+      '><strong>Timeline</strong><ul>' +
       (d.history || []).map(function(h){
-        return '<li>' + esc(h.on) + ' · ' + esc(h.text) +
-          ' <span class="src">src ' + esc(h.src) + '</span></li>'; }).join("") +
+        return '<li>' + fmtDate(h.on) + ' · ' + esc(h.text) +
+          ' <span class="src">from ' + esc(h.src) + '</span></li>'; }).join("") +
       '</ul></div>' +
       '<div class="deal-actions">' +
       (canAdvance
@@ -830,7 +885,8 @@ function renderDeals(flashId){
           '<button type="button" class="btn secondary" data-act="push" data-id="' + d.id + '">Push due 7d</button>'
         : '') +
       '<button type="button" class="btn secondary" data-act="timeline" data-id="' + d.id +
-      '" aria-expanded="false">Timeline</button>' +
+      '" aria-controls="tl-' + d.id + '" aria-expanded="' +
+      String(!!expandedTimelines[d.id]) + '">Timeline</button>' +
       '</div>';
     box.appendChild(art);
   });
@@ -884,15 +940,15 @@ function renderDeals(flashId){
           d.snoozedUntil = null;
           d.lastTouch = TODAY; d.src = "owner:reschedule";
           d.history.push({on:TODAY, src:"owner:reschedule",
-            text:"due date moved from " + (was || "no due date") +
-              " to " + d.due});
+            text:"due date moved from " + (was ? fmtDate(was) : "no due date") +
+              " to " + fmtDate(d.due)});
           $("intakeStatus").textContent = (d.next || "Next step") +
-            " for " + d.person + " moved to " + d.due +
+            " for " + d.person + " moved to " + fmtDate(d.due) +
             ". The digest counts it from the new date.";
         } else {
           d.snoozedUntil = "2026-12-27";
           d.history.push({on:TODAY, src:"owner:snooze",
-            text:"snoozed until 2026-12-27"});
+            text:"snoozed until 27 Dec"});
           d.src = "owner:snooze";
           $("intakeStatus").textContent = d.person +
             " is parked until 2026-12-27 and resurfaces then " +
@@ -902,13 +958,21 @@ function renderDeals(flashId){
       } else if (act === "timeline"){
         var tl = $("tl-" + d.id);
         tl.hidden = !tl.hidden;
+        expandedTimelines[d.id] = !tl.hidden;
         btn.setAttribute("aria-expanded", String(!tl.hidden));
       } else if (act === "select"){
         openDeal(d.id, false);
-        $("draftText").focus();
+        $("sec-draft").scrollIntoView({behavior:"smooth", block:"start"});
+        $("genDraftBtn").focus({preventScroll:true});
       }
     });
   });
+  if (restoreAct && restoreId){
+    var again = box.querySelector('[data-act="' + restoreAct + '"][data-id="' + restoreId + '"]');
+    var card = $("deal-" + restoreId);
+    if (again) again.focus({preventScroll:true});
+    else if (card) card.focus({preventScroll:true});
+  }
   var sel = dealById(selectedId);
   $("draftFor").textContent = sel ? sel.person + " · " + sel.title : "—";
 }
@@ -918,13 +982,14 @@ function renderAll(flashId){
   saveState();
 }
 
-function openDeal(id, scroll){
+function openDeal(id, scroll, moveFocus){
   selectedId = id;
   renderDeals(null);
   var el = $("deal-" + id);
   if (el){
     el.classList.add("flash");
     if (scroll) el.scrollIntoView({behavior:"smooth", block:"center"});
+    if (moveFocus) el.focus({preventScroll:true});
   }
 }
 
@@ -938,8 +1003,10 @@ function logEvent(d, srcId, quote, note){
     '<span class="folio">№' + folioSeq + '</span>' +
     '<div class="entry-head"><span class="person">' + esc(d.person) + '</span>' +
     '<span class="stamp">src ' + esc(srcId) + '</span></div>' +
-    '<div class="fields">stage=<b>' + esc(d.stage.toLowerCase()) + '</b> · amount=<b>' + dealMoney(d) +
-    '</b> · next=<b>' + esc(d.next) + '</b> · due=<b>' + d.due + '</b></div>' +
+    '<div class="fields"><b>' + esc(d.stage) + '</b> · <b>' +
+    (d.amount === null ? "amount unknown" : dealMoney(d)) + '</b> · ' +
+    esc(d.next || "decide the next step") + ' · ' +
+    (d.due ? "due " + fmtDate(d.due) : "no due date") + '</div>' +
     '<div class="quote">“' + esc(quote) + '”</div>' +
     (note ? '<div class="quote" style="font-style:normal">' + esc(note) + '</div>' : "");
   var ol = $("ledger");
@@ -1049,6 +1116,7 @@ function undoLast(){
     ? "Undo: " + undoStack[undoStack.length-1].label : "Undo last change";
   $("intakeStatus").textContent = "Undid: " + s.label + ". Totals recomputed.";
   renderAll(null);
+  if ($("undoBtn").disabled) focusStatus("intakeStatus");
 }
 function extract(){
   var text = $("msgInput").value.trim();
@@ -1089,6 +1157,7 @@ function extract(){
     $("msgInput").value = ""; delete $("msgInput").dataset.preset;
     renderDigest();
     $("questionBox").scrollIntoView({behavior:"smooth", block:"nearest"});
+    btns.querySelector("button").focus({preventScroll:true});
     saveState();
     return;
   }
@@ -1133,6 +1202,7 @@ function extract(){
     extractedTexts[text] = srcId;
     $("msgInput").value = ""; delete $("msgInput").dataset.preset;
     renderAll(d.id);
+    focusStatus("intakeStatus");
     return;
   }
 
@@ -1174,6 +1244,7 @@ function extract(){
        "; no amount found, so none was invented."));
     $("intakeStatus").textContent = "Entered as " + srcId + " on " + td.person + "’s deal.";
     renderAll(td.id);
+    focusStatus("intakeStatus");
   } else {
     var n = deals.length + 1;
     var nd2 = {id:"D" + String(n).padStart(2, "0"),
@@ -1190,8 +1261,9 @@ function extract(){
       (parsed.amount !== null ? "; amount read as " + money(parsed.amount, parsed.currency) + "." : "."));
     $("intakeStatus").textContent =
       "Entered as " + srcId + ". " + nd2.person + " opened at the bottom of Deals" +
-      (parsed.due ? ", due " + parsed.due + "." : ".");
+      (parsed.due ? ", due " + fmtDate(parsed.due) + "." : ".");
     renderAll(nd2.id);
+    focusStatus("intakeStatus");
   }
 }
 function resolveSurname(answer){
@@ -1216,6 +1288,8 @@ function resolveSurname(answer){
     $("reopenQuestionBtn").hidden = false;
   }
   renderAll(d.id);
+  if (answer === "Skip for now") $("reopenQuestionBtn").focus({preventScroll:true});
+  else focusStatus("intakeStatus");
 }
 function resolveQuestion(dealId){
   if (!pendingQuestion) return;
@@ -1237,6 +1311,7 @@ function resolveQuestion(dealId){
     "Resolved. " + money(9500) + " entered on " + d.person + "’s deal; totals recomputed.";
   pendingQuestion = null;
   renderAll(d.id);
+  focusStatus("intakeStatus");
 }
 
 /* ---------- draft ---------- */
@@ -1256,7 +1331,7 @@ function generateDraft(){
   $("rejectBtn").disabled = false;
   $("draftFacts").textContent = "Built from stored facts: " + d.person + ", " + d.title +
     (d.amount !== null ? ", " + dealMoney(d) : ", amount not set") +
-    ", next: " + d.next + (d.due ? ", due " + d.due : ", no due date") +
+    ", next: " + d.next + (d.due ? ", due " + fmtDate(d.due) : ", no due date") +
     " · source " + d.src + ".";
   $("draftState").innerHTML =
     "Draft ready for <strong>" + esc(d.person) + "</strong>. Edit freely — nothing has been sent.";
@@ -1302,6 +1377,7 @@ function renderOutbox(){
       $("draftState").textContent =
         "Removed from the outbox. The agent sent nothing; you did.";
       renderOutbox(); saveState();
+      focusStatus("draftState");
     });
     row.appendChild(copy); row.appendChild(sent);
     div.appendChild(row);
@@ -1328,6 +1404,7 @@ function approveDraft(){
     'with a copy button. The agent does not send; you send it yourself.';
   renderOutbox();
   saveState();
+  $("outboxHeading").focus({preventScroll:true});
 }
 function rejectDraft(){
   $("draftText").value = "";
@@ -1337,6 +1414,7 @@ function rejectDraft(){
     '<span class="no">Rejected.</span> This draft was discarded. ' +
     'Nothing was sent, and anything already in your outbox stays there.';
   saveState();
+  $("genDraftBtn").focus({preventScroll:true});
 }
 
 /* ---------- wire up ---------- */
@@ -1371,10 +1449,37 @@ $("reopenQuestionBtn").addEventListener("click", function(){
   showQuestion(pendingQuestion);
   $("reopenQuestionBtn").hidden = true;
   $("questionBox").scrollIntoView({behavior:"smooth", block:"nearest"});
+  var first = $("questionBtns").querySelector("button");
+  if (first) first.focus({preventScroll:true});
 });
 $("searchInput").addEventListener("input", function(){
   searchQuery = this.value.trim(); renderDeals(null); saveState();
 });
+document.querySelectorAll('a[href^="#sec-"]').forEach(function(a){
+  a.addEventListener("click", function(){
+    var target = document.querySelector(a.getAttribute("href"));
+    var heading = target && target.querySelector("h2");
+    if (heading) setTimeout(function(){ heading.focus({preventScroll:true}); }, 450);
+  });
+});
+if ("IntersectionObserver" in window){
+  var navLinks = {};
+  document.querySelectorAll("nav.sections a").forEach(function(a){
+    navLinks[a.getAttribute("href").slice(1)] = a;
+  });
+  var sectionObserver = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if (!e.isIntersecting) return;
+      Object.keys(navLinks).forEach(function(k){
+        navLinks[k].removeAttribute("aria-current");
+      });
+      if (navLinks[e.target.id]) navLinks[e.target.id].setAttribute("aria-current", "true");
+    });
+  }, {rootMargin:"-20% 0px -65% 0px"});
+  ["sec-intake","sec-ledger","sec-digest","sec-deals","sec-draft"].forEach(function(id){
+    var el = $(id); if (el) sectionObserver.observe(el);
+  });
+}
 $("searchClear").addEventListener("click", function(){
   searchQuery = ""; $("searchInput").value = ""; renderDeals(null); saveState();
   $("searchInput").focus();
