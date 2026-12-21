@@ -10,7 +10,7 @@ Built for the Workshop Wonders track of the OpenClaw Challenge Round 2, starting
 
 **See it in one minute:** open [mockup/index.html](mockup/index.html) in a browser. Simulated data, labelled on the page. Forward a preset message, answer the one question, read the morning digest, search, undo, approve a draft. Nothing sends.
 
-**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 93 of 93, scorer tests 4 of 4.
+**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 107 of 107, scorer tests 4 of 4.
 
 ## Why
 
@@ -60,6 +60,37 @@ openclaw cron add --name nextaction-morning-digest --cron "0 8 * * *" \
 
 Cron runs via the Gateway, so the Gateway must be configured and running for the job to fire. Do not add `--no-deliver` to this job; that suppresses delivery of the queue. Confirm the delivery route and that the first run arrived.
 
+## Switching from HubSpot, Salesforce, or a spreadsheet
+
+Export your deals to CSV from the old tool, then import the file. Start with a dry run. It writes nothing and reports what would be created, filled in, skipped, and refused, row by row.
+
+```bash
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json import deals.csv --dry-run
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json import deals.csv
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json digest --today <YYYY-MM-DD>
+```
+
+NextAction's own CSV export imports back into a fresh store with the same totals, so an export is also a restore file. Header names match case-insensitively. Columns the engine reads, with the names it accepts for each:
+
+| Field | Accepted headers |
+| --- | --- |
+| Person | `person`, `Name`, `Contact`, `Contact Name`, `Associated Contact`, `Primary Contact`, `Customer`, `Client`, or `First Name` plus `Last Name` |
+| Company | `company`, `Company Name`, `Associated Company`, `Account Name`, `Organization` |
+| Deal title | `title`, `Deal Name`, `Opportunity Name`, `Deal Title` |
+| Stage | `stage`, `Deal Stage`, `Pipeline Stage`, `Status` |
+| Amount | `amount`, `Deal Amount`, `Deal Value`, `Value`, `Price` |
+| Currency | `currency`, `Currency Code` |
+| Next action | `next_action`, `Next Step`, `Follow Up` |
+| Due date | `due_date`, `Close Date`, `Expected Close Date`, `Follow Up Date`, `Deadline` |
+| Email | `email`, `Email Address`, `Contact Email` |
+| Lost reason | `lost_reason`, `Closed Lost Reason` |
+
+Stage words map once, in the open. HubSpot's Appointment Scheduled lands in discovery, Qualified to Buy in qualified, Presentation Scheduled in proposal, Decision Maker Bought-In and Contract Sent in negotiation, Closed Won and Closed Lost as themselves. Salesforce's Prospecting lands in discovery, Qualification and Needs Analysis in qualified, Proposal/Price Quote in proposal, Negotiation/Review in negotiation. A stage word outside the table refuses that row and names the word. Columns the engine does not read, such as Deal owner or Create Date, are ignored and listed in the report.
+
+The safety rules are the point. A bad row (no person, a date that does not read, a negative or non-numeric amount, an unknown stage) is reported by spreadsheet row number in plain words and skipped. Good rows still import. A row whose person and deal title already exist fills empty fields only. It never overwrites a stored amount, stage, date, or next action; a difference is reported and the stored value stays, so re-running the same import creates nothing new. Amounts with commas and currency symbols parse, including `Rp1.500.000`. An empty amount stays unset, never $0. A slash date like 01/05/2027 could be January 5 or 1 May, so the import refuses to guess and asks for `--date-format mdy` or `--date-format dmy`. Every imported fact carries a source id naming the file and row, such as `import:deals.csv:row2`. The whole import is one change, so one undo restores the store from before it. Imported deals carry no last-touched stamp, because importing an old pipeline does not make it fresh. The digest shows them stale until a real message touches them.
+
+Import is CSV only. There is no live HubSpot or Salesforce API connection, and no email history, notes, or attachments come across. A deal with no contact person in the file cannot import, because the record is built around a person. The CSV export carries nine columns, so restoring from it does not bring back email addresses, aliases, lost reasons, amount history, or last-touched dates. Those stay in the store JSON, which is the full backup.
+
 ## Engine CLI
 
 The agent applies each extracted event through the wrapper. You can run the same commands by hand. An event needs `source_msg_id` and `person`; every other field is optional, and an absent field is left unset rather than guessed.
@@ -78,11 +109,13 @@ python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json que
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json totals
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json export --format md --today <YYYY-MM-DD>
 python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json export --format csv
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json import deals.csv --dry-run
+python3 skill/nextaction/scripts/nextaction.py --store nextaction-store.json import deals.csv
 ```
 
 Markdown export is for reading. CSV export is for spreadsheets. Digest, queue, and search default to chat-readable text or offer `--format md`; JSON stays available for structured use. Owner-facing questions and errors are plain language, with no internal field codes.
 
-The digest is the one-screen morning view: overdue, due today, stale open deals with no touch in 14 or more days, unscheduled open deals, and questions waiting, with pipeline totals on top. Stale is the section a due-date queue misses, because nothing is due and the deal quietly dies. Search finds a person or deal by partial name, alias, company, email, title, or next action. Undo reverses the last apply or delete, up to 20 changes back and bounded by serialized size so a large store stays small, so one wrong forward is not permanent. There is no redo. Roster prints the known contacts (most recent 50, with aliases, company, and open deal titles, field and payload caps applied, terminal-only contacts excluded) that intake passes into extraction, wrapped in data delimiters, so a short form resolves to the known person instead of splitting the deal.
+The digest is the one-screen morning view: overdue, due today, stale open deals with no touch in 14 or more days, unscheduled open deals, and questions waiting, with pipeline totals on top. Stale is the section a due-date queue misses, because nothing is due and the deal quietly dies. Search finds a person or deal by partial name, alias, company, email, title, or next action. Undo reverses the last apply, import, or delete, up to 20 changes back and bounded by serialized size so a large store stays small, so one wrong forward is not permanent. There is no redo. Roster prints the known contacts (most recent 50, with aliases, company, and open deal titles, field and payload caps applied, terminal-only contacts excluded) that intake passes into extraction, wrapped in data delimiters, so a short form resolves to the known person instead of splitting the deal.
 
 ## Tests and benchmark
 
@@ -94,7 +127,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 90.91% at $0.003690, batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 93 of 93 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20 and twenty-one more from a second review on 2026-12-21 (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the fixes for both are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 107 of 107 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20 and twenty-one more from a second review on 2026-12-21 (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the fixes for both are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a self-contained interactive mockup with simulated data, labelled as simulated on the page. Open it in a browser. No model runs in it and nothing on the page is a measured result.
 
@@ -105,6 +138,7 @@ Engine tests: 93 of 93 passing. Scorer tests: 4 of 4 passing. Eighteen of the en
 - Registered alias merges were 1 of 6 in the best run. The model used canonical names, so duplicates stayed at zero, but an unregistered short form in a later message can split a person into two records until the owner confirms the alias.
 - The scorer judges next actions by token overlap. A correct paraphrase can lose points.
 - No live channel was connected during development. Intake was tested through the skill contract, the engine CLI, and the mockup, not through a real WhatsApp or Telegram account.
+- CSV import reads one file of deals. It does not connect to HubSpot or Salesforce, and it does not bring email history, notes, or attachments. A row with no person, or a person the engine cannot tell apart from another contact, is refused and reported instead of guessed.
 - One pipeline, one owner. No team permissions, no email sync, no reporting suite. That is the point, and it is also the boundary.
 
 ## Disclosure

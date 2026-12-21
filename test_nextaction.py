@@ -539,15 +539,20 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual([r["person"] for r in d["overdue"]], ["Maya Chen"])
         self.assertEqual(d["overdue"][0]["days_overdue"], 3)
         self.assertEqual([r["person"] for r in d["due_today"]], ["Sam Okafor"])
-        # Priya: due later but untouched 20 days -> stale. Maya is also
-        # untouched 20 days but already listed overdue, never double-listed.
-        self.assertEqual([r["person"] for r in d["stale"]], ["Priya Nair"])
-        self.assertEqual(d["stale"][0]["days_since_touch"], 20)
+        # Priya: due in 7 days and untouched 20 days. She lists once,
+        # under her date, with the stale age kept on the row. Maya is
+        # also untouched 20 days but already listed overdue.
+        self.assertEqual(d["stale"], [])
+        self.assertEqual([r["person"] for r in d["due_soon"]],
+                         ["Priya Nair"])
+        self.assertEqual(d["due_soon"][0]["days_since_touch"], 20)
         self.assertEqual(d["totals"]["open_pipeline"], 12000)
         md = s.digest_markdown("2026-12-21", stale_days=14)
-        for needle in ("Morning digest, 21 Dec", "Needs you: 1 overdue",
-                       "Overdue (1)", "Due today (1)", "Stale",
-                       "Clear: due in the next 7 days, unscheduled deals, questions waiting"):
+        for needle in ("Morning digest, 21 Dec", "Needs you: 1 overdue, 1 due today, 1 due in the next 7 days",
+                       "Overdue (1)", "Due today (1)",
+                       "Due in the next 7 days (1)",
+                       "no touch in 20d",
+                       "Clear: stale, no touch in 14+ days, unscheduled deals, questions waiting"):
             self.assertIn(needle, md)
 
     def test_digest_legacy_store_without_touch_is_stale(self):
@@ -900,7 +905,11 @@ class TestSecondNeonReview(unittest.TestCase):
         self.assertIn("amount_invalid", r["queued"])
         self.assertEqual(s.data["deals"][0]["last_touched"], "2026-12-01")
         d = s.digest("2026-12-21", stale_days=14)
-        self.assertEqual([x["person"] for x in d["stale"]], ["Maya Chen"])
+        # Due in 7 days, so she lists under her date; the touch age
+        # on the row proves the invalid event did not reset it.
+        self.assertEqual([x["person"] for x in d["due_soon"]],
+                         ["Maya Chen"])
+        self.assertEqual(d["due_soon"][0]["days_since_touch"], 20)
 
     def test_m1_digest_never_double_lists_unscheduled(self):
         s = Store()
@@ -1234,3 +1243,332 @@ class TestBarkFixes(unittest.TestCase):
             s.delete(deal_id=s.data["deals"][0]["id"],
                      )
             self.assertEqual(sorted(os.listdir(d)), ["store.json"])
+
+
+class TestCsvImport(unittest.TestCase):
+    """CSV import: switching in and restoring an export, bark rules."""
+
+    def test_round_trip_export_fresh_store_import_totals(self):
+        s = Store()
+        s.apply_event(ev(amount=4500, stage="proposal",
+                         next_action="Send revised quote",
+                         due_date="2026-12-22"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m2", person="Sam Okafor",
+                         company="Okafor Studio", deal_title="Logo",
+                         stage="qualified"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m3", person="Omar Haddad",
+                         company="Haddad Foods", deal_title="Retainer",
+                         amount=6600, stage="won"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m4", person="Ana Ruiz",
+                         company="Ruiz Legal", deal_title="Site",
+                         amount=2500, stage="lost",
+                         lost_reason="budget"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m5", person="Bima Prasetyo",
+                         company="Prasetyo Studio",
+                         deal_title="Brand", amount=1500000,
+                         currency="IDR", stage="negotiation"),
+                      today="2026-12-20")
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "nextaction-export.csv")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["created_deals"], 5)
+        self.assertEqual(r["created_people"], 5)
+        self.assertEqual(fresh.totals(), s.totals())
+        before = sorted((d["title"], d["stage"], d["amount"],
+                         d["currency"], d["next_action"],
+                         d["due_date"]) for d in s.data["deals"])
+        after = sorted((d["title"], d["stage"], d["amount"],
+                        d["currency"], d["next_action"],
+                        d["due_date"]) for d in fresh.data["deals"])
+        self.assertEqual(before, after)
+        # Empty amount stays unset after the round trip, never 0.
+        logo = next(d for d in fresh.data["deals"]
+                    if d["title"] == "Logo")
+        self.assertIsNone(logo["amount"])
+
+    def test_reimport_is_idempotent(self):
+        text = ("person,company,title,stage,amount,currency,"
+                "next_action,due_date,sources\n"
+                "Maya Chen,Northwind Bakery,Website,proposal,4500,"
+                "USD,Send quote,2026-12-22,m1\n")
+        s = Store()
+        first = s.import_csv(text, "deals.csv")
+        snapshot = json.loads(json.dumps(s.data))
+        second = s.import_csv(text, "deals.csv")
+        self.assertEqual(first["created_deals"], 1)
+        self.assertEqual(second["created_deals"], 0)
+        self.assertEqual(second["merged"], 0)
+        self.assertEqual(second["skipped_duplicates"], 1)
+        self.assertFalse(second["changed"])
+        self.assertEqual(s.data, snapshot)
+
+    def test_dry_run_writes_nothing(self):
+        import tempfile
+        text = "person,title,amount\nMaya Chen,Website,4500\n"
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            r = Store(path).import_csv(text, "deals.csv",
+                                       dry_run=True)
+            self.assertEqual(r["created_deals"], 1)
+            self.assertFalse(os.path.exists(path))
+            Store(path).import_csv(
+                "person,title,amount\nSam Okafor,Logo,100\n",
+                "seed.csv")
+            before = open(path, "rb").read()
+            r2 = Store(path).import_csv(text, "deals.csv",
+                                        dry_run=True)
+            self.assertEqual(r2["created_deals"], 1)
+            self.assertEqual(open(path, "rb").read(), before)
+
+    def test_bad_rows_reported_good_rows_import(self):
+        text = ("person,title,stage,amount,due_date\n"
+                "Maya Chen,Website,proposal,4500,2026-12-22\n"
+                ",No person,proposal,100,2026-12-22\n"
+                "Sam Okafor,Logo,qualified,100,22/13/2026\n"
+                "Omar Haddad,Retainer,qualified,-50,2026-12-22\n"
+                "Ana Ruiz,Site,qualified,lots,2026-12-22\n"
+                "Bima Prasetyo,Brand,banana,100,2026-12-22\n")
+        s = Store()
+        r = s.import_csv(text, "messy.csv")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["created_deals"], 1)
+        self.assertEqual(r["skipped_bad"], 5)
+        self.assertEqual([b["row"] for b in r["bad_rows"]],
+                         [3, 4, 5, 6, 7])
+        reasons = " ".join(b["reason"] for b in r["bad_rows"])
+        for phrase in ("no person named", "not a real calendar date",
+                       "is negative", "did not read as a number",
+                       "banana"):
+            self.assertIn(phrase, reasons)
+        self.assertEqual(s.totals()["open_pipeline"], 4500)
+
+    def test_incumbent_headers_and_stage_words(self):
+        hubspot = (
+            "Deal Name,Deal Stage,Amount,Close Date,"
+            "Associated Company,Associated Contact,Email,"
+            "Deal owner,Create Date\n"
+            "Website redesign,Presentation Scheduled,\"$4,500\","
+            "2026-12-22,Northwind Bakery,Maya Chen,"
+            "maya@northwind.example,Owner A,2026-11-01\n"
+            "Retainer,Closed Won,6600,2026-12-10,Haddad Foods,"
+            "Omar Haddad,,Owner A,2026-10-02\n")
+        s = Store()
+        r = s.import_csv(hubspot, "hubspot-deals.csv")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["created_deals"], 2)
+        self.assertEqual(
+            [c["column"] for c in r["ignored_columns"]],
+            ["Deal owner", "Create Date"])
+        deals = {d["title"]: d for d in s.data["deals"]}
+        self.assertEqual(deals["Website redesign"]["stage"],
+                         "proposal")
+        self.assertEqual(deals["Website redesign"]["amount"], 4500)
+        self.assertEqual(deals["Retainer"]["stage"], "won")
+        self.assertEqual(s.totals()["won"], 6600)
+        salesforce = (
+            "Opportunity Name,Account Name,Stage,Amount,"
+            "Close Date,Contact Name\n"
+            "Inventory, Haddad Foods ,Negotiation/Review,"
+            "\"$6,500\",12/25/2026,Omar Haddad\n")
+        r2 = s.import_csv(salesforce, "salesforce.csv")
+        self.assertEqual(r2["created_deals"], 1, r2)
+        inv = next(d for d in s.data["deals"]
+                   if d["title"] == "Inventory")
+        self.assertEqual(inv["stage"], "negotiation")
+        self.assertEqual(inv["due_date"], "2026-12-25")
+        contacts = ("First Name,Last Name,Email,Company Name\n"
+                    "Ana,Ruiz,ana@ruiz.example,Ruiz Legal\n")
+        r3 = s.import_csv(contacts, "contacts.csv")
+        self.assertEqual(r3["created_people"], 1, r3)
+        self.assertEqual(s.data["people"][-1]["name"], "Ana Ruiz")
+
+    def test_formula_guard_round_trip(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1",
+                       "person": '=HYPERLINK("http://evil","Click")',
+                       "company": "+cmd", "deal_title": "'=quoted",
+                       "amount": 5000})
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "export.csv")
+        self.assertEqual(r["created_deals"], 1, r)
+        self.assertEqual(fresh.data["people"][0]["name"],
+                         '=HYPERLINK("http://evil","Click")')
+        self.assertEqual(fresh.data["people"][0]["company"], "+cmd")
+        self.assertEqual(fresh.data["deals"][0]["title"], "'=quoted")
+        self.assertEqual(fresh.totals(), s.totals())
+
+    def test_undo_after_import_restores_pre_import_state(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            s = Store(path)
+            s.apply_event(ev(amount=1000), today="2026-12-20")
+            r = s.import_csv(
+                "person,title,amount\nSam Okafor,Logo,2000\n"
+                "Ana Ruiz,Site,3000\n", "switch.csv")
+            self.assertEqual(r["created_deals"], 2)
+            self.assertEqual(s.totals()["open_pipeline"], 6000)
+            undone = s.undo()
+            self.assertTrue(undone["ok"], undone)
+            self.assertIn("import switch.csv", undone["undone"])
+            self.assertEqual(s.totals()["open_pipeline"], 1000)
+            self.assertEqual([p["name"] for p in s.data["people"]],
+                             ["Maya Chen"])
+            self.assertEqual(Store(path).totals()["open_pipeline"],
+                             1000)
+
+    def test_merge_fills_empty_never_overwrites(self):
+        s = Store()
+        s.apply_event(ev(amount=4500, stage="proposal"),
+                      today="2026-12-20")
+        text = ("person,company,title,stage,amount,next_action,"
+                "due_date,email\n"
+                "Maya Chen,Northwind Bakery,Website redesign,"
+                "qualified,9999,Send quote,2026-12-22,"
+                "maya@northwind.example\n")
+        r = s.import_csv(text, "update.csv")
+        self.assertEqual(r["merged"], 1, r)
+        self.assertEqual(r["created_deals"], 0)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["amount"], 4500)  # stored value stays
+        self.assertEqual(deal["stage"], "proposal")
+        self.assertEqual(deal["next_action"], "Send quote")
+        self.assertEqual(deal["due_date"], "2026-12-22")
+        self.assertEqual(s.data["people"][0]["email"],
+                         "maya@northwind.example")
+        conflicts = " ".join(r["merged_rows"][0]["conflicts"])
+        self.assertIn("9,999", conflicts)
+        self.assertIn("qualified", conflicts)
+        again = s.import_csv(text, "update.csv")
+        self.assertEqual(again["created_deals"], 0)
+        self.assertEqual(again["merged"], 0)
+        self.assertFalse(again["changed"])
+
+    def test_amount_formats_and_empty_stays_unset(self):
+        text = ("person,title,amount\n"
+                "Maya Chen,A,\"$1,200.50\"\n"
+                "Sam Okafor,B,Rp1.500.000\n"
+                "Ana Ruiz,C,\"1.200,50\"\n"
+                "Omar Haddad,D,\n")
+        s = Store()
+        r = s.import_csv(text, "amounts.csv")
+        self.assertEqual(r["created_deals"], 4, r)
+        amounts = {d["title"]: (d["amount"], d["currency"])
+                   for d in s.data["deals"]}
+        self.assertEqual(amounts["A"], (1200.50, "USD"))
+        self.assertEqual(amounts["B"], (1500000, "IDR"))
+        self.assertEqual(amounts["C"], (1200.50, "USD"))
+        self.assertEqual(amounts["D"], (None, "USD"))
+        self.assertIn("amount not set",
+                      s.digest_markdown("2026-12-21"))
+
+    def test_ambiguous_slash_date_refused_then_flagged(self):
+        text = ("person,title,due_date\n"
+                "Maya Chen,Website,01/05/2027\n")
+        s = Store()
+        r = s.import_csv(text, "dates.csv")
+        self.assertFalse(r["ok"], r)
+        self.assertEqual(r["created_deals"], 0)
+        self.assertIn("--date-format mdy", r["bad_rows"][0]["reason"])
+        r2 = s.import_csv(text, "dates.csv", date_format="mdy")
+        self.assertEqual(r2["created_deals"], 1, r2)
+        self.assertEqual(s.data["deals"][0]["due_date"], "2027-01-05")
+        r3 = Store().import_csv(
+            "person,title,due_date\nSam Okafor,Logo,25/12/2026\n",
+            "dates.csv")
+        self.assertEqual(r3["created_deals"], 1, r3)
+
+    def test_provenance_names_file_and_row(self):
+        text = ("person,company,title,stage,amount,currency,"
+                "next_action,due_date,sources\n"
+                "Maya Chen,Northwind Bakery,Website,proposal,4500,"
+                "USD,Send quote,2026-12-22,m1;m2\n")
+        s = Store()
+        s.import_csv(text, "/some/folder/switch.csv")
+        deal = s.data["deals"][0]
+        self.assertTrue(deal["facts"])
+        self.assertTrue(all(
+            f["source_msg_id"] == "import:switch.csv:row2"
+            for f in deal["facts"]))
+        self.assertEqual(s.data["people"][0]["sources"],
+                         ["import:switch.csv:row2"])
+        imported = [f for f in deal["facts"]
+                    if f["field"] == "imported_sources"]
+        self.assertEqual(imported[0]["value"], "m1;m2")
+
+    def test_no_person_column_and_ambiguous_person(self):
+        s = Store()
+        r = s.import_csv("Deal Name,Amount\nWebsite,4500\n",
+                         "deals.csv")
+        self.assertFalse(r["ok"])
+        self.assertIn("who each deal is about", r["error"])
+        self.assertEqual(s.data["deals"], [])
+        # Two customers sharing a name import as two people when the
+        # file states a distinct email and company for each.
+        r2 = s.import_csv(
+            "person,company,email,title,amount\n"
+            "Maya Chen,Northwind Bakery,maya@northwind.example,"
+            "Website,100\n"
+            "Maya Chen,Other Co,maya@other.example,Other,200\n",
+            "same-name.csv")
+        self.assertEqual(r2["created_people"], 2, r2)
+        self.assertEqual(r2["created_deals"], 2, r2)
+        # A third Maya Chen with nothing to tell her apart is skipped.
+        r3 = s.import_csv("person,title,amount\n"
+                          "Maya Chen,Third,300\n", "amb.csv")
+        self.assertEqual(r3["created_deals"], 0, r3)
+        self.assertIn("mix two customers",
+                      r3["skipped"][0]["reason"])
+
+    def test_imported_due_tomorrow_shows_due_soon_not_stale(self):
+        s = Store()
+        s.import_csv("person,title,amount,due_date\n"
+                     "Maya Chen,Website,4500,2026-12-22\n",
+                     "switch.csv")
+        d = s.digest("2026-12-21")
+        self.assertEqual([r["person"] for r in d["due_soon"]],
+                         ["Maya Chen"])
+        self.assertEqual(d["stale"], [])
+        md = s.digest_markdown("2026-12-21")
+        self.assertIn("Due in the next 7 days (1)", md)
+        self.assertNotIn("due in the next 7 days, unscheduled", md)
+
+    def test_cli_import_dry_run_reimport_undo(self):
+        import subprocess, sys, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            store = os.path.join(d, "store.json")
+            csv_path = os.path.join(d, "hubspot.csv")
+            with open(csv_path, "w") as f:
+                f.write("Deal Name,Deal Stage,Amount,Close Date,"
+                        "Associated Company,Associated Contact\n"
+                        "Website,Presentation Scheduled,\"$4,500\","
+                        "2026-12-22,Northwind Bakery,Maya Chen\n")
+            base = [sys.executable,
+                    os.path.join(HERE, "nextaction.py"),
+                    "--store", store]
+            dry = subprocess.run(base + ["import", csv_path,
+                                         "--dry-run"],
+                                 capture_output=True, text=True)
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn("nothing was written", dry.stdout)
+            self.assertFalse(os.path.exists(store))
+            real = subprocess.run(base + ["import", csv_path],
+                                  capture_output=True, text=True)
+            self.assertEqual(real.returncode, 0, real.stderr)
+            self.assertIn("1 new deal", real.stdout)
+            again = subprocess.run(base + ["import", csv_path],
+                                   capture_output=True, text=True)
+            self.assertIn("0 new deals", again.stdout)
+            self.assertIn("Nothing changed", again.stdout)
+            undone = subprocess.run(base + ["undo"],
+                                    capture_output=True, text=True)
+            self.assertIn("import hubspot.csv", undone.stdout)
+            totals = subprocess.run(base + ["totals"],
+                                    capture_output=True, text=True)
+            self.assertEqual(json.loads(totals.stdout)["open_deals"],
+                             0)
+            missing = subprocess.run(
+                base + ["import", os.path.join(d, "nope.csv")],
+                capture_output=True, text=True)
+            self.assertEqual(missing.returncode, 2)
+            self.assertIn("nothing was imported", missing.stdout)

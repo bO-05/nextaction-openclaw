@@ -177,7 +177,7 @@ interpolate it into the shell unquoted, and escape any single quote in
 it as `'\''` before quoting.
 
 If the owner says a forward was wrong or applied to the wrong record,
-undo reverses the last apply or delete. Confirm which change they mean
+undo reverses the last apply, import, or delete. Confirm which change they mean
 first, run it once, and report what was undone:
 
 ```bash
@@ -202,6 +202,23 @@ When the owner picks a queue item and asks for a draft:
 4. After the owner confirms it was sent, apply a new event recording the
    follow-up, sourced to the owner's confirmation message, with the new
    next action and due date if the owner states them.
+
+## Importing an existing pipeline
+
+When the owner wants to switch from HubSpot, Salesforce, a spreadsheet, or a NextAction CSV export, the file comes in through the engine. Import is CSV only. There is no live API connection, and no email history, notes, or attachments come across. Say that plainly before starting.
+
+Always dry-run first and show the owner the report before importing for real:
+
+```bash
+python3 scripts/nextaction.py --store <store-path> import <file.csv> --dry-run
+python3 scripts/nextaction.py --store <store-path> import <file.csv>
+```
+
+Header names match case-insensitively, including HubSpot and Salesforce names such as Deal Name, Deal Stage, Close Date, Associated Company, Associated Contact, Opportunity Name, and Account Name. Columns the engine does not read are ignored and listed in the report. Relay that list instead of dropping it.
+
+Rules the engine already enforces, so do not re-decide them in chat: a bad row (no person, unreadable date, negative or non-numeric amount, unknown stage word) is reported by row number and skipped while good rows import; a row whose person and deal title already exist fills empty fields only and never overwrites a stored value, with differences reported; re-running the same import creates nothing new; an empty amount stays unset; an ambiguous slash date is refused until the owner picks `--date-format mdy` or `--date-format dmy`. Every imported fact carries a source id naming the file and row. The whole import is one undoable change.
+
+If rows were refused, show the owner the exact row numbers and reasons from the report and let them fix the file or the headers. Never edit their CSV silently and never invent a person, stage, or date to make a row pass. After a real import, run the digest so the owner sees the pipeline they just brought in. Imported deals show as stale until a real message touches them, because the import does not fake a fresh touch.
 
 ## Export and ownership
 

@@ -190,6 +190,213 @@ def _event_hash(ev):
         ev, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
+# --- CSV import ---------------------------------------------------------
+# Switching in must not mean starting empty, and NextAction's own export
+# must restore. Import is CSV only: no live HubSpot/Salesforce API, no
+# email history, no attachments. Header names match case-insensitively
+# after punctuation folds to spaces, so "Deal Stage", "deal_stage" and
+# "DEAL STAGE" are the same column. Unknown columns are ignored and
+# reported by name, never silently dropped.
+IMPORT_HEADERS = {
+    "person": "person", "name": "person", "contact": "person",
+    "contact name": "person", "associated contact": "person",
+    "primary contact": "person", "customer": "person",
+    "client": "person",
+    "first name": "first_name", "last name": "last_name",
+    "surname": "last_name",
+    "company": "company", "company name": "company",
+    "associated company": "company", "account": "company",
+    "account name": "company", "organization": "company",
+    "organisation": "company",
+    "title": "title", "deal title": "title", "deal name": "title",
+    "opportunity name": "title", "opportunity": "title",
+    "deal": "title",
+    "stage": "stage", "deal stage": "stage",
+    "pipeline stage": "stage", "status": "stage",
+    "amount": "amount", "deal amount": "amount", "value": "amount",
+    "deal value": "amount", "price": "amount",
+    "expected revenue": "amount",
+    "currency": "currency", "currency code": "currency",
+    "next action": "next_action", "next step": "next_action",
+    "next steps": "next_action", "follow up": "next_action",
+    "follow up action": "next_action",
+    "due date": "due_date", "close date": "due_date",
+    "closing date": "due_date", "expected close date": "due_date",
+    "follow up date": "due_date", "deadline": "due_date",
+    "email": "email", "e mail": "email", "email address": "email",
+    "contact email": "email",
+    "sources": "sources", "source": "sources",
+    "lost reason": "lost_reason", "reason lost": "lost_reason",
+    "closed lost reason": "lost_reason",
+}
+# Incumbent stage words, mapped once and documented in README/SKILL.
+# Anything outside this table and STAGES is a bad row, reported with the
+# word the file used, never guessed into a stage.
+IMPORT_STAGES = {
+    "discovery": "discovery", "lead": "discovery", "new": "discovery",
+    "new lead": "discovery", "prospecting": "discovery",
+    "prospect": "discovery", "appointment scheduled": "discovery",
+    "initial contact": "discovery", "open": "discovery",
+    "qualified": "qualified", "qualification": "qualified",
+    "qualified to buy": "qualified", "needs analysis": "qualified",
+    "value proposition": "qualified",
+    "id decision makers": "qualified",
+    "perception analysis": "qualified", "working": "qualified",
+    "in progress": "qualified",
+    "proposal": "proposal", "proposal price quote": "proposal",
+    "presentation scheduled": "proposal", "presentation": "proposal",
+    "quote sent": "proposal", "quoted": "proposal",
+    "negotiation": "negotiation",
+    "negotiation review": "negotiation",
+    "decision maker bought in": "negotiation",
+    "contract sent": "negotiation",
+    "won": "won", "closed won": "won",
+    "lost": "lost", "closed lost": "lost",
+}
+EXPORT_HEADERS = ["person", "company", "title", "stage", "amount",
+                  "currency", "next_action", "due_date", "sources"]
+_CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
+_CURRENCY_CODES = {"USD", "EUR", "GBP", "JPY", "IDR", "SGD", "AUD",
+                   "CAD", "CHF", "CNY", "INR", "MYR", "THB", "PHP",
+                   "VND", "KRW", "NZD", "HKD"}
+
+
+def _norm_header(h):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ",
+                           (h or "").strip().lstrip("\ufeff").lower()
+                           ).split())
+
+
+def _unguarded(v):
+    """Undo the export formula-injection guard: a leading apostrophe
+    before =, +, -, @, tab or CR was added by export, so strip exactly
+    one. A genuine leading apostrophe elsewhere stays."""
+    s = "" if v is None else str(v)
+    if re.match(r"'*[=+\-@\t\r]", s) and s.startswith("'"):
+        return s[1:]
+    return s
+
+
+def _parse_import_amount(raw, own_export=False):
+    """Returns (amount_or_None, currency_or_None, error_or_None).
+    Empty stays unset, never 0. Commas, currency symbols and codes
+    parse; a negative or non-numeric amount is an error the caller
+    reports by row. Own-export amounts parse as plain numbers so a
+    fractional amount round-trips exactly; incumbent amounts also
+    accept 1.500.000 and 1.200,50 thousand/decimal styles."""
+    s = (raw or "").strip()
+    if not s:
+        return None, None, None
+    negative = False
+    if s.startswith("(") and s.endswith(")"):
+        negative, s = True, s[1:-1].strip()
+    currency = None
+    m = re.match(r"(?i)^(rp\.?|idr|usd|eur|gbp|jpy|sgd|aud)\s*", s)
+    if m:
+        code = m.group(1).upper().rstrip(".")
+        currency = "IDR" if code == "RP" else code
+        s = s[m.end():].strip()
+    if s[:1] in _CURRENCY_SYMBOLS:
+        currency = currency or _CURRENCY_SYMBOLS[s[0]]
+        s = s[1:].strip()
+    m = re.search(r"(?i)\s*(rp\.?|[a-z]{3})$", s)
+    if m and (m.group(1).upper().rstrip(".") in _CURRENCY_CODES
+              or m.group(1).lower().rstrip(".") == "rp"):
+        code = m.group(1).upper().rstrip(".")
+        currency = currency or ("IDR" if code == "RP" else code)
+        s = s[:m.start()].strip()
+    if s[:1] in _CURRENCY_SYMBOLS:
+        currency = currency or _CURRENCY_SYMBOLS[s[0]]
+        s = s[1:].strip()
+    if s.startswith(("+", "-")):
+        negative = negative or s[0] == "-"
+        s = s[1:].strip()
+    s = s.replace("\u00a0", "").replace(" ", "").replace("_", "")
+    if not s or not re.fullmatch(r"[0-9][0-9.,]*", s):
+        return None, currency, "did not read as a number"
+    try:
+        if own_export:
+            value = float(s.replace(",", ""))
+        elif "," in s and "." in s:
+            if s.rfind(",") > s.rfind("."):
+                value = float(s.replace(".", "").replace(",", "."))
+            else:
+                value = float(s.replace(",", ""))
+        elif "," in s:
+            if re.fullmatch(r"\d{1,3}(,\d{3})+", s):
+                value = float(s.replace(",", ""))
+            elif re.fullmatch(r"\d+,\d{1,2}", s):
+                value = float(s.replace(",", "."))
+            else:
+                return None, currency, "did not read as a number"
+        elif "." in s and re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+            value = float(s.replace(".", ""))
+        else:
+            value = float(s)
+    except ValueError:
+        return None, currency, "did not read as a number"
+    if not math.isfinite(value):
+        return None, currency, "did not read as a number"
+    if negative or value < 0:
+        return None, currency, "is negative"
+    return value, currency, None
+
+
+def _parse_import_date(raw, date_format="auto"):
+    """Returns (iso_or_None, error_or_None). ISO dates and datetimes,
+    YYYY/MM/DD, and month-name dates parse as written. A slash date
+    like 01/05/2027 is ambiguous, so auto mode accepts it only when
+    one side cannot be a month; otherwise the row is reported and the
+    owner reruns with --date-format mdy or dmy. Never guessed."""
+    s = (raw or "").strip()
+    if not s:
+        return None, None
+    m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})(?:[T ].*)?", s)
+    if m:
+        try:
+            return date.fromisoformat(m.group(1)).isoformat(), None
+        except ValueError:
+            return None, "is not a real calendar date"
+    m = re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", s)
+    if m:
+        try:
+            return date(int(m.group(1)), int(m.group(2)),
+                        int(m.group(3))).isoformat(), None
+        except ValueError:
+            return None, "is not a real calendar date"
+    for fmt in ("%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y",
+                "%d-%b-%Y", "%d-%B-%Y"):
+        try:
+            return datetime.strptime(s, fmt).date().isoformat(), None
+        except ValueError:
+            pass
+    m = re.fullmatch(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})", s)
+    if m:
+        a, b, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if date_format == "mdy":
+            month, day = a, b
+        elif date_format == "dmy":
+            day, month = a, b
+        elif a > 12 and b <= 12:
+            day, month = a, b
+        elif b > 12 and a <= 12:
+            month, day = a, b
+        elif a > 12 and b > 12:
+            return None, "is not a real calendar date"
+        else:
+            return None, ("could be month/day or day/month; rerun "
+                          "with --date-format mdy or --date-format "
+                          "dmy so it is not guessed")
+        try:
+            return date(year, month, day).isoformat(), None
+        except ValueError:
+            return None, "is not a real calendar date"
+    if re.fullmatch(r"\d{1,2}[/-]\d{1,2}[/-]\d{2}", s):
+        return None, ("has a two-digit year; write the year in full, "
+                      "for example 2027")
+    return None, ("did not read as a date; use YYYY-MM-DD, for "
+                  "example 2027-01-15")
+
 class Store:
     def __init__(self, path=None):
         # Resolve symlinks so save() replaces the real file, not the link.
@@ -1072,7 +1279,17 @@ class Store:
         # Due within the next week: a deal due tomorrow must be visible
         # in the morning view, not hidden behind "nothing needs you".
         due_soon = [r for r in rows if -7 <= r["days_overdue"] < 0]
-        listed = {r["deal_id"] for r in overdue + due_today}
+        for r in due_soon:
+            deal = next(d for d in self.data["deals"]
+                        if d["id"] == r["deal_id"])
+            lt = deal.get("last_touched")
+            r["days_since_touch"] = (today - parse_date(lt)).days \
+                if lt else None
+        # Due-soon deals list under their date, not under stale: an
+        # imported deal due tomorrow has no touch on record, and
+        # calling the due-soon section clear while it sits in stale
+        # reads as a lie in the morning digest.
+        listed = {r["deal_id"] for r in overdue + due_today + due_soon}
         stale = []
         for d in self.data["deals"]:
             if d["stage"] in TERMINAL or d["id"] in listed:
@@ -1082,14 +1299,10 @@ class Store:
                     or row["days_since_touch"] >= stale_days:
                 stale.append(row)
         stale.sort(key=lambda r: (-(r["amount"] or 0), r["person"]))
-        # Sections partition the open deals: a stale unscheduled deal
-        # appears under Stale only, never double-listed.
-        # Stale wins over due-soon: untouched for weeks needs the owner
-        # even if a date is coming up.
-        due_soon = [r for r in due_soon
-                    if r["deal_id"] not in {x["deal_id"] for x in stale}]
-        shown = listed | {r["deal_id"] for r in stale} \
-            | {r["deal_id"] for r in due_soon}
+        # Sections partition the open deals: each deal appears once,
+        # under its date when it has one coming, else under stale or
+        # unscheduled.
+        shown = listed | {r["deal_id"] for r in stale}
         unscheduled = [r for r in self.unscheduled()
                        if r["deal_id"] not in shown]
         return {"date": today.isoformat(), "stale_days": stale_days,
@@ -1115,7 +1328,8 @@ class Store:
         d = self.digest(today, stale_days)
         t = d["totals"]
         need = (len(d["overdue"]) + len(d["due_today"])
-                + len(d["stale"]) + len(d["unscheduled"]))
+                + len(d.get("due_soon", [])) + len(d["stale"])
+                + len(d["unscheduled"]))
         lines = [f"# Morning digest, {short_date(d['date'])}", ""]
         if need or d["questions"]:
             bits = []
@@ -1123,6 +1337,9 @@ class Store:
                 bits.append(f"{len(d['overdue'])} overdue")
             if d["due_today"]:
                 bits.append(f"{len(d['due_today'])} due today")
+            if d.get("due_soon"):
+                bits.append(f"{len(d['due_soon'])} due in the next "
+                            f"7 days")
             if d["stale"]:
                 bits.append(f"{len(d['stale'])} stale")
             if d["unscheduled"]:
@@ -1167,8 +1384,15 @@ class Store:
                 lambda r: f" (was due {short_date(r['due_date'])}, "
                           f"{r['days_overdue']}d late)")
         section("Due today", d["due_today"], lambda r: "")
+        def due_soon_note(r):
+            note = f" (due {short_date(r['due_date'])}"
+            if r.get("days_since_touch") is None:
+                note += ", never touched on record"
+            elif r["days_since_touch"] >= stale_days:
+                note += f", no touch in {r['days_since_touch']}d"
+            return note + ")"
         section("Due in the next 7 days", d.get("due_soon", []),
-                lambda r: f" (due {short_date(r['due_date'])})",
+                due_soon_note,
                 clear_label="due in the next 7 days")
         section(f"Stale, no touch in {stale_days}+ days", d["stale"],
                 lambda r: " (never touched on record)"
@@ -1371,7 +1595,12 @@ class Store:
         def cell(v):
             s = "" if v is None else str(v)
             # Spreadsheet formula injection guard for untrusted fields.
-            return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+            # A value already starting with an apostrophe before a
+            # guard character gets one more, so import can strip
+            # exactly one and the original survives the round trip.
+            if re.match(r"'*[=+\-@\t\r]", s):
+                return "'" + s
+            return s
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["person", "company", "title", "stage", "amount",
@@ -1385,6 +1614,379 @@ class Store:
                         cell(d["next_action"]), d["due_date"] or "",
                         ";".join(sorted({f["source_msg_id"] for f in d["facts"]}))])
         return buf.getvalue()
+
+    def import_csv(self, text, filename="import.csv", dry_run=False,
+                   date_format="auto", today=None):
+        """Import deals from CSV text as one undoable operation.
+
+        The whole file is simulated on a copy first, so --dry-run
+        reports exactly what a real run would do and writes nothing,
+        and a real run takes one snapshot before swapping the result
+        in: one undo restores the pre-import store. Bad rows are
+        reported by spreadsheet row number and skipped; good rows
+        still import. A row whose person and deal title already exist
+        merges by filling empty fields only. It never overwrites a
+        stored value; differences are reported as conflicts and the
+        stored value stays. Re-running the same file therefore
+        creates nothing new. Every imported fact carries a source id
+        naming the file and row. Imported deals get no last_touched
+        stamp: importing an old pipeline does not make it fresh, so
+        the digest shows them stale until a real message touches
+        them."""
+        return self._locked(lambda: self._import_csv(
+            text, filename, dry_run, date_format, today))
+
+    def _import_csv(self, text, filename, dry_run, date_format, today):
+        base = os.path.basename(filename or "import.csv") or "import.csv"
+        report = {"ok": True, "dry_run": bool(dry_run), "file": base,
+                  "rows_total": 0, "created_deals": 0,
+                  "created_people": 0, "merged": 0,
+                  "skipped_duplicates": 0, "skipped_bad": 0,
+                  "blank_rows": 0, "mapped_columns": {},
+                  "ignored_columns": [], "created": [],
+                  "merged_rows": [], "skipped": [], "bad_rows": [],
+                  "warnings": [], "changed": False}
+        if date_format not in ("auto", "mdy", "dmy"):
+            report.update(ok=False, error=(
+                "date format must be auto, mdy, or dmy; nothing was "
+                "imported"))
+            return report
+        if not isinstance(text, str) or not text.strip():
+            report.update(ok=False, error=(
+                f"{base} is empty, so nothing was imported"))
+            return report
+        first_line = text.lstrip("\ufeff").splitlines()[0]
+        delimiter = max(",;\t", key=first_line.count) \
+            if max(first_line.count(c) for c in ",;\t") else ","
+        reader = csv.reader(io.StringIO(text.lstrip("\ufeff")),
+                            delimiter=delimiter)
+        try:
+            rows = list(reader)
+        except csv.Error as exc:
+            report.update(ok=False, error=(
+                f"{base} did not read as CSV ({exc}), so nothing was "
+                f"imported"))
+            return report
+        if not rows or not any(c.strip() for c in rows[0]):
+            report.update(ok=False, error=(
+                f"{base} has no header row, so nothing was imported"))
+            return report
+        headers = [h.strip() for h in rows[0]]
+        own_export = [_norm_header(h) for h in headers] == \
+            [_norm_header(h) for h in EXPORT_HEADERS]
+        col_field = {}
+        for idx, header in enumerate(headers):
+            field = IMPORT_HEADERS.get(_norm_header(header))
+            if field is None:
+                report["ignored_columns"].append(
+                    {"column": header or f"column {idx + 1}",
+                     "reason": "not a column NextAction reads"})
+            elif field in col_field.values():
+                report["ignored_columns"].append(
+                    {"column": header,
+                     "reason": f"another column already supplies "
+                               f"{field.replace('_', ' ')}; the first "
+                               f"one wins"})
+            else:
+                col_field[idx] = field
+                report["mapped_columns"][header] = field
+        fields_present = set(col_field.values())
+        if not ({"person", "first_name"} & fields_present):
+            report.update(ok=False, error=(
+                f"no column in {base} says who each deal is about, so "
+                f"nothing was imported. Columns found: "
+                f"{', '.join(h for h in headers if h)}. Rename the "
+                f"contact column to Person, Name, or Contact, or add "
+                f"First Name and Last Name columns, then import again"))
+            return report
+
+        original = self.data
+        self.data = copy.deepcopy(original)
+        try:
+            self._import_rows(rows, headers, col_field, own_export,
+                              base, date_format, report)
+            simulated = self.data
+        finally:
+            self.data = original
+        report["changed"] = bool(report["created_deals"]
+                                 or report["merged"])
+        if report["rows_total"] and not report["changed"] and \
+                report["skipped_bad"] == report["rows_total"]:
+            report["ok"] = False
+        if dry_run or not report["changed"]:
+            return report
+        self._snapshot(
+            f"import {base} ({report['created_deals']} new deal"
+            f"{'s' if report['created_deals'] != 1 else ''}, "
+            f"{report['merged']} merged)", today)
+        simulated["undo_stack"] = self.data["undo_stack"]
+        self.data = simulated
+        self.save()
+        return report
+
+    def _import_rows(self, rows, headers, col_field, own_export, base,
+                     date_format, report):
+        for offset, cells in enumerate(rows[1:]):
+            row_no = offset + 2  # header is spreadsheet row 1
+            if not any((c or "").strip() for c in cells):
+                report["blank_rows"] += 1
+                continue
+            report["rows_total"] += 1
+            if len(cells) > len(headers) and \
+                    any(c.strip() for c in cells[len(headers):]):
+                report["bad_rows"].append({
+                    "row": row_no,
+                    "reason": f"row {row_no} has more columns than "
+                              f"the header row, so it was not "
+                              f"imported; check for an unquoted "
+                              f"comma"})
+                report["skipped_bad"] += 1
+                continue
+            raw = {}
+            for idx, field in col_field.items():
+                value = cells[idx] if idx < len(cells) else ""
+                raw[field] = _unguarded(value).strip()
+            person_name = raw.get("person") or " ".join(
+                p for p in (raw.get("first_name"),
+                            raw.get("last_name")) if p).strip()
+            title = raw.get("title") or "Untitled deal"
+            problems = []
+            if not person_name or not norm(person_name):
+                problems.append("no person named")
+            email = (raw.get("email") or "").lower() or None
+            if email and ("@" not in email
+                          or any(c.isspace() for c in email)):
+                problems.append(f"the email {raw['email']!r} does not "
+                                f"read as an email address")
+            stage_word = _norm_header(raw.get("stage") or "")
+            stage = IMPORT_STAGES.get(stage_word, "discovery") \
+                if stage_word else "discovery"
+            if stage_word and stage_word not in IMPORT_STAGES:
+                problems.append(
+                    f"the stage {raw['stage']!r} is not a stage "
+                    f"NextAction knows ({', '.join(STAGES)}; common "
+                    f"HubSpot and Salesforce stage names also work)")
+            amount, amount_currency, amount_error = \
+                _parse_import_amount(raw.get("amount"), own_export)
+            if amount_error:
+                problems.append(f"the amount {raw['amount']!r} "
+                                f"{amount_error}")
+            due_date, date_error = _parse_import_date(
+                raw.get("due_date"), date_format)
+            if date_error:
+                problems.append(f"the date {raw['due_date']!r} "
+                                f"{date_error}")
+            currency = (raw.get("currency") or "").upper() or None
+            if currency and not re.fullmatch(r"[A-Z]{3}", currency):
+                problems.append(f"the currency {raw['currency']!r} "
+                                f"is not a three-letter code like USD")
+                currency = None
+            if currency and amount_currency and \
+                    currency != amount_currency:
+                report["warnings"].append({
+                    "row": row_no,
+                    "message": f"row {row_no}: the amount is marked "
+                               f"{amount_currency} but the currency "
+                               f"column says {currency}; the column "
+                               f"wins"})
+            currency = currency or amount_currency or "USD"
+            if problems:
+                report["bad_rows"].append({
+                    "row": row_no,
+                    "reason": f"row {row_no} was not imported: "
+                              + "; ".join(problems)})
+                report["skipped_bad"] += 1
+                continue
+            row_data = {
+                "person": person_name, "company": raw.get("company")
+                or None, "email": email, "title": title,
+                "stage": stage, "amount": amount,
+                "currency": currency,
+                "next_action": raw.get("next_action") or None,
+                "due_date": due_date,
+                "lost_reason": raw.get("lost_reason") or None,
+                "sources": raw.get("sources") or None}
+            self._import_one(row_no, row_data, base, report)
+
+    def _import_one(self, row_no, row, base, report):
+        src = f"import:{base}:row{row_no}"
+        person, ambiguous, _ = self._resolve_person(
+            row["person"], row["email"], row["company"])
+        if ambiguous and row["email"] and row["company"]:
+            # Two customers can share a name. A row that states an
+            # email nobody on file has and a company different from
+            # every same-name contact is a distinct person stated by
+            # the owner, not a guess. Anything weaker stays skipped.
+            same_name = [p for p in self.data["people"]
+                         if norm(p["name"]) == norm(row["person"])
+                         or norm(row["person"]) in
+                         [norm(a) for a in p["aliases"]]]
+            email_known = any(
+                isinstance(p.get("email"), str)
+                and p["email"].strip().lower() == row["email"]
+                for p in self.data["people"])
+            if same_name and not email_known and all(
+                    norm(p.get("company")) != norm(row["company"])
+                    for p in same_name):
+                person, ambiguous = None, False
+        if ambiguous:
+            report["skipped"].append({
+                "row": row_no, "person": row["person"],
+                "title": row["title"],
+                "reason": f"row {row_no} was not imported: more "
+                          f"than one contact could be "
+                          f"{row['person']}, so importing it could "
+                          f"mix two customers. Add an email or "
+                          f"company that tells them apart, then "
+                          f"import again"})
+            report["skipped_bad"] += 1
+            return
+        deal = None
+        if person is not None:
+            deal = next((d for d in self.data["deals"]
+                         if d["person_id"] == person["id"]
+                         and norm(d["title"]) == norm(row["title"])),
+                        None)
+        if deal is not None:
+            self._import_merge(row_no, row, src, person, deal, report)
+            return
+        created_person = person is None
+        if created_person:
+            person = {"id": self._id("p"), "name": row["person"],
+                      "aliases": [], "email": row["email"],
+                      "company": row["company"], "sources": [src]}
+            self.data["people"].append(person)
+            report["created_people"] += 1
+        else:
+            self._import_fill_person(person, row, src, deal=None)
+        deal = {"id": self._id("d"), "person_id": person["id"],
+                "title": row["title"], "stage": row["stage"],
+                "amount": row["amount"],
+                "amount_history": ([{"amount": row["amount"],
+                                     "source_msg_id": src}]
+                                   if row["amount"] is not None
+                                   else []),
+                "next_action": row["next_action"],
+                "due_date": row["due_date"],
+                "lost_reason": row["lost_reason"],
+                "currency": row["currency"], "facts": []}
+
+        def fact(field, value):
+            if value is not None:
+                deal["facts"].append({"field": field, "value": value,
+                                      "source_msg_id": src})
+        fact("person", row["person"])
+        fact("company", row["company"])
+        fact("email", row["email"])
+        fact("deal_title", row["title"])
+        fact("stage", row["stage"])
+        fact("amount", row["amount"])
+        if row["currency"] != "USD" or row["amount"] is not None:
+            fact("currency", row["currency"])
+        fact("next_action", row["next_action"])
+        fact("due_date", row["due_date"])
+        fact("lost_reason", row["lost_reason"])
+        fact("imported_sources", row["sources"])
+        self.data["deals"].append(deal)
+        report["created_deals"] += 1
+        report["created"].append({"row": row_no,
+                                  "person": person["name"],
+                                  "title": row["title"],
+                                  "new_person": created_person})
+
+    def _import_fill_person(self, person, row, src, deal):
+        """Fill a missing company/email from an import row. Returns
+        (filled, conflicts) in owner wording; never overwrites."""
+        filled, conflicts = [], []
+        for field in ("company", "email"):
+            incoming, stored = row[field], person.get(field)
+            if not incoming:
+                continue
+            if not stored:
+                person[field] = incoming
+                filled.append(field)
+                if deal is not None:
+                    deal["facts"].append(
+                        {"field": field, "value": incoming,
+                         "source_msg_id": src})
+            elif norm(stored) != norm(incoming):
+                conflicts.append(
+                    f"the {field} on file is {stored!r}, the file "
+                    f"says {incoming!r}; the one on file stays")
+        return filled, conflicts
+
+    def _import_merge(self, row_no, row, src, person, deal, report):
+        filled, conflicts = self._import_fill_person(
+            person, row, src, deal)
+        # Currency fills only while no amount is stored: with an
+        # amount on file the stored currency is part of that fact.
+        if deal["amount"] is None and row["amount"] is not None:
+            deal["amount"] = row["amount"]
+            deal["amount_history"].append(
+                {"amount": row["amount"], "source_msg_id": src})
+            deal["facts"].append({"field": "amount",
+                                  "value": row["amount"],
+                                  "source_msg_id": src})
+            filled.append("amount")
+            if deal.get("currency", "USD") != row["currency"]:
+                deal["currency"] = row["currency"]
+                deal["facts"].append({"field": "currency",
+                                      "value": row["currency"],
+                                      "source_msg_id": src})
+                filled.append("currency")
+        elif row["amount"] is not None and \
+                deal["amount"] != row["amount"]:
+            conflicts.append(
+                f"the amount on file is {deal['amount']:,.0f}, the "
+                f"file says {row['amount']:,.0f}; the one on file "
+                f"stays")
+        elif row["amount"] is not None and \
+                deal.get("currency", "USD") != row["currency"]:
+            conflicts.append(
+                f"the currency on file is "
+                f"{deal.get('currency', 'USD')}, the file says "
+                f"{row['currency']}; the one on file stays")
+        if deal["stage"] != row["stage"]:
+            conflicts.append(
+                f"the stage on file is {deal['stage']}, the file "
+                f"says {row['stage']}; the one on file stays")
+        for field, label in (("next_action", "next action"),
+                             ("due_date", "due date"),
+                             ("lost_reason", "lost reason")):
+            incoming = row[field]
+            if not incoming:
+                continue
+            if not deal.get(field):
+                deal[field] = incoming
+                deal["facts"].append({"field": field,
+                                      "value": incoming,
+                                      "source_msg_id": src})
+                filled.append(field)
+            elif deal[field] != incoming:
+                conflicts.append(
+                    f"the {label} on file is {deal[field]!r}, the "
+                    f"file says {incoming!r}; the one on file stays")
+        if filled:
+            if src not in person["sources"]:
+                person["sources"].append(src)
+            report["merged"] += 1
+            report["merged_rows"].append({
+                "row": row_no, "person": person["name"],
+                "title": deal["title"], "filled": filled,
+                "conflicts": conflicts})
+        else:
+            # A duplicate row mutates nothing, which is what makes
+            # re-running the same import a no-op.
+            report["skipped_duplicates"] += 1
+            reason = (f"row {row_no} already exists as "
+                      f"{person['name']} / {deal['title']}, so it "
+                      f"was skipped")
+            if conflicts:
+                reason += "; " + "; ".join(conflicts)
+            report["skipped"].append({"row": row_no,
+                                      "person": person["name"],
+                                      "title": deal["title"],
+                                      "reason": reason})
 
     def export_markdown(self, today):
         esc = _esc_md
@@ -1427,6 +2029,61 @@ class Store:
         return "\n".join(lines) + "\n"
 
 
+def import_report_markdown(report):
+    """Owner-readable import report: counts first, then every row
+    that needs the owner's eyes, in plain words."""
+    if not report.get("ok") and report.get("error"):
+        return report["error"] + "\n"
+    lines = []
+    if report["dry_run"]:
+        lines.append(f"Dry run for {report['file']}: nothing was "
+                     f"written. A real import would do this:")
+    elif report["changed"]:
+        lines.append(f"Imported {report['file']}:")
+    else:
+        lines.append(f"Nothing new imported from {report['file']}:")
+    lines.append(
+        f"- {report['created_deals']} new deal"
+        f"{'s' if report['created_deals'] != 1 else ''} "
+        f"({report['created_people']} new contact"
+        f"{'s' if report['created_people'] != 1 else ''})")
+    lines.append(f"- {report['merged']} existing deal"
+                 f"{'s' if report['merged'] != 1 else ''} filled in "
+                 f"from the file")
+    lines.append(f"- {report['skipped_duplicates']} row"
+                 f"{'s' if report['skipped_duplicates'] != 1 else ''} "
+                 f"skipped as already there")
+    if report["skipped_bad"]:
+        lines.append(f"- {report['skipped_bad']} row"
+                     f"{'s' if report['skipped_bad'] != 1 else ''} "
+                     f"not imported, listed below")
+    if report["ignored_columns"]:
+        lines.append("- Columns ignored: " + ", ".join(
+            f"{c['column']} ({c['reason']})"
+            for c in report["ignored_columns"]))
+    for entry in report["merged_rows"]:
+        if entry["conflicts"]:
+            lines.append(f"- Row {entry['row']} "
+                         f"({entry['person']} / {entry['title']}): "
+                         + "; ".join(entry["conflicts"]))
+    for entry in report["skipped"]:
+        lines.append(f"- {entry['reason']}")
+    for entry in report["bad_rows"]:
+        lines.append(f"- {entry['reason']}")
+    for entry in report["warnings"]:
+        lines.append(f"- {entry['message']}")
+    if report["dry_run"]:
+        lines.append("Run the same command without --dry-run to "
+                     "import for real.")
+    elif report["changed"]:
+        lines.append("The whole import is one change: undo reverses "
+                     "it and restores the store from before.")
+    else:
+        lines.append("Nothing changed, so there is nothing new to "
+                     "undo.")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="nextaction")
     ap.add_argument("--store", default="nextaction-store.json")
@@ -1445,7 +2102,7 @@ def main(argv=None):
     se = sub.add_parser("search", help="find a person or deal by partial name")
     se.add_argument("query", nargs="+")
     se.add_argument("--format", choices=["json", "md"], default="json")
-    sub.add_parser("undo", help="undo the last apply or delete")
+    sub.add_parser("undo", help="undo the last apply, import, or delete")
     to = sub.add_parser("totals")
     to.add_argument("--format", choices=["json", "md"], default="json")
     ro = sub.add_parser("roster", help="compact known-contacts list for intake")
@@ -1454,6 +2111,17 @@ def main(argv=None):
     qu.add_argument("--format", choices=["json", "md"], default="json")
     e = sub.add_parser("export"); e.add_argument("--format", choices=["csv", "md"], default="md")
     e.add_argument("--today", default=date.today().isoformat())
+    im = sub.add_parser("import", help="import deals from a CSV file "
+                        "(NextAction export, HubSpot, Salesforce, or a "
+                        "spreadsheet)")
+    im.add_argument("path", help="CSV file to import")
+    im.add_argument("--dry-run", action="store_true",
+                    help="report what would happen and write nothing")
+    im.add_argument("--date-format", choices=["auto", "mdy", "dmy"],
+                    default="auto",
+                    help="how to read slash dates like 01/05/2027; "
+                         "auto refuses to guess an ambiguous one")
+    im.add_argument("--format", choices=["md", "json"], default="md")
     dl = sub.add_parser("delete")
     dl.add_argument("--person-id"); dl.add_argument("--deal-id")
     dl.add_argument("--confirm", required=True,
@@ -1516,6 +2184,29 @@ def main(argv=None):
                     print("No questions waiting. Nothing is held back.")
             else:
                 print(json.dumps(store.data["questions"], indent=1))
+        elif a.cmd == "import":
+            try:
+                with open(a.path, "rb") as f:
+                    raw_bytes = f.read()
+            except OSError:
+                print(json.dumps({"ok": False, "error":
+                    f"could not read {a.path}, so nothing was "
+                    f"imported; check the file path and try again"}))
+                return 2
+            try:
+                text = raw_bytes.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                # Excel on Windows often writes cp1252; accents in
+                # names should survive the switch.
+                text = raw_bytes.decode("cp1252", errors="replace")
+            result = store.import_csv(text, filename=a.path,
+                                      dry_run=a.dry_run,
+                                      date_format=a.date_format)
+            if a.format == "json":
+                print(json.dumps(result, indent=1))
+            else:
+                sys.stdout.write(import_report_markdown(result))
+            return 0 if result.get("ok") else 1
         elif a.cmd == "export":
             sys.stdout.write(store.export_csv() if a.format == "csv"
                              else store.export_markdown(a.today))
