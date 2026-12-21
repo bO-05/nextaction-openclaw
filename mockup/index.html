@@ -62,6 +62,7 @@
   .total .label{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
   .total .value{font-family:var(--mono);font-size:26px;font-variant-numeric:tabular-nums;line-height:1.25}
   .total .sub{font-size:13px;color:var(--muted)}
+  .total.overdue .value{color:var(--red-ink)}
   .truth{margin-top:10px;font-size:14px;color:var(--muted);max-width:78ch}
   .truth strong{color:var(--ink)}
 
@@ -108,7 +109,26 @@
     .hero .phone{order:2}
     .hero .tagline{order:3}
     .hero .cta-row{order:4;margin-top:2px}
-    .hero .trustline{order:5;margin-top:0}
+    .hero .trustline{order:6;margin-top:0}
+    /* money at a glance: totals strip joins the first screen, one
+       compact ledger row right under the chat proof, before the pitch.
+       It used to sit below the whole hero (1041px on a 390x844 phone). */
+    header.top{display:flex;flex-direction:column;gap:14px}
+    .hero{display:contents}
+    header.top .brandrow{order:0}
+    header.top .scene{order:1}
+    header.top .phone{order:2}
+    header.top .totals{order:3;margin-top:0;grid-template-columns:repeat(4,1fr)}
+    header.top .tagline{order:4}
+    header.top .cta-row{order:5}
+    header.top .truth{order:7;margin-top:0}
+    .totals .total{padding:8px 8px 9px;border-left:1px solid var(--rule)}
+    .totals .total:first-child{border-left:none;padding-left:2px}
+    .totals .total:nth-child(even){padding-left:8px}
+    .totals .total .label{font-size:10px;letter-spacing:.08em;white-space:nowrap}
+    .totals .total .value{font-size:15px;white-space:nowrap}
+    .totals .total .sub{display:none}
+    .totals #tOverdueCell .sub{display:block;font-size:11px;line-height:1.35}
     .wrap{padding-top:14px}
     .phone{padding:13px}
     .bubble{font-size:14.5px;margin-bottom:8px}
@@ -307,14 +327,14 @@
     </div>
 
     <div class="totals" aria-label="Pipeline totals, recomputed from the mock state">
-      <div class="total"><div class="label">Open pipeline</div>
+      <div class="total"><div class="label">Open</div>
         <div class="value" id="tOpen">$0</div><div class="sub" id="tOpenSub"></div></div>
       <div class="total"><div class="label">Won</div>
         <div class="value" id="tWon">$0</div><div class="sub" id="tWonSub"></div></div>
       <div class="total"><div class="label">Lost</div>
         <div class="value" id="tLost">$0</div><div class="sub" id="tLostSub"></div></div>
-      <div class="total"><div class="label">Due now</div>
-        <div class="value" id="tDue">0</div><div class="sub">overdue + today, 20 Dec 2026</div></div>
+      <div class="total" id="tOverdueCell"><div class="label">Overdue</div>
+        <div class="value" id="tOverdue">$0</div><div class="sub" id="tOverdueSub"></div></div>
     </div>
     <p class="truth"><strong>Mockup, invented people.</strong> Totals and queue recompute live from mock state;
       no model ran here. Changes save in this browser only.
@@ -622,7 +642,8 @@ function dealById(id){ for (var i=0;i<deals.length;i++) if (deals[i].id===id) re
 /* ---------- rendering ---------- */
 function renderTotals(){
   var open=0, won=0, lost=0, nOpen=0, nWon=0, nLost=0, dueNow=0;
-  var otherOpen = {};
+  var overdueMoney=0, nOverdue=0, nOverdueUnknown=0;
+  var otherOpen = {}, otherOverdue = {};
   deals.forEach(function(d){
     var a = d.amount || 0;
     var cur = d.currency || "USD";
@@ -630,6 +651,12 @@ function renderTotals(){
       if (cur === "USD") open += a;
       else otherOpen[cur] = (otherOpen[cur] || 0) + a;
       nOpen++; if (d.due && daysLate(d.due) >= 0) dueNow++;
+      if (d.due && daysLate(d.due) > 0){
+        nOverdue++;
+        if (d.amount === null || d.amount === undefined) nOverdueUnknown++;
+        else if (cur === "USD") overdueMoney += a;
+        else otherOverdue[cur] = (otherOverdue[cur] || 0) + a;
+      }
     }
     else if (d.stage === "Won"){ if (cur === "USD") won += a; nWon++; }
     else { if (cur === "USD") lost += a; nLost++; }
@@ -643,7 +670,14 @@ function renderTotals(){
   $("tWonSub").textContent = nWon + (nWon===1 ? " deal" : " deals");
   $("tLost").textContent = money(lost);
   $("tLostSub").textContent = nLost + (nLost===1 ? " deal" : " deals");
-  $("tDue").textContent = String(dueNow);
+  $("tOverdue").textContent = money(overdueMoney);
+  var extraOverdue = Object.keys(otherOverdue).map(function(cur){
+    return " + " + money(otherOverdue[cur], cur); }).join("");
+  $("tOverdueSub").textContent = nOverdue + " overdue" +
+    (nOverdueUnknown ? ", " + nOverdueUnknown + " amount unknown" : "") +
+    (extraOverdue ? " · also overdue:" + extraOverdue + " (never added to dollars)" : "") +
+    " · " + dueNow + " due now";
+  $("tOverdueCell").className = "total" + (nOverdue ? " overdue" : "");
 }
 
 function digestSections(){
