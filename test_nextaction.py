@@ -587,7 +587,7 @@ class TestDigestSearchUndo(unittest.TestCase):
                        "Overdue (1)", "Due today (1)",
                        "Due in the next 7 days (1)",
                        "no touch in 20d",
-                       "Start here:", "Overdue money: USD",
+                       "Start here:", "Overdue money: $",
                        "Clear: stale deals, unscheduled deals, questions waiting"):
             self.assertIn(needle, md)
 
@@ -2517,3 +2517,25 @@ class AnswerTests(unittest.TestCase):
                    for d in s.data["deals"]}
         self.assertEqual(amounts["Website"], 1000)
         self.assertEqual(len(s.data["questions"]), 1)
+
+
+class HumanSurfaceTests(unittest.TestCase):
+    def test_digest_question_plain_words_one_money_format(self):
+        s = Store()
+        for i, (name, co) in enumerate(
+                [("Sam Lee", "Lee Fitness"),
+                 ("Sam Ortiz", "Ortiz Auto")]):
+            s.apply_event({"source_msg_id": f"s{i}", "person": name,
+                           "company": co, "amount": 3000,
+                           "stage": "proposal",
+                           "next_action": "Send quote",
+                           "due_date": "2026-12-18"},
+                          today="2026-12-21")
+        s.apply_event({"source_msg_id": "s9", "person": "Sam",
+                       "amount": 1000}, today="2026-12-21")
+        md = s.digest_markdown("2026-12-21")
+        self.assertIn("Reply with the full name", md)
+        self.assertNotIn("--person-id", md)
+        self.assertNotIn("--new-person", md)
+        self.assertIn("$3,000", md)
+        self.assertNotIn("USD 3,000", md)

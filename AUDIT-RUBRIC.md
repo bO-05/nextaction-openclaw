@@ -112,3 +112,61 @@ surname question now keeps held values, all six engine copies
 synced (skill copies had drifted), 3 new tests, suite 167/167.
 Q9 ease of correction PARTIAL to PASS. Q5 live integration
 still FAIL, owner-gated.
+
+## UI/UX section, human not robot, added 2026-12-21 22:31 run
+
+Mission surface: solo seller never forgets a promise. The real UI is
+chat (digest, question, draft approval), the mockup is its showroom.
+Famous-app taste extracted, values not vibes:
+
+- HubSpot: deal board, stage columns, amount on card face, one primary
+  action per record. Lesson: money and stage visible without a click.
+- Salesforce: path chevrons, stage always named in words. Lesson:
+  never a code, always the stage word a human says.
+- Breakcold: one inbox thread per person, AI task queue beside it.
+  Lesson: conversation first, record second, queue ranked.
+- Dench: activity timeline per record. Lesson: history one tap away,
+  dated, sourced.
+- WhatsApp: green own-bubble, grey other-bubble, time under text,
+  48px+ targets, one thumb. Lesson: forward feels like chat, not form.
+- Telegram: dense list, bold name, one-line preview, unread count.
+  Lesson: morning list scannable in one screen, bold who, plain what.
+
+Our exact values: paper #f6f0e2, ink panel #1d1710, red #8f2a1c,
+green bubble #37543a, rule #c9bb9c, serif Georgia scene 21px desktop
+19px mobile, body 15px, meta 12-13px mono, CTA min-height 52px,
+tap targets 48px, digest two lines per deal, money one format ($ for
+USD everywhere), stage title-case word, dates "18 Dec", late as "3d
+late". Signature: ledger paper, red late stamp, chat panel as proof.
+
+UI/UX questions, pass bar, grade 2026-12-21:
+
+U1 Five-second mission? Bar: stranger says "forward chat, morning
+   list, never forget" from first screen both widths. Grade: PARTIAL.
+   Desktop pass, mobile chat panel starts below fold.
+U2 One obvious next action, thumb reach? Bar: single primary CTA
+   52px, no equal-weight rivals, mobile stacked full width. Grade:
+   PASS after this run (was squeezed two-column wrap).
+U3 Chat surface human, not robot? Bar: digest/question/draft contain
+   no CLI flags, no JSON, no internal codes, one money format.
+   Grade: PASS after this run (question leaked --person-id flags,
+   digest mixed USD and $; both fixed, regression test added).
+   Person id in parentheses stays, agent needs it, human can ignore.
+U4 Money and lateness at a glance? Bar: overdue money total, per-deal
+   amount, days late, Start here first action, one screen. Grade:
+   PASS in digest; mockup totals strip below hero on mobile PARTIAL.
+U5 Correction without fear? Bar: done/snooze/push/undo visible
+   buttons, editing un-approves draft, nothing sends. Grade: PASS
+   mockup, CLI plain words; live chat buttons unproven, owner gate.
+U6 Empty and error states teach? Bar: empty digest says clear, error
+   says nothing stored and what to do. Grade: PASS tested.
+U7 Accessibility floor? Bar: 48px targets, 4.5:1 body contrast,
+   visible focus, reduced motion, no horizontal overflow 390px.
+   Grade: PARTIAL. Targets and overflow verified Chromium both
+   widths; contrast and focus not measured this run, do not claim.
+U8 Swap test? Bar: competitor logo swap breaks it. Ledger paper,
+   red late stamp, forwarded-bubble proof are ours. Grade: PASS.
+
+Fixed this run: digest question plain reply wording, one money
+format, mobile CTA stack. Tests 168/168. Queue: U1 mobile hero
+chat above fold, U7 contrast/focus measurement, U4 mobile totals.

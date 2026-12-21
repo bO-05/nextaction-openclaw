@@ -1398,35 +1398,30 @@ class Store:
             return (f"Is this {self._describe_person(cands[0])} with a "
                     f"new email ({email}, replacing "
                     f"{cands[0]['email']}), or a different {name}? "
-                    f"Nothing was stored yet. Answer --person-id "
-                    f"{cands[0]['id']} if it is them, or "
-                    f"--new-person if not, and I will store "
-                    f"the whole update.")
+                    f"Nothing was stored yet. Reply same person, "
+                    f"or new person, and I will store the whole "
+                    f"update.")
         if len(cands) == 1 and company and cands[0].get("company") \
                 and norm(cands[0]["company"]) != norm(company):
             return (f"Is this {self._describe_person(cands[0])}, now "
                     f"at {company}, or a different {name}? Nothing "
-                    f"was stored yet. Answer --person-id "
-                    f"{cands[0]['id']} if it is them, or "
-                    f"--new-person if not, and I will store "
-                    f"the whole update.")
+                    f"was stored yet. Reply same person, or new "
+                    f"person, and I will store the whole update.")
         if len(cands) > 1:
             return (f"Which {name} is this about: {described}? "
-                    f"Nothing was stored yet. Answer --person-id "
-                    f"<id> for the right one, or --new-person "
-                    f"if none of them, and I will store the "
-                    f"whole update.")
+                    f"Nothing was stored yet. Reply with the full "
+                    f"name, or say new person, and I will store "
+                    f"the whole update.")
         if cands:
             return (f"Is this {described}, or a different {name}? "
-                    f"Nothing was stored yet. Answer --person-id "
-                    f"<id> for the right one, or --new-person "
-                    f"if none of them, and I will store the "
-                    f"whole update.")
+                    f"Nothing was stored yet. Reply same person, "
+                    f"or new person, and I will store the whole "
+                    f"update.")
         return (f"Who is {name} in this update"
                 + (f" at {company}" if company else "")
-                + "? Nothing was stored yet. Answer --name "
-                  "'<full name>' --company '<company>' and I "
-                  "will store the whole update.")
+                + "? Nothing was stored yet. Reply with the "
+                  "full name and company and I will store the "
+                  "whole update.")
 
     def _held_answer_merge(self, ev, owner_channel):
         """The documented answer path: the owner answers the one
@@ -3168,7 +3163,8 @@ class Store:
         def money(r):
             if r["amount"] is None:
                 return "amount not set"
-            return f"{r['currency']} {r['amount']:,.0f}"
+            sym = "$" if r["currency"] == "USD" else r["currency"] + " "
+            return f"{sym}{r['amount']:,.0f}"
         def short_date(iso):
             d = parse_date(iso)
             return d.strftime("%d %b") if d else iso
@@ -3214,8 +3210,8 @@ class Store:
                     by_cur[r["currency"]] = by_cur.get(r["currency"], 0) + r["amount"]
             if by_cur:
                 lines.append("Overdue money: " + ", ".join(
-                    f"{cur} {amt:,.0f}" for cur, amt in
-                    sorted(by_cur.items())) + ".")
+                    f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
+                    for cur, amt in sorted(by_cur.items())) + ".")
         if len(t["by_currency"]) > 1:
             for cur, b in sorted(t["by_currency"].items()):
                 lines.append(f"Open ({cur}): {b['open_pipeline']:,.0f}. "
