@@ -39,7 +39,16 @@
   /* ---------- header / totals ledger ---------- */
   header.top{border-bottom:3px double var(--ink);padding-bottom:14px}
   .brandrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:baseline;justify-content:space-between}
-  h1{font-size:34px;letter-spacing:.01em}
+  h1{font-size:44px;letter-spacing:-.01em;line-height:1.05}
+  .scene{font-family:var(--serif);font-size:21px;line-height:1.45;max-width:44ch;margin:10px 0 0}
+  .scene b{color:var(--red-ink)}
+  .promise{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:18px;border:2px solid var(--ink);background:var(--card)}
+  .promise div{padding:14px 16px;border-left:1px solid var(--rule)}
+  .promise div:first-child{border-left:none}
+  .promise .step{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--red-ink);font-weight:700}
+  .promise .what{font-family:var(--serif);font-size:19px;line-height:1.3;margin-top:4px}
+  .promise .why{font-size:14px;color:var(--muted);margin-top:4px}
+  @media (max-width:720px){.promise{grid-template-columns:1fr}.promise div{border-left:none;border-top:1px solid var(--rule)}.promise div:first-child{border-top:none}h1{font-size:34px}.scene{font-size:19px}}
   h1 .next{color:var(--red-ink)}
   .tagline{color:var(--muted);margin:2px 0 0;max-width:62ch}
   .sim-badge{
@@ -216,14 +225,24 @@
     <div class="brandrow">
       <div>
         <h1><span class="next">Next</span>Action</h1>
-        <p class="tagline">A chat-first CRM inside OpenClaw. Forward a messy message; the model extracts,
-          a deterministic engine owns merge, stage, dates and totals. Every fact carries its source.
-          Zero forms, one local file.</p>
+        <p class="scene">Tuesday 9:40 pm, a customer approves the budget and asks for the revised quote by Thursday.
+          You reply "Sure" and close the chat. Thursday comes, <b>the quote never went out</b>.
+          The deal died from forgetting, not from a competitor.</p>
+        <p class="tagline">Forward that message to OpenClaw instead. It becomes a sourced deal record,
+          and every morning you get one list: who to follow up, what you promised, what is overdue.</p>
       </div>
       <span class="sim-badge">Simulated data</span>
       <button class="btn secondary" id="resetBtn" type="button">Reset mock data</button>
     </div>
 
+    <div class="promise" aria-label="How NextAction works">
+      <div><div class="step">1 · Forward</div><div class="what">The messy message, as it arrived</div>
+        <div class="why">No form, no fields, no CRM tab to keep current.</div></div>
+      <div><div class="step">2 · Remember</div><div class="what">One record, every fact sourced</div>
+        <div class="why">Uncertain names get one question. Nothing guessed, nothing silently merged.</div></div>
+      <div><div class="step">3 · Morning</div><div class="what">Who needs you today</div>
+        <div class="why">Overdue first, drafts ready for your approval. The agent never sends.</div></div>
+    </div>
     <div class="totals" aria-label="Pipeline totals, recomputed from the mock state">
       <div class="total"><div class="label">Open pipeline</div>
         <div class="value" id="tOpen">$0</div><div class="sub" id="tOpenSub"></div></div>
