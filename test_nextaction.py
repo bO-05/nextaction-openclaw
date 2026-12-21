@@ -2299,3 +2299,34 @@ class VarianceFailureTests(unittest.TestCase):
                         "next_action": "Send quote",
                         "due_date": "2026-12-01"}, today="2026-12-21")
         self.assertEqual(s2.data["deals"][0]["due_date"], "2026-12-01")
+
+class CorrectTests(unittest.TestCase):
+    def _store(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "amount": 45000, "stage": "proposal",
+                       "next_action": "Send quote",
+                       "due_date": "2026-12-23"}, today="2026-12-21")
+        return s
+
+    def test_correct_amount_typo_and_undo(self):
+        s = self._store()
+        r = s.correct("d001", amount="4,500", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 4500)
+        self.assertEqual(r["was_amount"], 45000)
+        facts = s.data["deals"][0]["facts"]
+        self.assertTrue(any(f["field"] == "amount" and
+                            f["source_msg_id"].startswith("owner:correct")
+                            for f in facts))
+        s.undo()
+        self.assertEqual(s.data["deals"][0]["amount"], 45000)
+
+    def test_correct_plain_errors_change_nothing(self):
+        s = self._store()
+        for bad in (s.correct("d001", amount="-5", today="2026-12-21"),
+                    s.correct("d001", amount="lots", today="2026-12-21"),
+                    s.correct("d001", amount=45000, today="2026-12-21"),
+                    s.correct("d999", amount=1, today="2026-12-21")):
+            self.assertFalse(bad["ok"], bad)
+        self.assertEqual(s.data["deals"][0]["amount"], 45000)

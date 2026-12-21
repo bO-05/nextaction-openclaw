@@ -2266,6 +2266,65 @@ class Store:
                 "due_date": new_due.isoformat(),
                 "was_due": old_due, "note": note}
 
+    def correct(self, deal_id, amount=None, today=None):
+        """Owner fixes a wrong amount in plain words (typo in the
+        forwarded message, budget changed on a call). No apply
+        JSON to hand-craft. Records a sourced owner fact and the
+        amount history, one undo reverses, plain errors change
+        nothing."""
+        return self._locked(lambda: self._correct(
+            deal_id, amount, today))
+
+    def _correct(self, deal_id, amount, today):
+        today = parse_date(today) if today else date.today()
+        deal, err = self._deal_or_error(deal_id)
+        if err:
+            return err
+        if amount is None:
+            return {"ok": False, "error":
+                    "say what to correct, like --amount 4500; "
+                    "nothing was changed"}
+        try:
+            new_amount = float(str(amount).replace(",", "")
+                               .replace("$", "").strip())
+        except (ValueError, TypeError):
+            return {"ok": False, "error":
+                    "that amount did not read as a number; use "
+                    "digits only, like 4500. Nothing was changed"}
+        if new_amount < 0 or new_amount != new_amount or \
+                new_amount in (float("inf"), float("-inf")):
+            return {"ok": False, "error":
+                    "an amount cannot be negative; nothing was "
+                    "changed"}
+        if new_amount == int(new_amount):
+            new_amount = int(new_amount)
+        old_amount = deal.get("amount")
+        if old_amount == new_amount:
+            return {"ok": False, "error":
+                    f"that deal already says {new_amount}; "
+                    f"nothing was changed"}
+        person = self.person(deal["person_id"])
+        self._snapshot(f"correct {person['name']}", today)
+        src = f"owner:correct:{today.isoformat()}"
+        deal["amount"] = new_amount
+        deal.setdefault("amount_history", []).append(
+            {"amount": new_amount, "source_msg_id": src,
+             "on": today.isoformat()})
+        deal.setdefault("facts", []).append(
+            {"field": "amount", "value": new_amount,
+             "source_msg_id": src, "on": today.isoformat()})
+        deal["last_touched"] = today.isoformat()
+        person["last_touched"] = today.isoformat()
+        self.save()
+        cur = deal.get("currency") or "USD"
+        note = (f"{person['name']} amount corrected from "
+                f"{cur} {old_amount if old_amount is not None else 'not set'} "
+                f"to {cur} {new_amount}; totals now count the "
+                f"corrected amount, undo brings the old one back")
+        return {"ok": True, "deal_id": deal_id,
+                "person": person["name"], "amount": new_amount,
+                "was_amount": old_amount, "note": note}
+
     def timeline(self, query):
         """Per-person history: every sourced fact across their
         deals, grouped by message, oldest first. Facts recorded
@@ -3720,6 +3779,11 @@ def main(argv=None):
     rc.add_argument("--next-action", default=None,
                     help="replacement next action, only if the owner stated one")
     rc.add_argument("--today", default=None)
+    co = sub.add_parser("correct", help="fix a wrong amount in plain words, no JSON")
+    co.add_argument("--deal-id", required=True)
+    co.add_argument("--amount", required=True,
+                    help="corrected amount, digits only, like 4500")
+    co.add_argument("--today", default=None)
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
     tl.add_argument("--format", choices=["md", "json"], default="md")
@@ -3856,6 +3920,11 @@ def main(argv=None):
             result = store.reschedule(a.deal_id, a.due_date,
                                       today=a.today,
                                       next_action=a.next_action)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "correct":
+            result = store.correct(a.deal_id, amount=a.amount,
+                                   today=a.today)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":

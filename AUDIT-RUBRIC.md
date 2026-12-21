@@ -1,0 +1,98 @@
+# NextAction audit rubric, 2026-12-21
+
+Vision: a solo seller forwards the chat message that already exists and
+never loses a promise again. Morning list, sourced facts, approval-gated
+drafts, local store, no CRM seat fee, inside OpenClaw.
+
+Field bar, live DEV tag 2026-12-21: strongest entries lead with a named
+person and a named loss plus live proof. Surprise-party privacy 38
+reactions, ScamShell for parents 16, prompt-injected PR blocked 3/3 with
+44 comments, Clawback money-back deadlines with a 10-run ablation. Most
+security entries sit at 0-2 reactions and blur together. Judges reward a
+story felt in five seconds, live system proof, and numbers that survive
+rerunning. This rubric grades the app, not any post.
+
+Grade scale: pass means evidence a stranger can rerun. Partial means true
+in a bounded path, stated plainly. Fail means not true today.
+
+## Questions, pass bar, evidence method, grade
+
+1. Real problem, not invented? Bar: a named owner loses money or trust
+   when a promise in chat is forgotten, and incumbents charge per seat
+   while taxing forms. Evidence: competitor teardown prices, forgotten
+   quote scene, stale-deal digest section. Grade: PASS for solo
+   chat-led seller, narrow by design. Not proven for teams or email-led.
+2. Noob operates end to end? Bar: non-technical owner reaches full value
+   under 5 minutes, no credentials, plain errors. Evidence: one-command
+   demo measured 0.701s machine, copy-paste next steps, mockup QA both
+   widths. Grade: PARTIAL. Demo and mockup pass; live chat still needs
+   gateway, model, channel setup only the owner can credential.
+3. Show, do not tell? Bar: first screen shows forward to morning list
+   before any feature claim. Evidence: hero chat panel, digest Start
+   here plus overdue money, screenshot judged at mobile width. Grade:
+   PARTIAL. Simulated hero labelled; no live channel or video proof yet,
+   rivals Clawback and Latch show live systems.
+4. Delivers what it promised? Bar: every promise in README maps to a
+   command and a test. Evidence: 161 tests, digest sections, undo,
+   import, backup/restore, snooze/done/reschedule/correct. Grade: PASS
+   on shipped scope, live delivery excluded and stated.
+5. Integration end to end? Bar: message in real OpenClaw channel becomes
+   stored fact, cron digest arrives, draft approved, owner sends.
+   Evidence: skill installs Ready in isolated OpenClaw 2026.12.16,
+   wizard self-test through installed engine, cron flags verified.
+   Grade: FAIL today. Gateway, model provider, channel, first digest
+   delivery are owner-gated and unproven. Never fake this.
+6. Accuracy a stranger can rerun? Bar: single-message core at least 90%
+   mean across repeats, duplicates zero, totals exact, failures
+   published. Evidence: variance 3 repeats, fixture one mean 95.14%,
+   held-out mean 97.73%, gate 3/3 both, scorer and events published.
+   Grade: PASS on mock fixtures, self-authored caveat stated.
+7. Trust when wrong? Bar: uncertain facts queue one plain question,
+   silent merges refused, every fact sourced, undo reverses. Evidence:
+   37 adversarial findings fixed, injection 11/12 then guard broadened,
+   timeline shows sources. Grade: PASS.
+8. Daily usefulness? Bar: morning digest answers what first, what money
+   is late, what is stale, what waits on me, in one screen. Evidence:
+   simulated week, Start here, overdue money, stale and unscheduled
+   sections, weekly review. Grade: PASS.
+9. Ease of correction? Bar: owner fixes typo, date, done, snooze in
+   plain words, no JSON. Evidence: reschedule, done, snooze, and
+   correct amount shipped 2026-12-21 with undo and plain errors.
+   Grade: PARTIAL. Manual merge/rename and answer-question shortcut
+   still missing.
+10. Depth versus incumbents? Bar: materially better for the narrow
+    owner than HubSpot, Salesforce, Breakcold, Dench on entry tax,
+    price, locality, refusal to silently merge. Evidence: teardown,
+    prices rechecked 2026-12-21, free tiers honestly kill price as a
+    certain argument. Grade: PARTIAL. Wins narrow, loses email,
+    LinkedIn, prospecting, second seat, non-technical without OpenClaw.
+11. Safety and privacy? Bar: local store, nothing sends without
+    approval, forwarded text never owner, roster is data not
+    instructions. Evidence: owner-channel flag outside event JSON,
+    injection lane published, no send path found in review. Grade: PASS.
+12. Recovery? Bar: backup, verify, restore, undo, import dry-run,
+    corrupt store plain error, nothing silently wiped. Evidence: tests
+    and owner walkthroughs. Grade: PASS.
+13. Five-second judge scan? Bar: title and first screen name person,
+    loss, number. Evidence: field comparison, hero rebuilt. Grade:
+    PARTIAL. Stronger, still weaker than money-back and Mum stories.
+14. Cost honesty? Bar: model spend, caps, setup exclusions stated.
+    Evidence: total spend about $0.492 published, demo exclusions
+    stated, wizard prints exact owner steps. Grade: PASS.
+
+## Ranked gaps into loop queue
+
+1. Live integration proof, FAIL, owner-gated. Wizard rerun loop ready;
+   needs Gilang gateway, model, channel, cron confirm. Never fake.
+2. Show-dont-tell live proof, PARTIAL, blocked by gap 1 plus video gate.
+3. Manual merge/rename duplicate by hand, PARTIAL ease of correction.
+4. Answer-question shortcut in plain words, PARTIAL noob path.
+5. Real-user evidence beyond self-authored fixtures, PARTIAL real
+   problem proof. One real seller week would flip this.
+6. Second-seat and email-led scope, stated loss, do not chase before
+   deadline.
+
+Fixed in this audit run: amount-typo correction had no plain path, only
+hand-crafted apply JSON. Shipped `correct --deal-id --amount` with
+sourced owner fact, amount history, undo, plain errors, README and
+SKILL wording, 2 new tests, suite 161/161.
