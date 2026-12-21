@@ -25,6 +25,28 @@ except ImportError:  # non-POSIX fallback: locking becomes a no-op
 STAGES = ["discovery", "qualified", "proposal", "negotiation", "won", "lost"]
 TERMINAL = {"won", "lost"}
 OPEN_STAGES = STAGES[:4]
+# Stage odds for the weighted pipeline, the number a seller actually
+# forecasts from. Defaults follow the usual CRM convention (HubSpot
+# and Salesforce ship similar stage probabilities); they are stated
+# wherever the weighted number prints, never hidden inside it.
+STAGE_PROBABILITY = {"discovery": 0.10, "qualified": 0.25,
+                     "proposal": 0.50, "negotiation": 0.75,
+                     "won": 1.0, "lost": 0.0}
+_WAITING_RE = None  # compiled below, after re is imported
+
+
+def _waiting_on_them(next_action):
+    """Ball in their court: the next step is the customer's move
+    (legal redlines, their signature, their reply), not a promise
+    the owner made. A pro never reads their lateness as his miss,
+    and Start here must never say 'wait'."""
+    global _WAITING_RE
+    if _WAITING_RE is None:
+        import re as _re
+        _WAITING_RE = _re.compile(
+            r"^\s*(wait|waiting|await|awaiting)\b"
+            r"|\bwaiting (on|for)\b", _re.I)
+    return bool(next_action and _WAITING_RE.search(next_action))
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
               "deal_title", "amount", "stage", "next_action", "due_date",
               "lost_reason", "correction", "confidence", "uncertain_fields",
@@ -772,6 +794,13 @@ def _validate_store(data):
     return data
 
 
+
+def _stage_odds_note():
+    odds = ", ".join(
+        f"{stage} {int(STAGE_PROBABILITY[stage] * 100)}%"
+        for stage in OPEN_STAGES)
+    return f"Weighted by stage odds ({odds})."
+
 class Store:
     def __init__(self, path=None):
         # Resolve symlinks so save() replaces the real file, not the link.
@@ -1512,7 +1541,9 @@ class Store:
                 "since": since.isoformat(),
                 "won": [r for r in closed if r["stage"] == "won"],
                 "lost": [r for r in closed if r["stage"] == "lost"],
-                "overdue": d["overdue"], "due_today": d["due_today"],
+                "overdue": d["overdue"],
+                "waiting_overdue": d.get("waiting_overdue", []),
+                "due_today": d["due_today"],
                 "due_soon": d["due_soon"], "stale": d["stale"],
                 "unscheduled": d["unscheduled"],
                 "snoozed": d.get("snoozed", []),
@@ -1534,7 +1565,11 @@ class Store:
                  f"{_fmt_date(r['date'], year=True)}", ""]
         sections = (("Won", r["won"], "nothing won this week"),
                     ("Lost", r["lost"], "nothing lost this week"),
-                    ("Overdue", r["overdue"], "nothing overdue"),
+                    ("Overdue on you", r["overdue"],
+                     "nothing overdue on you"),
+                    ("Waiting on them, past their date",
+                     r.get("waiting_overdue", []),
+                     "nobody is past their date"),
                     ("Due today", r["due_today"], "nothing due today"),
                     ("Due in the next 7 days", r["due_soon"],
                      "nothing due in the next 7 days"),
@@ -1559,7 +1594,9 @@ class Store:
             if r["lost"]:
                 closed.append(f"{len(r['lost'])} lost")
             needs = []
-            for rows, word in ((r["overdue"], "overdue"),
+            for rows, word in ((r["overdue"], "overdue on you"),
+                               (r.get("waiting_overdue", []),
+                                "waiting on them past their date"),
                                (r["due_today"], "due today"),
                                (r["due_soon"],
                                 "due in the next 7 days"),
@@ -1574,6 +1611,18 @@ class Store:
             summary = []
             if closed:
                 summary.append("This week: " + ", ".join(closed) + ".")
+            closed_n = len(r["won"]) + len(r["lost"])
+            if closed_n:
+                won_amt = sum(x["amount"] or 0 for x in r["won"])
+                lost_amt = sum(x["amount"] or 0 for x in r["lost"])
+                rate = f"Win rate this week: {len(r['won'])} of " \
+                       f"{closed_n} closed " \
+                       f"({len(r['won']) * 100 // closed_n}%)"
+                if won_amt + lost_amt:
+                    rate += (f", {_fmt_money(won_amt, 'USD')} won of "
+                             f"{_fmt_money(won_amt + lost_amt, 'USD')} "
+                             f"closed value")
+                summary.append(rate + ".")
             if needs:
                 summary.append("Needs you: " + ", ".join(needs) + ".")
             lines.append(" ".join(summary))
@@ -3318,9 +3367,18 @@ class Store:
             amt = d["amount"] or 0.0
             bucket = by_currency.setdefault(
                 d.get("currency", "USD"),
-                {"open_pipeline": 0.0, "won": 0.0, "lost": 0.0})
+                {"open_pipeline": 0.0, "weighted_pipeline": 0.0,
+                 "won": 0.0, "lost": 0.0, "by_stage": {}})
+            stage_bucket = bucket["by_stage"].setdefault(
+                d["stage"], {"deals": 0, "amount": 0.0,
+                             "weighted": 0.0})
+            stage_bucket["deals"] += 1
+            stage_bucket["amount"] += amt
+            stage_bucket["weighted"] += amt * STAGE_PROBABILITY[d["stage"]]
             if d["stage"] in OPEN_STAGES:
                 bucket["open_pipeline"] += amt
+                bucket["weighted_pipeline"] += (
+                    amt * STAGE_PROBABILITY[d["stage"]])
                 open_deals += 1
             elif d["stage"] == "won":
                 bucket["won"] += amt
@@ -3328,14 +3386,18 @@ class Store:
                 bucket["lost"] += amt
         if len(by_currency) <= 1:
             cur = next(iter(by_currency), "USD")
-            bucket = by_currency.get(cur, {"open_pipeline": 0.0,
-                                           "won": 0.0, "lost": 0.0})
+            bucket = by_currency.get(
+                cur, {"open_pipeline": 0.0, "weighted_pipeline": 0.0,
+                      "won": 0.0, "lost": 0.0, "by_stage": {}})
             return {"open_pipeline": bucket["open_pipeline"],
+                    "weighted_pipeline": bucket["weighted_pipeline"],
+                    "by_stage": bucket["by_stage"],
                     "won": bucket["won"], "lost": bucket["lost"],
                     "open_deals": open_deals, "currency": cur,
                     "mixed_currencies": False,
                     "by_currency": by_currency}
-        return {"open_pipeline": None, "won": None, "lost": None,
+        return {"open_pipeline": None, "weighted_pipeline": None,
+                "by_stage": {}, "won": None, "lost": None,
                 "open_deals": open_deals, "currency": None,
                 "mixed_currencies": True, "by_currency": by_currency}
 
@@ -3350,7 +3412,12 @@ class Store:
                      f"Won: {_fmt_money(b['won'], cur)}. "
                      f"Lost: {_fmt_money(b['lost'], cur)}."
                      for cur, b in sorted(t["by_currency"].items())]
-            lines.append(f"Open deals: {t['open_deals']}.")
+            lines.extend(
+                f"Weighted ({cur}): "
+                f"{_fmt_money(b['weighted_pipeline'], cur)}."
+                for cur, b in sorted(t["by_currency"].items()))
+            lines.append(f"Open deals: {t['open_deals']}. "
+                         + _stage_odds_note())
             return "\n".join(lines) + "\n"
         cur = next(iter(t["by_currency"]), "USD")
         sym = "$" if cur == "USD" else cur + " "
@@ -3358,7 +3425,10 @@ class Store:
                 f"{t['open_deals']} deal"
                 + ("" if t['open_deals'] == 1 else "s")
                 + f". Won: {sym}{t['won']:,.0f}. "
-                f"Lost: {sym}{t['lost']:,.0f}.\n")
+                f"Lost: {sym}{t['lost']:,.0f}.\n"
+                f"Weighted pipeline: {sym}"
+                f"{t['weighted_pipeline']:,.0f}. "
+                + _stage_odds_note() + "\n")
 
     def queue(self, today):
         """Ranked follow-ups: overdue first (most days, then amount),
@@ -3384,6 +3454,12 @@ class Store:
                          "next_action": d["next_action"], "due_date": d["due_date"],
                          "lost_reason": d.get("lost_reason"),
                          "snoozed_until": d.get("snoozed_until"),
+                         "waiting_on_them": _waiting_on_them(
+                             d.get("next_action")),
+                         "weighted_amount": (
+                             (d["amount"] or 0.0)
+                             * STAGE_PROBABILITY[d["stage"]]
+                             if d["amount"] is not None else None),
                          "days_overdue": (today - due).days})
         # Overdue: most days late first, amount breaks ties. Upcoming:
         # soonest promise first, amount only breaks same-date ties, so
@@ -3406,6 +3482,8 @@ class Store:
                  "currency": d.get("currency", "USD"),
                  "next_action": d["next_action"], "due_date": None,
                  "lost_reason": d.get("lost_reason"),
+                 "waiting_on_them": _waiting_on_them(
+                     d.get("next_action")),
                  "snoozed_until": d.get("snoozed_until")}
                 for d in self.data["deals"]
                 if d["stage"] not in TERMINAL and not d["due_date"]
@@ -3422,6 +3500,10 @@ class Store:
                "next_action": d["next_action"], "due_date": d["due_date"],
                "lost_reason": d.get("lost_reason"),
                "snoozed_until": d.get("snoozed_until"),
+               "waiting_on_them": _waiting_on_them(d.get("next_action")),
+               "weighted_amount": (
+                   (d["amount"] or 0.0) * STAGE_PROBABILITY[d["stage"]]
+                   if d["amount"] is not None else None),
                "last_touched": d.get("last_touched")}
         if today is not None and d["due_date"]:
             row["days_overdue"] = (today - parse_date(d["due_date"])).days
@@ -3441,7 +3523,10 @@ class Store:
             raise ValueError("stale_days must be an integer >= 0")
         today = parse_date(today)
         rows = self.queue(today)
-        overdue = [r for r in rows if r["days_overdue"] > 0]
+        overdue_all = [r for r in rows if r["days_overdue"] > 0]
+        overdue = [r for r in overdue_all if not r["waiting_on_them"]]
+        waiting_overdue = [r for r in overdue_all
+                           if r["waiting_on_them"]]
         due_today = [r for r in rows if r["days_overdue"] == 0]
         # Due within the next week: a deal due tomorrow must be visible
         # in the morning view, not hidden behind "nothing needs you".
@@ -3457,7 +3542,8 @@ class Store:
         # imported deal due tomorrow has no touch on record, and
         # calling the due-soon section clear while it sits in stale
         # reads as a lie in the morning digest.
-        listed = {r["deal_id"] for r in overdue + due_today + due_soon}
+        listed = {r["deal_id"] for r in
+                  overdue + waiting_overdue + due_today + due_soon}
         snoozed = [self._deal_row(d, today) for d in self.data["deals"]
                    if d["stage"] != "lost" and d.get("snoozed_until")
                    and parse_date(d["snoozed_until"]) > today]
@@ -3502,7 +3588,9 @@ class Store:
         unscheduled = [r for r in self.unscheduled(today)
                        if r["deal_id"] not in shown]
         return {"date": today.isoformat(), "stale_days": stale_days,
-                "overdue": overdue, "due_today": due_today,
+                "overdue": overdue,
+                "waiting_overdue": waiting_overdue,
+                "due_today": due_today,
                 "due_soon": due_soon,
                 "stale": stale, "unscheduled": unscheduled,
                 "recently_imported": recently_imported,
@@ -3521,7 +3609,8 @@ class Store:
         short_date = _fmt_date
         d = self.digest(today, stale_days)
         t = d["totals"]
-        need = (len(d["overdue"]) + len(d["due_today"])
+        need = (len(d["overdue"]) + len(d.get("waiting_overdue", []))
+                + len(d["due_today"])
                 + len(d.get("due_soon", [])) + len(d["stale"])
                 + len(d["unscheduled"]))
         lines = [f"# Morning digest, {short_date(d['date'])} "
@@ -3529,7 +3618,10 @@ class Store:
         if need or d["questions"]:
             bits = []
             if d["overdue"]:
-                bits.append(f"{len(d['overdue'])} overdue")
+                bits.append(f"{len(d['overdue'])} overdue on you")
+            if d.get("waiting_overdue"):
+                bits.append(f"{len(d['waiting_overdue'])} waiting on "
+                            f"them past their date")
             if d["due_today"]:
                 bits.append(f"{len(d['due_today'])} due today")
             if d.get("due_soon"):
@@ -3546,23 +3638,50 @@ class Store:
             lines.append("Needs you: " + ", ".join(bits) + ".")
         else:
             lines.append("Nothing needs you today.")
-        first = (d["overdue"] or d["due_today"] or d.get("due_soon")
-                 or d["stale"] or d["unscheduled"])
+        # Start here is the owner's move, never 'wait': a deal whose
+        # ball sits with the customer becomes a chase only when
+        # nothing of the owner's own is due.
+        mine = [r for r in (d["overdue"] + d["due_today"]
+                            + d.get("due_soon", []))
+                if not r.get("waiting_on_them")]
+        first = (mine or d["stale"] or d["unscheduled"]
+                 or d.get("waiting_overdue"))
         if first:
             r = first[0]
-            lines.append(f"Start here: {esc(r['next_action']) or 'follow up'}"
-                         f" — {esc(r['person'])}"
-                         + (f" ({money(r)})" if r["amount"] is not None
-                            else "") + ".")
+            if r.get("waiting_on_them"):
+                lines.append(
+                    f"Start here: chase {esc(r['person'])}"
+                    + (f" ({money(r)})" if r["amount"] is not None
+                       else "")
+                    + f" — {esc(r['next_action'])}, "
+                      f"{r['days_overdue']}d past their date.")
+            else:
+                lines.append(
+                    f"Start here: {esc(r['next_action']) or 'follow up'}"
+                    f" — {esc(r['person'])}"
+                    + (f" ({money(r)})" if r["amount"] is not None
+                       else "") + ".")
         if d["overdue"]:
             by_cur = {}
             for r in d["overdue"]:
                 if r["amount"] is not None:
                     by_cur[r["currency"]] = by_cur.get(r["currency"], 0) + r["amount"]
             if by_cur:
-                lines.append("Overdue money: " + ", ".join(
+                lines.append("Overdue on you: " + ", ".join(
                     f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
                     for cur, amt in sorted(by_cur.items())) + ".")
+        if d.get("waiting_overdue"):
+            by_cur = {}
+            for r in d["waiting_overdue"]:
+                if r["amount"] is not None:
+                    by_cur[r["currency"]] = by_cur.get(
+                        r["currency"], 0) + r["amount"]
+            if by_cur:
+                lines.append(
+                    "Waiting on them past their date: " + ", ".join(
+                        f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
+                        for cur, amt in sorted(by_cur.items()))
+                    + " (chase, not your miss).")
         if not self.data["deals"]:
             lines.append("No deals yet. Forward a customer chat with "
                          "a promise in it, and tomorrow's list will "
@@ -3585,10 +3704,16 @@ class Store:
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
-        section("Overdue", d["overdue"],
+        section("Overdue on you", d["overdue"],
                 lambda r: f" (was due {short_date(r['due_date'])}, "
                           f"{r['days_overdue']}d late)",
-                clear_label="nothing overdue")
+                clear_label="nothing overdue on you")
+        if d.get("waiting_overdue"):
+            section("Waiting on them, past their date",
+                    d["waiting_overdue"],
+                    lambda r: f" (their date was "
+                              f"{short_date(r['due_date'])}, "
+                              f"{r['days_overdue']}d ago, chase)")
         section("Due today", d["due_today"], lambda r: "",
                 clear_label="nothing due today")
         def due_soon_note(r):

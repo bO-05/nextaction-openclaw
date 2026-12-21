@@ -129,7 +129,9 @@ python3 scripts/nextaction.py --store <store-path> queue --today <YYYY-MM-DD> --
 python3 scripts/nextaction.py --store <store-path> totals
 ```
 
-Present the digest as returned: totals, overdue, due today, stale
+Present the digest as returned: totals with weighted pipeline
+(stage odds stated), overdue on the owner, waiting-on-them past
+their date, due today, stale
 (14+ days, `--stale-days`), unscheduled, questions waiting. Totals
 come from the engine, never your own sum. Surface every waiting
 question. Relay engine errors in their plain wording; never show

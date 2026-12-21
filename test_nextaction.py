@@ -583,11 +583,11 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(d["due_soon"][0]["days_since_touch"], 20)
         self.assertEqual(d["totals"]["open_pipeline"], 12000)
         md = s.digest_markdown("2026-12-21", stale_days=14)
-        for needle in ("Morning digest, 21 Dec", "Needs you: 1 overdue, 1 due today, 1 due in the next 7 days",
-                       "Overdue (1)", "Due today (1)",
+        for needle in ("Morning digest, 21 Dec", "Needs you: 1 overdue on you, 1 due today, 1 due in the next 7 days",
+                       "Overdue on you (1)", "Due today (1)",
                        "Due in the next 7 days (1)",
                        "no touch in 20d",
-                       "Start here:", "Overdue money: $",
+                       "Start here:", "Overdue on you: $",
                        "No deals gone quiet, every open deal has a due date, "
                        "and no questions waiting."):
             self.assertIn(needle, md)
@@ -2034,8 +2034,12 @@ class TestDailyWeekBarks(unittest.TestCase):
                        "due_date": "2026-12-10"}, today="2026-12-14")
         r = s.review("2026-12-21", days=7)
         self.assertEqual([x["person"] for x in r["won"]], ["Sam Lee"])
-        self.assertEqual([x["person"] for x in r["overdue"]],
-                         ["Priya Nair"])
+        # Ball in their court: Priya's legal team is late, not the
+        # owner. She sits in waiting_overdue, never in overdue.
+        self.assertEqual(r["overdue"], [])
+        self.assertEqual(
+            [x["person"] for x in r["waiting_overdue"]],
+            ["Priya Nair"])
         md = s.review_markdown("2026-12-21")
         self.assertIn("Weekly review", md)
         self.assertIn("Kickoff", md)
@@ -2716,7 +2720,7 @@ class HumanSurfaceTests(unittest.TestCase):
                        "due_date": "2026-12-18"}, today="2026-12-15")
         md = s.review_markdown("2026-12-21")
         self.assertNotIn("- none", md)
-        self.assertIn("Needs you: 1 overdue.", md)
+        self.assertIn("Needs you: 1 overdue on you.", md)
         self.assertIn("Nothing won this week", md)
         self.assertLess(md.index("Needs you"), md.index("## Overdue"))
 
@@ -3086,3 +3090,65 @@ class WonGuardTests(unittest.TestCase):
             "Mark Maya won at $4,500, I will send the contract",
             "Send contract", owner=True)
         self.assertEqual(stage, "won")
+
+
+class TestProSellerForecast(unittest.TestCase):
+    """Pro bark 2026-12-22: open pipeline counted a $90k discovery
+    call the same as $48k in negotiation, Start here said 'Wait for
+    legal redlines', and their lateness read as the owner's overdue
+    money. Weighted pipeline, ball-in-court, win rate fix it."""
+
+    def _week(self):
+        s = Store()
+        rows = [
+            ("w1", "Dana Whitfield", 48000, "negotiation",
+             "Wait for legal redlines", "2026-12-18"),
+            ("w2", "Tom Alvarez", 3200, "qualified",
+             "Send proposal", "2026-12-23"),
+            ("w3", "Sofia Marino", 21500, "proposal",
+             "Follow up on proposal", None),
+            ("w4", "Kenji Sato", 90000, "discovery",
+             "Intro call", "2026-12-29"),
+            ("w5", "Ruth Okafor", 12000, "won",
+             "Send invoice", "2026-12-22"),
+            ("w6", "Paul Girard", 7600, "lost", None, None),
+        ]
+        for mid, person, amount, stage, nxt, due in rows:
+            ev = {"source_msg_id": mid, "person": person,
+                  "amount": amount, "stage": stage}
+            if nxt:
+                ev["next_action"] = nxt
+            if due:
+                ev["due_date"] = due
+            if stage == "lost":
+                ev["lost_reason"] = "price"
+            s.apply_event(ev, today="2026-12-22")
+        return s
+
+    def test_weighted_pipeline_by_stage_odds(self):
+        t = self._week().totals()
+        self.assertEqual(t["open_pipeline"], 162700)
+        # 48000*.75 + 3200*.25 + 21500*.50 + 90000*.10
+        self.assertEqual(t["weighted_pipeline"], 56550)
+        self.assertEqual(t["by_stage"]["discovery"]["weighted"], 9000)
+        md = self._week().totals_markdown()
+        self.assertIn("Weighted pipeline: $56,550", md)
+        self.assertIn("discovery 10%", md)
+
+    def test_ball_in_their_court_never_start_here(self):
+        s = self._week()
+        d = s.digest("2026-12-22")
+        self.assertEqual(d["overdue"], [])
+        self.assertEqual([r["person"] for r in d["waiting_overdue"]],
+                         ["Dana Whitfield"])
+        md = s.digest_markdown("2026-12-22")
+        self.assertIn("Start here: Send invoice", md)
+        self.assertNotIn("Start here: Wait", md)
+        self.assertIn("Waiting on them past their date: $48,000 "
+                      "(chase, not your miss)", md)
+        self.assertNotIn("Overdue money", md)
+
+    def test_review_win_rate_count_and_value(self):
+        md = self._week().review_markdown("2026-12-22")
+        self.assertIn("Win rate this week: 1 of 2 closed (50%), "
+                      "$12,000 won of $19,600 closed value", md)

@@ -333,3 +333,45 @@ persistence one command in wizard, setup, README, skill:
 `openclaw gateway install`, restart with `openclaw gateway restart`.
 README live claim updated to Q5 PARTIAL channel only. Tests 195/195
 root, 193/193 repo, scorer 4/4. Spend $0 of $0.05 cap.
+
+Fixed 06:23 run (stacked with parallel live-barks lane, push next):
+evidence gate amount check counted date/time numbers as money.
+"Send the quote by 24 Dec" stored a $24 deal. Day-month, month-day,
+slash dates, ordinals, am/pm and clock times now state no amount;
+a bare year counts only with a currency marker ($2026, 2026
+dollars, 2,026). Real amount in the same sentence still passes.
+Q7 trust adversarial strengthened. Tests 195/195 root discovery
+(engine 184), CLI fresh-store bark verified both ways. Q5 live
+PARTIAL per winner lane (channel owner step left), not faked.
+
+Fixed 2026-12-22 pro-level lane A (veteran seller standard): open
+pipeline counted a $90k discovery call the same as $48k in
+negotiation, Start here said "Wait for legal redlines", and the
+customer's lateness read as the owner's overdue money. Totals now
+carry weighted pipeline by stated stage odds (discovery 10%,
+qualified 25%, proposal 50%, negotiation 75%) plus by-stage
+breakdown; ball-in-their-court deals split into waiting_overdue,
+never Start here (chase only when nothing of the owner's is due),
+never "overdue on you"; weekly review prints win rate by count
+and closed value. Q8 daily usefulness and Q10 depth strengthened.
+Still unimpressed, queued: no close date distinct from next-step
+due date, won counts before invoice paid, no champion/economic
+buyer, no age-in-stage, no pipeline coverage vs a target.
+Tests 187 engine. Spend $0 of $0.05 cap.
+
+Fixed 2026-12-22 pro-level lane C: mockup brought to the digest's
+human standard. Focus no longer dies to body on deal actions or
+stays off-screen after queue taps; skip link, main landmark,
+current-section nav, timeline aria-controls with preserved state,
+stage list semantics, forced-colors/print rules, closed-card
+opacity contrast restored. Hero, totals, and digest now agree on
+one story (Jonah $6,800 3d overdue first, Maya $9,500 2d overdue,
+needs 3 overdue and 2 due today). Digest clear line speaks in
+sentences, ranks only actionable rows, blank next steps named.
+Ledger/cards/timeline/draft facts human dates, no stage=/ISO
+robot fields. Search covers stage/amount/alias/lost reason.
+Chromium interactive QA 1280/390/320/640 widths: no overflow, no
+sub-48px targets, mobile phone/totals/CTA above fold. Mockup
+regression tests 3/3 root and repo. U1-U8 stay PASS with stronger
+evidence; Q13 five-second scan strengthened, still PARTIAL until
+a stranger/judge test. Spend $0.
