@@ -516,12 +516,13 @@ def _validate_store(data):
                 raise _store_error(f"deal {did} has a broken {key} list")
             deal.setdefault(key, [])
         for key in ("next_action", "due_date", "lost_reason",
-                    "last_touched", "imported_on"):
+                    "last_touched", "imported_on", "snoozed_until"):
             if deal.get(key) is not None and not isinstance(
                     deal[key], str):
                 raise _store_error(f"deal {did} has a broken {key}")
             deal.setdefault(key, None)
-        for key in ("due_date", "last_touched", "imported_on"):
+        for key in ("due_date", "last_touched", "imported_on",
+                    "snoozed_until"):
             if deal.get(key):
                 try:
                     parse_date(deal[key])
@@ -537,6 +538,12 @@ def _validate_store(data):
             if not isinstance(fact, dict) or "field" not in fact \
                     or "source_msg_id" not in fact:
                 raise _store_error(f"deal {did} has a broken fact record")
+            if fact.get("on") is not None:
+                try:
+                    parse_date(fact["on"])
+                except (ValueError, TypeError):
+                    raise _store_error(
+                        f"deal {did} has a fact with a broken date")
     for question in data["questions"]:
         if not isinstance(question, dict) or not isinstance(
                 question.get("question"), str) \
@@ -1267,6 +1274,7 @@ class Store:
                 "overdue": d["overdue"], "due_today": d["due_today"],
                 "due_soon": d["due_soon"], "stale": d["stale"],
                 "unscheduled": d["unscheduled"],
+                "snoozed": d.get("snoozed", []),
                 "questions": d["questions"], "totals": d["totals"]}
 
     def review_markdown(self, today, days=7):
@@ -1288,11 +1296,19 @@ class Store:
                             ("Due today", r["due_today"]),
                             ("Due in the next 7 days", r["due_soon"]),
                             ("Stale", r["stale"]),
+                            ("Snoozed", r.get("snoozed", [])),
                             ("No due date", r["unscheduled"])):
             lines.append(f"## {title} ({len(rows)})")
-            lines.extend(line(x, f" · next: {esc(x['next_action'])}"
-                              if x.get("next_action") else "")
-                         for x in rows)
+            def note(x):
+                bits = []
+                if x.get("next_action"):
+                    bits.append(f"next: {esc(x['next_action'])}")
+                if x["stage"] == "lost" and x.get("lost_reason"):
+                    bits.append(f"lost because: {esc(x['lost_reason'])}")
+                if x.get("snoozed_until"):
+                    bits.append(f"snoozed until {x['snoozed_until']}")
+                return (" · " + " · ".join(bits)) if bits else ""
+            lines.extend(line(x, note(x)) for x in rows)
             if not rows:
                 lines.append("- none")
             lines.append("")
@@ -1616,7 +1632,8 @@ class Store:
             queued.append("alias_conflict")
 
         def fact(field, value):
-            entry = {"field": field, "value": value, "source_msg_id": src}
+            entry = {"field": field, "value": value, "source_msg_id": src,
+                     "on": today.isoformat()}
             if entry not in deal["facts"]:
                 deal["facts"].append(entry)
             if field not in applied:
@@ -1788,6 +1805,11 @@ class Store:
         if applied or is_new_person or (not storable and not queued):
             person["last_touched"] = today.isoformat()
             deal["last_touched"] = today.isoformat()
+            if deal.get("snoozed_until"):
+                # A real message about the deal wakes it: snooze is
+                # the owner saying "not now", not a mute on news.
+                deal["snoozed_until"] = None
+                fact("snooze_cleared", today.isoformat())
         self._resolve_questions(src, person, deal, confirmed)
         surname_q = self._surname_question(src, person, deal, is_new_person)
         if surname_q:
@@ -2017,6 +2039,259 @@ class Store:
             deal_id=deal["id"], held_values=held or None)
         return q["question"]
 
+
+    # --- owner actions: snooze, done, timeline ------------------------
+    def _deal_or_error(self, deal_id):
+        deal = next((d for d in self.data["deals"]
+                     if d["id"] == deal_id), None)
+        if deal is None:
+            return None, {"ok": False, "error":
+                          f"no deal with id {deal_id} in this store; "
+                          f"nothing was changed. Search the name "
+                          f"first, the deal id is on each result"}
+        return deal, None
+
+    def snooze(self, deal_id, days=None, until=None, today=None):
+        """Park a deal until a date: it leaves the queue, digest
+        needs-you sections, and stale list, then resurfaces on the
+        snooze date with its original due date intact. A real
+        message about the deal wakes it early. One undo reverses."""
+        return self._locked(lambda: self._snooze(
+            deal_id, days, until, today))
+
+    def _snooze(self, deal_id, days, until, today):
+        today = parse_date(today) if today else date.today()
+        deal, err = self._deal_or_error(deal_id)
+        if err:
+            return err
+        if deal["stage"] == "lost":
+            return {"ok": False, "error":
+                    "that deal is lost, so there is nothing to "
+                    "snooze; nothing was changed"}
+        if until:
+            try:
+                back = parse_date(until)
+            except (ValueError, TypeError):
+                return {"ok": False, "error":
+                        "the snooze date did not read as a date; "
+                        "use YYYY-MM-DD, like 2026-12-28. Nothing "
+                        "was changed"}
+        elif days is not None:
+            if isinstance(days, bool) or not isinstance(days, int) \
+                    or days < 1 or days > 365:
+                return {"ok": False, "error":
+                        "snooze days must be a whole number from 1 "
+                        "to 365; nothing was changed"}
+            back = today + timedelta(days=days)
+        else:
+            back = today + timedelta(days=7)
+        if back <= today:
+            return {"ok": False, "error":
+                    "the snooze date must be after today, or the "
+                    "deal would resurface immediately; nothing "
+                    "was changed"}
+        person = self.person(deal["person_id"])
+        self._snapshot(f"snooze {person['name']}", today)
+        deal["snoozed_until"] = back.isoformat()
+        deal.setdefault("facts", []).append(
+            {"field": "snoozed_until", "value": back.isoformat(),
+             "source_msg_id": f"owner:snooze:{today.isoformat()}",
+             "on": today.isoformat()})
+        self.save()
+        return {"ok": True, "deal_id": deal_id,
+                "person": person["name"],
+                "snoozed_until": back.isoformat(),
+                "note": f"{person['name']} is parked until "
+                        f"{back.isoformat()}; it resurfaces then "
+                        f"with its due date unchanged, and a new "
+                        f"message about the deal wakes it early"}
+
+    def done(self, deal_id, today=None, next_action=None,
+             due_date=None):
+        """Mark the current next action done without inventing a new
+        date. With no replacement, the deal keeps its stage and
+        amount and shows under no due date until the owner states
+        the next promise; a won kickoff marked done simply leaves
+        the queue. One undo reverses."""
+        return self._locked(lambda: self._done(
+            deal_id, today, next_action, due_date))
+
+    def _done(self, deal_id, today, next_action, due_date):
+        today = parse_date(today) if today else date.today()
+        deal, err = self._deal_or_error(deal_id)
+        if err:
+            return err
+        if deal["stage"] == "lost":
+            return {"ok": False, "error":
+                    "that deal is lost, so there is no next action "
+                    "to finish; nothing was changed"}
+        if not deal.get("next_action") and not deal.get("due_date") \
+                and not next_action:
+            return {"ok": False, "error":
+                    "that deal has no next action or due date on "
+                    "record, so there is nothing to mark done; "
+                    "nothing was changed"}
+        new_due = None
+        if due_date:
+            try:
+                new_due = parse_date(due_date).isoformat()
+            except (ValueError, TypeError):
+                return {"ok": False, "error":
+                        "the new due date did not read as a date; "
+                        "use YYYY-MM-DD, like 2026-12-28. Nothing "
+                        "was changed"}
+        if next_action is not None:
+            next_action = _clean_str(next_action)
+            if not next_action or len(next_action) > 500:
+                return {"ok": False, "error":
+                        "the new next action was empty or too "
+                        "long; nothing was changed"}
+        person = self.person(deal["person_id"])
+        finished = deal.get("next_action")
+        self._snapshot(f"done {person['name']}", today)
+        src = f"owner:done:{today.isoformat()}"
+        deal.setdefault("facts", []).append(
+            {"field": "next_action_done", "value": finished,
+             "source_msg_id": src, "on": today.isoformat()})
+        deal["next_action"] = next_action
+        deal["due_date"] = new_due
+        deal["snoozed_until"] = None
+        deal["last_touched"] = today.isoformat()
+        person["last_touched"] = today.isoformat()
+        if next_action:
+            deal["facts"].append(
+                {"field": "next_action", "value": next_action,
+                 "source_msg_id": src, "on": today.isoformat()})
+        if new_due:
+            deal["facts"].append(
+                {"field": "due_date", "value": new_due,
+                 "source_msg_id": src, "on": today.isoformat()})
+        self.save()
+        note = (f"done: {finished or 'the dated promise'} for "
+                f"{person['name']} is finished")
+        note += (f"; next is {next_action}"
+                 + (f" due {new_due}" if new_due else "")
+                 if next_action else
+                 "; no new date was invented, so the deal shows "
+                 "under no due date until you state the next "
+                 "promise" if deal["stage"] not in TERMINAL else
+                 "; the follow-through is complete")
+        return {"ok": True, "deal_id": deal_id,
+                "person": person["name"], "finished": finished,
+                "next_action": next_action, "due_date": new_due,
+                "note": note}
+
+    def timeline(self, query):
+        """Per-person history: every sourced fact across their
+        deals, grouped by message, oldest first. Facts recorded
+        before dates were kept say so instead of inventing one."""
+        results = self.search(query)
+        if not results:
+            return {"ok": False, "error":
+                    f"no contact matches '{query}'; try part of a "
+                    f"name, a company, or a deal word. Nothing "
+                    f"was changed"}
+        exact = [r for r in results if r["matched_on"] == ["name"]
+                 or norm(r["person"]) == norm(query)]
+        chosen = exact[0] if len(exact) == 1 else \
+            results[0] if len(results) == 1 else None
+        if chosen is None:
+            return {"ok": False, "ambiguous": True,
+                    "candidates": [{"person": r["person"],
+                                    "company": r["company"],
+                                    "person_id": r["person_id"]}
+                                   for r in results],
+                    "error": "more than one contact matches; say "
+                             "which one: " + ", ".join(
+                                 r["person"] + (
+                                     f" ({r['company']})"
+                                     if r["company"] else "")
+                                 for r in results)}
+        person = self.person(chosen["person_id"])
+        deals = [d for d in self.data["deals"]
+                 if d["person_id"] == person["id"]]
+        entries = []
+        for deal in deals:
+            groups = {}
+            for fact in deal.get("facts", []):
+                key = (fact.get("on"), fact["source_msg_id"])
+                groups.setdefault(key, []).append(fact)
+            for (on, src), facts in groups.items():
+                entries.append({
+                    "on": on, "source_msg_id": src,
+                    "deal_id": deal["id"], "title": deal["title"],
+                    "facts": [{"field": f["field"],
+                               "value": f.get("value")}
+                              for f in facts]})
+        entries.sort(key=lambda e: (e["on"] is not None,
+                                    e["on"] or "",
+                                    e["source_msg_id"]))
+        return {"ok": True, "person": person["name"],
+                "person_id": person["id"],
+                "company": person.get("company"),
+                "aliases": person.get("aliases", []),
+                "deals": [self._deal_row(d) for d in deals],
+                "questions": [q for q in self.data["questions"]
+                              if q.get("person_id") == person["id"]],
+                "entries": entries}
+
+    def timeline_markdown(self, query):
+        esc = _esc_md
+        r = self.timeline(query)
+        if not r.get("ok"):
+            return r["error"] + "\n"
+        labels = {"person": "contact", "company": "company",
+                  "email": "email", "alias": "also known as",
+                  "deal_title": "deal", "stage": "stage",
+                  "amount": "amount", "currency": "currency",
+                  "next_action": "next action",
+                  "next_action_mention": "next action mentioned",
+                  "next_action_done": "done",
+                  "due_date": "due", "lost_reason": "lost because",
+                  "snoozed_until": "snoozed until",
+                  "snooze_cleared": "woke from snooze",
+                  "imported_sources": "imported sources"}
+        lines = [f"# {esc(r['person'])}"
+                 + (f" ({esc(r['company'])})" if r["company"] else ""),
+                 ""]
+        for deal in r["deals"]:
+            amt = ("amount not set" if deal["amount"] is None else
+                   f"{deal['currency']} {deal['amount']:,.0f}")
+            lines.append(
+                f"- **{esc(deal['title'])}** · "
+                f"{deal['stage'].title()} · {amt}"
+                + (f" · next: {esc(deal['next_action'])}"
+                   if deal.get("next_action") else "")
+                + (f" · due {deal['due_date']}"
+                   if deal.get("due_date") else " · no due date")
+                + (f" · snoozed until {deal['snoozed_until']}"
+                   if deal.get("snoozed_until") else "")
+                + (f" · lost because: {esc(deal['lost_reason'])}"
+                   if deal["stage"] == "lost"
+                   and deal.get("lost_reason") else "")
+                + f" · {deal['deal_id']}")
+        lines.append("")
+        if not r["entries"]:
+            lines.append("No sourced facts on record yet.")
+        for e in r["entries"]:
+            when = e["on"] or "date not recorded"
+            bits = []
+            for f in e["facts"]:
+                label = labels.get(f["field"], f["field"])
+                value = f["value"]
+                if f["field"] == "stage" and isinstance(value, str):
+                    value = value.title()
+                bits.append(f"{label}: {esc(value)}"
+                            if value is not None else label)
+            lines.append(f"- {when} · {esc(e['title'])}: "
+                         + "; ".join(bits)
+                         + f" (src {esc(e['source_msg_id'])})")
+        if r["questions"]:
+            lines.extend(["", "Questions waiting:"])
+            lines.extend(f"- {esc(q['question'])}"
+                         for q in r["questions"])
+        return "\n".join(lines) + "\n"
+
     def delete(self, person_id=None, deal_id=None):
         return self._locked(lambda: self._delete(person_id, deal_id))
 
@@ -2123,6 +2398,9 @@ class Store:
         for d in self.data["deals"]:
             if d["stage"] == "lost" or not d["due_date"]:
                 continue
+            if d.get("snoozed_until") and \
+                    parse_date(d["snoozed_until"]) > today:
+                continue
             if d["stage"] == "won" and not d.get("next_action"):
                 continue
             due = parse_date(d["due_date"])
@@ -2131,22 +2409,31 @@ class Store:
                          "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                          "currency": d.get("currency", "USD"),
                          "next_action": d["next_action"], "due_date": d["due_date"],
+                         "lost_reason": d.get("lost_reason"),
+                         "snoozed_until": d.get("snoozed_until"),
                          "days_overdue": (today - due).days})
         rows.sort(key=lambda r: (0 if r["days_overdue"] > 0 else 1 if r["days_overdue"] == 0 else 2,
                                  -r["days_overdue"] if r["days_overdue"] > 0 else 0,
                                  -(r["amount"] or 0), r["due_date"]))
         return rows
 
-    def unscheduled(self):
-        """Open deals with no due date: visible, never silently dropped."""
+    def unscheduled(self, today=None):
+        """Open deals with no due date: visible, never silently dropped.
+        A snoozed deal is parked on purpose, so with a date given it
+        leaves this list until it resurfaces."""
         people = self._people_by_id()
+        today = parse_date(today) if today else None
         return [{"deal_id": d["id"], "person": people[d["person_id"]]["name"],
                  "company": people[d["person_id"]].get("company"),
                  "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                  "currency": d.get("currency", "USD"),
-                 "next_action": d["next_action"]}
+                 "next_action": d["next_action"], "due_date": None,
+                 "lost_reason": d.get("lost_reason"),
+                 "snoozed_until": d.get("snoozed_until")}
                 for d in self.data["deals"]
-                if d["stage"] not in TERMINAL and not d["due_date"]]
+                if d["stage"] not in TERMINAL and not d["due_date"]
+                and not (today and d.get("snoozed_until")
+                         and parse_date(d["snoozed_until"]) > today)]
 
 
     def _deal_row(self, d, today=None):
@@ -2156,6 +2443,8 @@ class Store:
                "title": d["title"], "stage": d["stage"],
                "amount": d["amount"], "currency": d.get("currency", "USD"),
                "next_action": d["next_action"], "due_date": d["due_date"],
+               "lost_reason": d.get("lost_reason"),
+               "snoozed_until": d.get("snoozed_until"),
                "last_touched": d.get("last_touched")}
         if today is not None and d["due_date"]:
             row["days_overdue"] = (today - parse_date(d["due_date"])).days
@@ -2192,6 +2481,18 @@ class Store:
         # calling the due-soon section clear while it sits in stale
         # reads as a lie in the morning digest.
         listed = {r["deal_id"] for r in overdue + due_today + due_soon}
+        snoozed = [self._deal_row(d, today) for d in self.data["deals"]
+                   if d["stage"] != "lost" and d.get("snoozed_until")
+                   and parse_date(d["snoozed_until"]) > today]
+        snoozed.sort(key=lambda r: r["snoozed_until"])
+        listed |= {r["deal_id"] for r in snoozed}
+        recently_lost = [self._deal_row(d, today)
+                         for d in self.data["deals"]
+                         if d["stage"] == "lost" and d.get("last_touched")
+                         and 0 <= (today - parse_date(
+                             d["last_touched"])).days < 7]
+        recently_lost.sort(key=lambda r: r["last_touched"],
+                           reverse=True)
         stale, recently_imported = [], []
         for d in self.data["deals"]:
             if d["stage"] in TERMINAL or d["id"] in listed:
@@ -2221,13 +2522,14 @@ class Store:
         # unscheduled.
         shown = listed | {r["deal_id"] for r in stale} \
             | {r["deal_id"] for r in recently_imported}
-        unscheduled = [r for r in self.unscheduled()
+        unscheduled = [r for r in self.unscheduled(today)
                        if r["deal_id"] not in shown]
         return {"date": today.isoformat(), "stale_days": stale_days,
                 "overdue": overdue, "due_today": due_today,
                 "due_soon": due_soon,
                 "stale": stale, "unscheduled": unscheduled,
                 "recently_imported": recently_imported,
+                "snoozed": snoozed, "recently_lost": recently_lost,
                 "questions": self.data["questions"],
                 "totals": self.totals()}
 
@@ -2341,6 +2643,31 @@ class Store:
                                 r["title"] != "Untitled deal" else ""))
         section("No due date", d["unscheduled"], lambda r: "",
                 clear_label="unscheduled deals")
+        if d.get("snoozed"):
+            lines.extend(["", f"## Snoozed ({len(d['snoozed'])})"])
+            for r in d["snoozed"]:
+                lines.append(
+                    f"- **{esc(r['person'])}**"
+                    + (f" ({esc(r['company'])})" if r.get("company")
+                       else "")
+                    + f" — {esc(r['next_action']) or 'no next action set'}"
+                    + f" (back {short_date(r['snoozed_until'])})")
+                lines.append(f"  {money(r)} · {r['stage'].title()}"
+                             + (f" · {esc(r['title'])}"
+                                if r.get("title") and
+                                r["title"] != "Untitled deal" else ""))
+        if d.get("recently_lost"):
+            lines.extend(["", f"## Recently lost "
+                              f"({len(d['recently_lost'])})"])
+            for r in d["recently_lost"]:
+                lines.append(
+                    f"- **{esc(r['person'])}**"
+                    + (f" ({esc(r['company'])})" if r.get("company")
+                       else "")
+                    + f" — {money(r)}"
+                    + (f" · lost because: {esc(r['lost_reason'])}"
+                       if r.get("lost_reason")
+                       else " · no lost reason recorded"))
         if d["questions"]:
             lines.extend(["", f"## Questions waiting ({len(d['questions'])})"])
             for q in d["questions"]:
@@ -2377,7 +2704,7 @@ class Store:
                          + (f" · {esc(r['title'])}"
                             if r.get("title") and
                             r["title"] != "Untitled deal" else ""))
-        unsched = self.unscheduled()
+        unsched = self.unscheduled(today)
         if unsched:
             lines.extend(["", f"No due date ({len(unsched)}): "
                           + ", ".join(esc(r["person"]) for r in unsched)
@@ -2406,7 +2733,13 @@ class Store:
                     + (f" · next: {esc(deal['next_action'])}"
                        if deal.get("next_action") else "")
                     + (f" · due {deal['due_date']}"
-                       if deal.get("due_date") else " · no due date"))
+                       if deal.get("due_date") else " · no due date")
+                    + (f" · snoozed until {deal['snoozed_until']}"
+                       if deal.get("snoozed_until") else "")
+                    + (f" · lost because: {esc(deal['lost_reason'])}"
+                       if deal["stage"] == "lost"
+                       and deal.get("lost_reason") else "")
+                    + f" · {deal['deal_id']}")
         return "\n".join(lines) + "\n"
 
     def search(self, query):
@@ -2947,8 +3280,10 @@ class Store:
 
         def fact(field, value):
             if value is not None:
-                deal["facts"].append({"field": field, "value": value,
-                                      "source_msg_id": src})
+                deal["facts"].append(
+                    {"field": field, "value": value,
+                     "source_msg_id": src,
+                     "on": deal["imported_on"]})
         fact("person", row["person"])
         fact("company", row["company"])
         fact("email", row["email"])
@@ -3262,13 +3597,30 @@ def main(argv=None):
     rv.add_argument("--today", default=date.today().isoformat())
     rv.add_argument("--days", type=int, default=7)
     rv.add_argument("--format", choices=["md", "json"], default="md")
+    sn = sub.add_parser("snooze", help="park a deal until a date; it resurfaces then, due date unchanged")
+    sn.add_argument("--deal-id", required=True)
+    sn.add_argument("--days", type=int, default=None,
+                    help="days to park it (default 7)")
+    sn.add_argument("--until", default=None,
+                    help="resurface date, YYYY-MM-DD")
+    sn.add_argument("--today", default=None)
+    dn = sub.add_parser("done", help="mark the current next action done, without inventing a new date")
+    dn.add_argument("--deal-id", required=True)
+    dn.add_argument("--next-action", default=None,
+                    help="replacement next action, only if the owner stated one")
+    dn.add_argument("--due-date", default=None,
+                    help="replacement due date, YYYY-MM-DD, only if stated")
+    dn.add_argument("--today", default=None)
+    tl = sub.add_parser("timeline", help="per-person history from sourced facts")
+    tl.add_argument("query", nargs="+")
+    tl.add_argument("--format", choices=["md", "json"], default="md")
     dl = sub.add_parser("delete", help="delete one person or deal by id, with confirmation")
     dl.add_argument("--person-id"); dl.add_argument("--deal-id")
     dl.add_argument("--confirm", required=True,
                     help="repeat the exact person/deal id to confirm deletion")
     a = ap.parse_args(argv)
     read_cmds = {"queue", "digest", "search", "totals", "roster",
-                 "questions", "export", "undo"}
+                 "questions", "export", "undo", "timeline"}
     if a.cmd in read_cmds and not os.path.exists(
             os.path.realpath(a.store)):
         print(f"Note: no store file at "
@@ -3378,6 +3730,25 @@ def main(argv=None):
         elif a.cmd in ("backup", "verify"):
             result = store.backup(a.to) if a.cmd == "backup" \
                 else store.verify()
+            print(json.dumps(result, indent=1))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "snooze":
+            result = store.snooze(a.deal_id, days=a.days,
+                                  until=a.until, today=a.today)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "done":
+            result = store.done(a.deal_id, today=a.today,
+                                next_action=a.next_action,
+                                due_date=a.due_date)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "timeline":
+            query = " ".join(a.query)
+            if a.format == "md":
+                sys.stdout.write(store.timeline_markdown(query))
+                return 0 if store.timeline(query).get("ok") else 1
+            result = store.timeline(query)
             print(json.dumps(result, indent=1))
             return 0 if result.get("ok") else 1
         elif a.cmd == "delete":

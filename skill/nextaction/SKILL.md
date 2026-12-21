@@ -204,6 +204,18 @@ python3 scripts/nextaction.py --store <store-path> undo --preview
 python3 scripts/nextaction.py --store <store-path> undo
 ```
 
+When the owner says park it, snooze it, or not this week, run
+`snooze` with the days or date they stated; the deal leaves the
+needs-you sections and resurfaces on that date with its due date
+unchanged, and a new message about it wakes it early. When the
+owner says done, sent, or finished with no new promise, run
+`done` and do not invent a replacement date; pass
+`--next-action` and `--due-date` only when the owner stated them.
+When the owner asks what happened with a person, run `timeline`
+instead of reconstructing from memory; it groups sourced facts by
+message, oldest first, and names ambiguity instead of guessing.
+Deal ids are on search and timeline results.
+
 Undo depth is up to 20 changes, bounded by serialized size so a large
 store stays small; at 500 deals the oldest snapshots drop first and
 depth shrinks. There is no redo.

@@ -366,8 +366,18 @@ var deals = [
    lastTouch:"2026-11-30"},
   {id:"D09", person:"Omar Haddad", company:"Haddad Freight",   title:"Tracking page",
    stage:"Discovery",      amount:null, next:"Ask for lane list",    due:null,         src:"msg-019",
-   lastTouch:"2026-12-18"}
+   lastTouch:"2026-12-18"},
+  {id:"D10", person:"Rudi Hartono", company:"Hartono Retail", title:"POS rollout",
+   stage:"Lost", amount:5200, next:"", due:null, src:"msg-031",
+   lostReason:"chose a cheaper vendor", lastTouch:"2026-12-19"}
 ];
+deals.forEach(function(d){
+  d.history = [{on:d.lastTouch || "2026-12-19", src:d.src,
+    text:"stage " + d.stage.toLowerCase() +
+      (d.amount ? ", amount " + money(d.amount, d.currency) : "") +
+      (d.next ? ", next: " + d.next : "") +
+      (d.lostReason ? ", lost because: " + d.lostReason : "")}];
+});
 deals.forEach(function(d){ if (!d.lastTouch) d.lastTouch = "2026-12-19"; });
 var selectedId = "D02";
 var undoStack = [];
@@ -376,7 +386,7 @@ var msgSeq = 60;      /* next forwarded message id */
 var folioSeq = 0;     /* ledger margin numbers */
 var pendingQuestion = null;
 var INITIAL_DEALS = JSON.stringify(deals);
-var STORE_KEY = "nextaction-mockup-v2";
+var STORE_KEY = "nextaction-mockup-v3";
 var outbox = [];
 var extractedTexts = {};
 
@@ -555,7 +565,11 @@ function renderTotals(){
 }
 
 function digestSections(){
-  var open = deals.filter(isOpen);
+  var snoozed = deals.filter(function(d){
+    return d.stage !== "Lost" && d.snoozedUntil && d.snoozedUntil > TODAY; });
+  var snoozedIds = {};
+  snoozed.forEach(function(d){ snoozedIds[d.id] = true; });
+  var open = deals.filter(function(d){ return isOpen(d) && !snoozedIds[d.id]; });
   var overdue = open.filter(function(d){ return d.due && daysLate(d.due) > 0; })
     .sort(function(a,b){ return daysLate(b.due) - daysLate(a.due); });
   var dueToday = open.filter(function(d){ return d.due && daysLate(d.due) === 0; });
@@ -567,7 +581,9 @@ function digestSections(){
   stale.forEach(function(d){ listed[d.id] = true; });
   var unsched = open.filter(function(d){ return !d.due && !listed[d.id]; });
   var wonFollow = deals.filter(function(d){
-    return d.stage === "Won" && d.due && d.next; });
+    return d.stage === "Won" && d.due && d.next && !snoozedIds[d.id]; });
+  var recentlyLost = deals.filter(function(d){
+    return d.stage === "Lost" && daysLate(d.lastTouch) < 7; });
   return [
     ["Overdue", overdue, function(d){ return daysLate(d.due) + "d overdue"; }],
     ["Due today", dueToday, function(){ return "due today"; }],
@@ -575,7 +591,11 @@ function digestSections(){
       function(d){ return "last touch " + daysLate(d.lastTouch) + "d ago"; }],
     ["No due date", unsched, function(){ return "no due date"; }],
     ["Won, follow through", wonFollow,
-      function(d){ return "due " + d.due.slice(5); }]
+      function(d){ return "due " + d.due.slice(5); }],
+    ["Snoozed", snoozed,
+      function(d){ return "back " + d.snoozedUntil.slice(5); }],
+    ["Recently lost", recentlyLost,
+      function(d){ return d.lostReason ? "lost: " + d.lostReason : "lost"; }]
   ];
 }
 function renderDigest(){
@@ -659,7 +679,16 @@ function renderDeals(flashId){
       ' — <span class="' + (isOpen(d) && d.due && daysLate(d.due) > 0 ? "due over" : "") + '">' +
       dueLabel(d) + '</span>' + (d.due ? ' <span class="mono">(' + d.due + ')</span>' : '') +
       ' · last touch ' + d.lastTouch + '<br>' +
-      'Last fact sourced from <span class="src">' + esc(d.src) + '</span></p>' +
+      'Last fact sourced from <span class="src">' + esc(d.src) + '</span>' +
+      (d.snoozedUntil && d.snoozedUntil > TODAY
+        ? '<br>Snoozed until ' + d.snoozedUntil + ' — parked, resurfaces then.' : '') +
+      (d.stage === "Lost" && d.lostReason
+        ? '<br>Lost because: ' + esc(d.lostReason) : '') + '</p>' +
+      '<div class="timeline" id="tl-' + d.id + '" hidden><strong>Timeline</strong><ul>' +
+      (d.history || []).map(function(h){
+        return '<li>' + esc(h.on) + ' · ' + esc(h.text) +
+          ' <span class="src">src ' + esc(h.src) + '</span></li>'; }).join("") +
+      '</ul></div>' +
       '<div class="deal-actions">' +
       (canAdvance
         ? '<button type="button" class="btn secondary" data-act="advance" data-id="' + d.id +
@@ -670,6 +699,12 @@ function renderDeals(flashId){
         ? '<button type="button" class="btn secondary" data-act="select" data-id="' + d.id + '">' +
           (d.id === selectedId ? "Selected for draft ✓" : "Draft for this deal") + '</button>'
         : '') +
+      (d.stage !== "Lost" && (d.next || d.due)
+        ? '<button type="button" class="btn secondary" data-act="done" data-id="' + d.id + '">Done ✓</button>' +
+          '<button type="button" class="btn secondary" data-act="snooze" data-id="' + d.id + '">Snooze 7d</button>'
+        : '') +
+      '<button type="button" class="btn secondary" data-act="timeline" data-id="' + d.id +
+      '" aria-expanded="false">Timeline</button>' +
       '</div>';
     box.appendChild(art);
   });
@@ -700,6 +735,33 @@ function renderDeals(flashId){
         $("intakeStatus").textContent =
           d.person + " is now " + d.stage + ". Undo is in the intake panel.";
         renderAll(d.id);
+      } else if (act === "done" || act === "snooze"){
+        snapshot((act === "done" ? "done " : "snooze ") + d.person);
+        d.history = d.history || [];
+        if (act === "done"){
+          var finished = d.next;
+          d.history.push({on:TODAY, src:"owner:done",
+            text:"done: " + (finished || "dated promise") +
+              " (no new date invented)"});
+          d.next = ""; d.due = null; d.snoozedUntil = null;
+          d.lastTouch = TODAY; d.src = "owner:done";
+          $("intakeStatus").textContent = "Done: " + finished +
+            " for " + d.person + " is finished. No new date was " +
+            "invented; the deal shows under no due date.";
+        } else {
+          d.snoozedUntil = "2026-12-27";
+          d.history.push({on:TODAY, src:"owner:snooze",
+            text:"snoozed until 2026-12-27"});
+          d.src = "owner:snooze";
+          $("intakeStatus").textContent = d.person +
+            " is parked until 2026-12-27 and resurfaces then " +
+            "with its due date unchanged.";
+        }
+        renderAll(d.id);
+      } else if (act === "timeline"){
+        var tl = $("tl-" + d.id);
+        tl.hidden = !tl.hidden;
+        btn.setAttribute("aria-expanded", String(!tl.hidden));
       } else if (act === "select"){
         openDeal(d.id, false);
         $("draftText").focus();

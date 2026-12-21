@@ -2091,3 +2091,141 @@ class TestContextResolver(unittest.TestCase):
         self.assertEqual(len(s.data["people"]), 1)
         self.assertEqual(s.data["people"][0]["email"],
                          "david@okaforrealty.example")
+
+
+class TestWeekBarksLaneD(unittest.TestCase):
+    """Unfixed week barks: snooze, mark-done without a new date,
+    per-person timeline, lost_reason in digest and review."""
+
+    def _maya(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "company": "Northwind", "amount": 4500,
+                       "stage": "proposal",
+                       "next_action": "Send quote",
+                       "due_date": "2026-12-18"}, today="2026-12-16")
+        return s
+
+    def test_snooze_parks_and_resurfaces_due_date_intact(self):
+        s = self._maya()
+        r = s.snooze("d001", days=7, today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["snoozed_until"], "2026-12-28")
+        d = s.digest("2026-12-21")
+        self.assertEqual(d["overdue"], [])
+        self.assertEqual([x["person"] for x in d["snoozed"]],
+                         ["Maya Chen"])
+        self.assertIn("Snoozed (1)", s.digest_markdown("2026-12-21"))
+        self.assertIn("Nothing needs you today",
+                      s.digest_markdown("2026-12-21"))
+        back = s.digest("2026-12-28")
+        self.assertEqual([x["person"] for x in back["overdue"]],
+                         ["Maya Chen"])
+        self.assertEqual(back["overdue"][0]["due_date"],
+                         "2026-12-18")
+        s.undo()
+        self.assertEqual(len(s.digest("2026-12-21")["overdue"]), 1)
+
+    def test_snooze_until_and_plain_errors(self):
+        s = self._maya()
+        self.assertTrue(s.snooze("d001", until="2027-01-05",
+                                 today="2026-12-21")["ok"])
+        for bad in (s.snooze("d999", today="2026-12-21"),
+                    s.snooze("d001", days=0, today="2026-12-21"),
+                    s.snooze("d001", until="2026-12-21",
+                             today="2026-12-21"),
+                    s.snooze("d001", until="next week",
+                             today="2026-12-21")):
+            self.assertFalse(bad["ok"])
+            self.assertIn("nothing was changed", bad["error"].lower())
+
+    def test_new_message_wakes_snoozed_deal(self):
+        s = self._maya()
+        s.snooze("d001", days=14, today="2026-12-21")
+        s.apply_event({"source_msg_id": "m2", "person": "Maya Chen",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-23"}, today="2026-12-22")
+        self.assertIsNone(s.data["deals"][0]["snoozed_until"])
+        self.assertEqual([x["person"] for x in
+                          s.digest("2026-12-22")["due_soon"]],
+                         ["Maya Chen"])
+
+    def test_done_without_new_date_invents_nothing(self):
+        s = self._maya()
+        r = s.done("d001", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["finished"], "Send quote")
+        deal = s.data["deals"][0]
+        self.assertIsNone(deal["next_action"])
+        self.assertIsNone(deal["due_date"])
+        self.assertEqual(deal["stage"], "proposal")
+        d = s.digest("2026-12-21")
+        self.assertEqual(d["overdue"], [])
+        self.assertEqual([x["person"] for x in d["unscheduled"]],
+                         ["Maya Chen"])
+        s.undo()
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Send quote")
+
+    def test_done_with_replacement_and_won_kickoff(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Sam Lee",
+                       "amount": 9000, "stage": "won",
+                       "next_action": "Kickoff",
+                       "due_date": "2026-12-28"}, today="2026-12-18")
+        r = s.done("d001", today="2026-12-28",
+                   next_action="Send invoice",
+                   due_date="2027-01-04")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual([x["next_action"] for x in
+                          s.queue("2026-12-28")], ["Send invoice"])
+        r2 = s.done("d001", today="2027-01-04")
+        self.assertTrue(r2["ok"], r2)
+        self.assertEqual(s.queue("2027-01-04"), [])
+        self.assertFalse(s.done("d001", today="2027-01-05")["ok"])
+
+    def test_timeline_grouped_dated_and_ambiguous(self):
+        s = self._maya()
+        s.apply_event({"source_msg_id": "m2", "person": "Maya Chen",
+                       "amount": 5200, "stage": "negotiation"},
+                      today="2026-12-19")
+        s.snooze("d001", days=3, today="2026-12-21")
+        tl = s.timeline("Maya")
+        self.assertTrue(tl["ok"], tl)
+        self.assertEqual([e["on"] for e in tl["entries"]],
+                         ["2026-12-16", "2026-12-19", "2026-12-21"])
+        md = s.timeline_markdown("Maya Chen")
+        self.assertIn("amount: 5200", md)
+        self.assertIn("snoozed until: 2026-12-24", md)
+        self.assertIn("(src m1)", md)
+        s.apply_event({"source_msg_id": "m3", "person": "Maya Ruiz",
+                       "amount": 100}, today="2026-12-20")
+        amb = s.timeline("Maya")
+        self.assertFalse(amb["ok"])
+        self.assertIn("Maya Chen", amb["error"])
+        self.assertIn("Maya Ruiz", amb["error"])
+        self.assertTrue(s.timeline("Maya Chen")["ok"])
+        self.assertFalse(s.timeline("Nobody")["ok"])
+
+    def test_lost_reason_in_digest_review_search_timeline(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Omar Haddad",
+                       "company": "Haddad Freight", "amount": 3000,
+                       "stage": "lost",
+                       "lost_reason": "chose a cheaper vendor"},
+                      today="2026-12-20")
+        d = s.digest("2026-12-21")
+        self.assertEqual(d["recently_lost"][0]["lost_reason"],
+                         "chose a cheaper vendor")
+        self.assertIn("lost because: chose a cheaper vendor",
+                      s.digest_markdown("2026-12-21"))
+        self.assertIn("lost because: chose a cheaper vendor",
+                      s.review_markdown("2026-12-21"))
+        self.assertEqual(s.review("2026-12-21")["lost"][0]
+                         ["lost_reason"], "chose a cheaper vendor")
+        self.assertIn("lost because: chose a cheaper vendor",
+                      s.search_markdown("Omar"))
+        self.assertIn("lost because: chose a cheaper vendor",
+                      s.timeline_markdown("Omar"))
+        # Older than a week: digest stops nagging, review window too.
+        self.assertEqual(s.digest("2026-12-28")["recently_lost"], [])
