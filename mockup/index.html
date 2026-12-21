@@ -566,12 +566,16 @@ function digestSections(){
     .sort(function(a,b){ return (b.amount||0) - (a.amount||0); });
   stale.forEach(function(d){ listed[d.id] = true; });
   var unsched = open.filter(function(d){ return !d.due && !listed[d.id]; });
+  var wonFollow = deals.filter(function(d){
+    return d.stage === "Won" && d.due && d.next; });
   return [
     ["Overdue", overdue, function(d){ return daysLate(d.due) + "d overdue"; }],
     ["Due today", dueToday, function(){ return "due today"; }],
     ["Stale, no touch in 14+ days", stale,
       function(d){ return "last touch " + daysLate(d.lastTouch) + "d ago"; }],
-    ["No due date", unsched, function(){ return "no due date"; }]
+    ["No due date", unsched, function(){ return "no due date"; }],
+    ["Won, follow through", wonFollow,
+      function(d){ return "due " + d.due.slice(5); }]
   ];
 }
 function renderDigest(){

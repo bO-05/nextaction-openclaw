@@ -255,12 +255,14 @@ owner can copy, back up, or delete. Two commands guard it:
 ```bash
 python3 scripts/nextaction.py --store <store-path> verify
 python3 scripts/nextaction.py --store <store-path> backup
+python3 scripts/nextaction.py --store <store-path> restore --from <backup-file> --confirm RESTORE
+python3 scripts/nextaction.py --store <store-path> review --today <YYYY-MM-DD>
 ```
 
 `verify` checks the file is a valid store and reports counts; a
 wrong-type or damaged store fails with plain wording and changes
 nothing. `backup` writes a timestamped copy beside the store and
-never overwrites. Read commands warn on stderr when the store file
+never overwrites. `restore` validates the backup first and snapshots the current store, so one undo reverses a restore; confirm with the owner before running it. `review` is the weekly view: won and lost this week, overdue, due next, stale, questions, totals. A won deal with a dated kickoff stays in the digest until done. Read commands warn on stderr when the store file
 does not exist yet, so an empty pipeline is never confused with a
 wrong path. Totals JSON never mixes currencies: with more than one
 currency the top-level fields are null and `by_currency` carries the
