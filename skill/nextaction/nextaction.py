@@ -1502,13 +1502,24 @@ class Store:
             if needs:
                 summary.append("Needs you: " + ", ".join(needs) + ".")
             lines.append(" ".join(summary))
+        # A won deal with a dated kickoff sits in Won and in a due
+        # section below. The Won row then points down instead of
+        # repeating the identical line, so the promise reads once.
+        listed_below = {x["deal_id"] for _, rows, _ in sections[2:]
+                        for x in rows}
         clear = []
         for title, rows, clear_label in sections:
             if not rows:
                 clear.append(clear_label)
                 continue
             lines.extend(["", f"## {title} ({len(rows)})"])
-            def note(x):
+            def note(x, title=title):
+                if title in ("Won", "Lost") \
+                        and x["deal_id"] in listed_below:
+                    if x.get("next_action"):
+                        return (f" · {esc(x['next_action'])} "
+                                "still to do, listed below")
+                    return " · still listed below"
                 bits = []
                 if x.get("next_action"):
                     bits.append(f"next: {esc(x['next_action'])}")

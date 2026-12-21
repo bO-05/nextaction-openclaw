@@ -308,3 +308,9 @@ inside the quote, invented quote or amount stores nothing, full text
 discarded, quote shows on timeline. Q7 trust strengthened; Q3
 show-dont-tell and Q5 live integration unchanged, still owner-gated.
 Tests 186/186 (engine 177).
+
+Fixed 06:08 run: demo review printed Sam Lee's identical line under
+Won and Due today. Won row now points down ("Kickoff call still to
+do, listed below"); due section carries the full promise once.
+Won with nothing due soon keeps next/due on its row. Tests 178/178
+engine (187 root discovery), pushed after batch-push e52307a.

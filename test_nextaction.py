@@ -2720,6 +2720,31 @@ class HumanSurfaceTests(unittest.TestCase):
         self.assertIn("Nothing won this week", md)
         self.assertLess(md.index("Needs you"), md.index("## Overdue"))
 
+    def test_review_won_row_points_down_not_duplicate(self):
+        # Owner bark 2026-12-22: demo review printed Sam Lee's
+        # identical line under Won and Due today. The Won row now
+        # points down; the due section carries the full promise.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1", "person": "Sam Lee",
+                       "company": "Lee Fitness", "amount": 6000,
+                       "stage": "won", "next_action": "Kickoff call",
+                       "due_date": "2026-12-22"}, today="2026-12-21")
+        md = s.review_markdown("2026-12-22")
+        full = ("- **Sam Lee** (Lee Fitness) — $6,000 · Won · "
+                "next: Kickoff call · due 22 Dec")
+        self.assertEqual(md.count(full), 1)
+        self.assertIn("Kickoff call still to do, listed below", md)
+        self.assertLess(md.index("## Won"), md.index(full))
+        # Won with nothing due soon keeps next and due on its row.
+        s2 = Store()
+        s2.apply_event({"source_msg_id": "w2", "person": "Ana Ruiz",
+                        "amount": 8500, "stage": "won",
+                        "next_action": "Onboarding",
+                        "due_date": "2027-01-20"}, today="2026-12-21")
+        md2 = s2.review_markdown("2026-12-22")
+        self.assertIn("next: Onboarding · due 20 Jan", md2)
+        self.assertNotIn("listed below", md2)
+
     def test_search_and_totals_markdown_human(self):
         # Owner bark 2026-12-22: search read "**Ana Ruiz** (p004)
         # (Casa Verde)" with "Untitled deal" noise the digest already
