@@ -588,7 +588,8 @@ class TestDigestSearchUndo(unittest.TestCase):
                        "Due in the next 7 days (1)",
                        "no touch in 20d",
                        "Start here:", "Overdue money: $",
-                       "Clear: stale deals, unscheduled deals, questions waiting"):
+                       "No deals gone quiet, every open deal has a due date, "
+                       "and no questions waiting."):
             self.assertIn(needle, md)
 
     def test_digest_legacy_store_without_touch_is_stale(self):
@@ -902,8 +903,8 @@ class TestSecondNeonReview(unittest.TestCase):
                          amount=3000, currency="EUR", stage="proposal",
                          next_action="Send quote", due_date="2026-12-18"))
         md = s.digest_markdown("2026-12-21")
-        self.assertIn("Open (EUR): 3,000", md)
-        self.assertIn("Open (USD): 4,500", md)
+        self.assertIn("Open (EUR): EUR 3,000.", md)
+        self.assertIn("Open (USD): $4,500.", md)
         self.assertNotIn("$7,500", md)
         self.assertIn("EUR 3,000", md)
 
@@ -1119,7 +1120,25 @@ class TestOwnerFacingWording(unittest.TestCase):
     def test_digest_all_clear_one_line(self):
         md = Store().digest_markdown("2026-12-21")
         self.assertIn("Nothing needs you today", md)
-        self.assertEqual(md.count("Clear:"), 1)
+        # Empty store teaches the next action instead of repeating
+        # itself: no $0 totals line, no Clear list of empty sections.
+        self.assertIn("No deals yet. Forward a customer chat", md)
+        self.assertNotIn("$0", md)
+        self.assertNotIn("Clear:", md)
+        self.assertNotIn("unscheduled", md)
+
+    def test_digest_clear_sentence_human_words(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Ana Ruiz",
+                       "company": "Ruiz Legal", "stage": "qualified",
+                       "next_action": "Send sample",
+                       "due_date": "2026-12-20"}, today="2026-12-20")
+        md = s.digest_markdown("2026-12-21")
+        self.assertIn("Nothing due today, nothing due in the next "
+                      "7 days, no deals gone quiet, every open deal "
+                      "has a due date, and no questions waiting.", md)
+        self.assertNotIn("Clear:", md)
+        self.assertNotIn("unscheduled", md)
 
     def test_question_wording_has_no_field_codes(self):
         s = Store()
@@ -1782,6 +1801,25 @@ class TestBarkFixes20261221(unittest.TestCase):
         self.assertIn("Tom Becker", md)
         self.assertIn("not a restore file", md)
 
+    def test_export_won_dated_deal_listed_once(self):
+        # A won deal with a dated kickoff sits in the dated table;
+        # the Won section must not repeat it or rows double-count
+        # against the totals line.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1", "person": "Tom Becker",
+                       "company": "Becker", "deal_title": "Reports",
+                       "amount": 2500, "stage": "won",
+                       "next_action": "Kickoff call",
+                       "due_date": "2026-12-28"})
+        s.apply_event({"source_msg_id": "w2", "person": "Ana Ruiz",
+                       "company": "Ruiz Legal", "deal_title": "Intake",
+                       "amount": 700, "stage": "won"})
+        md = s.export_markdown("2026-12-21")
+        self.assertEqual(md.count("| Tom Becker |"), 1)
+        self.assertEqual(md.count("| Ana Ruiz |"), 1)
+        self.assertIn("## Won deals not listed above (1)", md)
+        self.assertIn("Won: $3,200", md)
+
     def test_s1_csv_sources_formula_guarded(self):
         s = Store()
         s.apply_event({"source_msg_id": "=cmd|' /C calc'!A0",
@@ -2196,9 +2234,9 @@ class TestWeekBarksLaneD(unittest.TestCase):
         self.assertEqual([e["on"] for e in tl["entries"]],
                          ["2026-12-16", "2026-12-19", "2026-12-21"])
         md = s.timeline_markdown("Maya Chen")
-        self.assertIn("amount: 5200", md)
-        self.assertIn("snoozed until: 2026-12-24", md)
-        self.assertIn("(src m1)", md)
+        self.assertIn("amount $5,200", md)
+        self.assertIn("snoozed until 24 Dec", md)
+        self.assertIn("(from m1)", md)
         s.apply_event({"source_msg_id": "m3", "person": "Maya Ruiz",
                        "amount": 100}, today="2026-12-20")
         amb = s.timeline("Maya")
@@ -2539,3 +2577,334 @@ class HumanSurfaceTests(unittest.TestCase):
         self.assertNotIn("--new-person", md)
         self.assertIn("$3,000", md)
         self.assertNotIn("USD 3,000", md)
+
+    def test_one_money_format_on_every_human_surface(self):
+        # Owner bark 2026-12-21: digest said $4,500 while review,
+        # queue, search, timeline and export said USD 4,500, and the
+        # timeline fact printed the raw float 4500.0.
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "company": "Northwind Bakery", "amount": 4500,
+                       "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-18"}, today="2026-12-21")
+        s.apply_event({"source_msg_id": "m2", "person": "Omar Haddad",
+                       "amount": 2000, "currency": "EUR",
+                       "stage": "qualified",
+                       "next_action": "Send samples",
+                       "due_date": "2026-12-22"}, today="2026-12-21")
+        surfaces = {
+            "digest": s.digest_markdown("2026-12-21"),
+            "review": s.review_markdown("2026-12-21"),
+            "queue": s.queue_markdown("2026-12-21"),
+            "search": s.search_markdown("Maya"),
+            "timeline": s.timeline_markdown("Maya Chen"),
+            "export": s.export_markdown("2026-12-21"),
+        }
+        for name, md in surfaces.items():
+            self.assertIn("$4,500", md, name)
+            self.assertNotIn("USD 4,500", md, name)
+        self.assertNotIn("4500.0", surfaces["timeline"])
+        self.assertIn("amount $4,500", surfaces["timeline"])
+        # Non-USD keeps its code, never a guessed dollar sign.
+        self.assertIn("EUR 2,000", surfaces["digest"])
+        self.assertNotIn("$2,000", surfaces["digest"])
+
+    def test_one_date_format_on_every_human_surface(self):
+        # Owner bark 2026-12-22: digest said 18 Dec while review,
+        # timeline, search and export printed ISO 2026-12-18.
+        s = Store()
+        s.apply_event({"source_msg_id": "d1", "person": "Maya Chen",
+                       "company": "Northwind Bakery", "amount": 4500,
+                       "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-18"}, today="2026-12-21")
+        surfaces = {
+            "digest": s.digest_markdown("2026-12-21"),
+            "review": s.review_markdown("2026-12-21"),
+            "queue": s.queue_markdown("2026-12-21"),
+            "search": s.search_markdown("Maya"),
+            "timeline": s.timeline_markdown("Maya Chen"),
+            "export": s.export_markdown("2026-12-21"),
+        }
+        for name, md in surfaces.items():
+            self.assertNotIn("2026-12-18", md, name)
+            if name != "queue":  # queue says 3d overdue instead
+                self.assertIn("18 Dec", md, name)
+        self.assertIn("# Weekly review, 15 Dec to 21 Dec 2026",
+                      surfaces["review"])
+        self.assertIn("due 18 Dec", surfaces["timeline"])
+        # Machine surfaces keep ISO: store and CSV restore file.
+        self.assertIn("2026-12-18", s.export_csv())
+
+    def test_export_stage_and_totals_match_digest_words(self):
+        # Owner bark 2026-12-22: export said proposal/won and
+        # "# Pipeline 2026-12-21" while digest said Proposal and
+        # 21 Dec; multi-currency totals printed bare numbers.
+        s = Store()
+        s.apply_event({"source_msg_id": "x1", "person": "Maya Chen",
+                       "amount": 4500, "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-18"}, today="2026-12-21")
+        s.apply_event({"source_msg_id": "x2", "person": "Omar Haddad",
+                       "amount": 2000, "currency": "EUR",
+                       "stage": "qualified",
+                       "next_action": "Send samples",
+                       "due_date": "2026-12-22"}, today="2026-12-21")
+        md = s.export_markdown("2026-12-21")
+        self.assertIn("# Pipeline, 21 Dec 2026", md)
+        self.assertNotIn("2026-12-21", md)
+        self.assertIn("| Proposal | $4,500 |", md)
+        self.assertIn("| Qualified | EUR 2,000 |", md)
+        self.assertNotIn("| proposal |", md)
+        # Totals use the same money words as every other surface.
+        self.assertIn("Open (USD): $4,500.", md)
+        self.assertIn("Open (EUR): EUR 2,000.", md)
+
+    def test_timeline_entry_reads_as_one_human_line(self):
+        # Owner bark 2026-12-22: the timeline fact line was a
+        # semicolon dump repeating the header and the stage label.
+        s = Store()
+        s.apply_event({"source_msg_id": "t1", "person": "Maya Chen",
+                       "company": "Northwind Bakery", "amount": 4500,
+                       "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-18"}, today="2026-12-21")
+        md = s.timeline_markdown("Maya Chen")
+        self.assertIn("stage Discovery \u2192 Proposal", md)
+        self.assertNotIn("contact:", md)
+        self.assertNotIn("(src ", md)
+        self.assertIn("(from t1)", md)
+
+    def test_queue_upcoming_soonest_first_and_unscheduled_actionable(self):
+        # Owner bark 2026-12-22: demo queue ranked Priya (due 30 Dec,
+        # $12,000) above Ana (due 24 Dec, $8,500); amount outranked
+        # the promise date. No-due-date rows were names only.
+        s = Store()
+        s.apply_event({"source_msg_id": "q1", "person": "Ana Ruiz",
+                       "amount": 8500, "stage": "negotiation",
+                       "next_action": "Confirm catering dates",
+                       "due_date": "2026-12-24"}, today="2026-12-22")
+        s.apply_event({"source_msg_id": "q2", "person": "Priya Nair",
+                       "amount": 12000, "stage": "qualified",
+                       "next_action": "Send group-rate proposal",
+                       "due_date": "2026-12-30"}, today="2026-12-22")
+        s.apply_event({"source_msg_id": "q3", "person": "Tom Wu",
+                       "amount": 900, "stage": "qualified",
+                       "next_action": "Send price list"},
+                      today="2026-12-22")
+        q = s.queue("2026-12-22")
+        self.assertEqual([r["person"] for r in q],
+                         ["Ana Ruiz", "Priya Nair"])
+        md = s.queue_markdown("2026-12-22")
+        self.assertIn("## No due date (1)", md)
+        self.assertIn("**Tom Wu** — Send price list", md)
+        self.assertIn("$900 · Qualified", md)
+
+    def test_review_no_none_wall_and_summary_first(self):
+        # Owner bark 2026-12-22: empty-store review printed nine
+        # sections of "- none" plus $0 totals; a busy review had
+        # no summary line, unlike the digest.
+        empty = Store().review_markdown("2026-12-21")
+        self.assertNotIn("- none", empty)
+        self.assertNotIn("$0", empty)
+        self.assertIn("Forward a customer chat", empty)
+        s = Store()
+        s.apply_event({"source_msg_id": "r1", "person": "Maya Chen",
+                       "amount": 4500, "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-18"}, today="2026-12-15")
+        md = s.review_markdown("2026-12-21")
+        self.assertNotIn("- none", md)
+        self.assertIn("Needs you: 1 overdue.", md)
+        self.assertIn("Nothing won this week", md)
+        self.assertLess(md.index("Needs you"), md.index("## Overdue"))
+
+    def test_search_and_totals_markdown_human(self):
+        # Owner bark 2026-12-22: search read "**Ana Ruiz** (p004)
+        # (Casa Verde)" with "Untitled deal" noise the digest already
+        # suppresses; empty totals printed $0 three times; multi-
+        # currency totals and digest dropped the $ sign entirely.
+        s = Store()
+        s.apply_event({"source_msg_id": "s1", "person": "Ana Ruiz",
+                       "company": "Casa Verde", "amount": 8500,
+                       "stage": "negotiation",
+                       "next_action": "Confirm catering dates",
+                       "due_date": "2026-12-24"}, today="2026-12-21")
+        md = s.search_markdown("Ana")
+        self.assertIn("**Ana Ruiz** — Casa Verde (p001)", md)
+        self.assertNotIn("Untitled deal", md)
+        self.assertIn("- Negotiation · $8,500", md)
+        empty = Store().totals_markdown()
+        self.assertNotIn("$0", empty)
+        self.assertIn("Forward a customer chat", empty)
+        s.apply_event({"source_msg_id": "s2", "person": "Budi",
+                       "amount": 5000000, "currency": "IDR",
+                       "stage": "qualified"}, today="2026-12-21")
+        totals = s.totals_markdown()
+        self.assertIn("Open (USD): $8,500.", totals)
+        self.assertIn("Open (IDR): IDR 5,000,000.", totals)
+        self.assertIn("Open (USD): $8,500.",
+                      s.digest_markdown("2026-12-21"))
+
+    def test_untitled_placeholder_never_on_human_surfaces(self):
+        # Owner bark 2026-12-22: digest/queue/search suppressed the
+        # stored "Untitled deal" placeholder, but timeline printed
+        # it twice, export gave it a whole table column, and the
+        # which-deal question listed it twice, unanswerable.
+        s = Store()
+        s.apply_event({"source_msg_id": "u1", "person": "Maya Chen",
+                       "company": "Northwind Bakery", "amount": 4500,
+                       "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-18"}, today="2026-12-21")
+        s.apply_event({"source_msg_id": "u2", "person": "Maya Chen",
+                       "deal_title": "Catering retainer",
+                       "amount": 9000, "stage": "qualified",
+                       "next_action": "Send retainer terms",
+                       "due_date": "2026-12-29"}, today="2026-12-21")
+        tl = s.timeline_markdown("Maya Chen")
+        self.assertNotIn("Untitled deal", tl)
+        self.assertIn("- Proposal · $4,500", tl)
+        self.assertIn("**Catering retainer**", tl)
+        md = s.export_markdown("2026-12-21")
+        self.assertNotIn("Untitled deal", md)
+        self.assertIn("| Deal title |", md)  # one real title keeps it
+        self.assertIn("| Catering retainer | Qualified |", md)
+        # All-untitled table drops the column entirely.
+        solo = Store()
+        solo.apply_event({"source_msg_id": "u3", "person": "Ana Ruiz",
+                          "amount": 8500, "stage": "negotiation",
+                          "next_action": "Confirm catering dates",
+                          "due_date": "2026-12-24"}, today="2026-12-21")
+        md = solo.export_markdown("2026-12-21")
+        self.assertNotIn("Deal title", md)
+        self.assertNotIn("Untitled deal", md)
+        # Machine surfaces keep the stored title.
+        self.assertIn("Untitled deal", solo.export_csv())
+        # The which-deal question describes untitled deals by the
+        # facts that tell them apart, so the owner can answer it.
+        r = s.apply_event({"source_msg_id": "u4", "person": "Maya Chen",
+                           "amount": 5000}, today="2026-12-21")
+        self.assertEqual(r["queued"], ["deal_ambiguous"])
+        self.assertNotIn("Untitled deal", r["queued_question"])
+        self.assertIn("Proposal, $4,500, Send revised quote, "
+                      "due 18 Dec (d001)", r["queued_question"])
+        self.assertIn("Catering retainer", r["queued_question"])
+
+    def test_confirmation_notes_one_money_one_date_format(self):
+        # Owner bark 2026-12-22: digest/export/search got one money
+        # and one date format, but the confirmation notes the agent
+        # relays after snooze/reschedule/correct still said
+        # "parked until 2026-12-28", "moved from 2026-12-24 to
+        # 2026-12-27" and "corrected from USD 8500.0 to USD 9000".
+        s = Store()
+        s.apply_event({"source_msg_id": "n1", "person": "Ana Ruiz",
+                       "company": "Casa Verde", "amount": 8500,
+                       "stage": "negotiation",
+                       "next_action": "Confirm catering dates",
+                       "due_date": "2026-12-24"}, today="2026-12-21")
+        r = s.snooze("d001", until="2026-12-28", today="2026-12-21")
+        self.assertIn("parked until 28 Dec", r["note"])
+        self.assertNotIn("2026-12-28", r["note"])
+        r = s.reschedule("d001", "2026-12-27", today="2026-12-21")
+        self.assertIn("moved from 24 Dec to 27 Dec", r["note"])
+        self.assertNotIn("2026-12", r["note"])
+        r = s.correct("d001", amount=9000, today="2026-12-21")
+        self.assertIn("corrected from $8,500 to $9,000", r["note"])
+        self.assertNotIn("8500.0", r["note"])
+        self.assertNotIn("USD", r["note"])
+        r = s.correct("d001", amount=9000, today="2026-12-21")
+        self.assertIn("already says $9,000", r["error"])
+        # Machine fields keep ISO and raw numbers.
+        self.assertEqual(s.data["deals"][0]["due_date"], "2026-12-27")
+        self.assertEqual(s.data["deals"][0]["amount"], 9000)
+
+    def test_placeholder_title_never_picks_a_deal(self):
+        # Owner bark 2026-12-22: roster handed intake "Untitled
+        # deal" in open_deals and EXTRACTION told it to copy that
+        # back as deal_title. With two untitled deals the copied
+        # placeholder matched the first deal and bypassed the
+        # which-deal question, writing to the wrong deal in
+        # silence; answer --deal-id had the same flaw through
+        # title matching, so picking the second deal wrote to
+        # the first. Placeholder now means absent everywhere
+        # except the store/CSV, and answer forces the deal by id.
+        s = Store()
+        s.apply_event({"source_msg_id": "p1", "person": "Ana Ruiz",
+                       "amount": 8500, "stage": "negotiation",
+                       "next_action": "Confirm catering",
+                       "due_date": "2026-12-24"}, today="2026-12-22")
+        s.apply_event({"source_msg_id": "p2", "person": "Ana Ruiz",
+                       "deal_title": "Wedding", "amount": 2000,
+                       "stage": "qualified",
+                       "next_action": "Send wedding quote",
+                       "due_date": "2027-01-10"}, today="2026-12-22")
+        s.data["deals"][1]["title"] = "Untitled deal"
+        roster = s.roster()
+        self.assertNotIn("Untitled deal", str(roster))
+        ana = roster["people"][0]
+        self.assertNotIn("open_deals", ana)
+        self.assertEqual(len(ana["deals"]), 2)
+        r = s.apply_event({"source_msg_id": "p3",
+                           "person": "Ana Ruiz",
+                           "deal_title": "Untitled deal",
+                           "next_action": "Chase deposit",
+                           "due_date": "2026-12-27"},
+                          today="2026-12-22")
+        self.assertEqual(r["queued"], ["deal_ambiguous"])
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Confirm catering")
+        r = s.answer(1, deal_id="d002", today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][1]["next_action"],
+                         "Chase deposit")
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Confirm catering")
+        self.assertEqual(s.data["questions"], [])
+
+
+class HumanCountTests(unittest.TestCase):
+    def test_no_robot_parenthesised_plurals(self):
+        # Owner bark 2026-12-22: notes and errors the agent relays
+        # said "1 waiting question(s)", "1 deal(s)", "field(s)".
+        # Counts now read as a person says them, singular and
+        # plural, with the verb to match.
+        s = Store()
+        r = s.apply_event({"source_msg_id": "h1", "person": "Ana Ruiz",
+                           "bogus": 1}, today="2026-12-22")
+        self.assertIn("carried a field this engine does not know",
+                      r["error"])
+        r = s.apply_event({"source_msg_id": "h2", "person": "Ana Ruiz",
+                           "bogus": 1, "also_bogus": 2},
+                          today="2026-12-22")
+        self.assertIn("carried fields this engine does not know",
+                      r["error"])
+        r = s.apply_event({"source_msg_id": "h3", "person": "Ana Ruiz",
+                           "uncertain_fields": ["bogus"]},
+                          today="2026-12-22")
+        self.assertIn("names an unknown field: bogus", r["error"])
+        s.apply_event({"source_msg_id": "h4", "person": "Maya Chen",
+                       "company": "Northwind Bakery", "amount": 4500},
+                      today="2026-12-22")
+        s.apply_event({"source_msg_id": "h5", "person": "Maya",
+                       "company": "Sunrise Cafe", "amount": 1200},
+                      today="2026-12-22")
+        self.assertEqual(len(s.data["questions"]), 1)
+        preview = s.undo_preview()
+        self.assertIn("removes 1 waiting question and anything "
+                      "held behind it", preview["warning"])
+        r = s.answer(9, today="2026-12-22")
+        self.assertIn("1 question is waiting", r["error"])
+        s2 = Store()
+        s2.apply_event({"source_msg_id": "h6", "person": "Maya Chen",
+                        "deal_title": "Website", "amount": 4500},
+                       today="2026-12-22")
+        s2.apply_event({"source_msg_id": "h7", "person": "Mya Chen",
+                        "deal_title": "Menu", "amount": 900},
+                       today="2026-12-22")
+        r = s2.merge("p002", "p001", today="2026-12-22")
+        self.assertIn("1 deal and 0 waiting questions moved",
+                      r["note"])
+        for text in (preview["warning"], r["note"]):
+            self.assertNotIn("(s)", text)

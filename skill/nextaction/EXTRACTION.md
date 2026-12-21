@@ -232,7 +232,12 @@ excludes contacts whose deals are all terminal.
   emit that person's roster `name` exactly, their roster `company`
   when the message does not state a different one, and the matching
   open deal title from `open_deals` as `deal_title` when the message
-  is about that deal and names no other title.
+  is about that deal and names no other title. `open_deals` holds
+  only real titles a human gave a deal; a chat deal with no title
+  has no entry there and its `deals` context carries no `title`.
+  Never invent a title for it and never emit "Untitled deal": that
+  placeholder is not a name, and the engine treats it as absent so
+  the which-deal question can do its job.
 - When a short form matches two or more roster people and nothing in
   the message separates them, do not guess: emit the short form as
   written and let the engine queue its one question.

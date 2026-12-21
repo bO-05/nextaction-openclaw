@@ -135,6 +135,57 @@ def _esc_md(v):
     return s.replace("\r", " ").replace("\n", " ")
 
 
+def _fmt_money(amount, currency):
+    """One money format on every human surface: $ for USD, the code
+    otherwise (never guess a symbol for another currency), and an
+    unset amount said plainly, never $0."""
+    if amount is None:
+        return "amount not set"
+    sym = "$" if currency == "USD" else (currency or "USD") + " "
+    return f"{sym}{amount:,.0f}"
+
+
+def _count(n, word):
+    """Human count, never robot "question(s)": 1 question,
+    2 questions. Owner-facing notes and errors only."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _real_title(title):
+    """A chat-created deal is stored as "Untitled deal" because the
+    store needs a title; that placeholder is not a name a human
+    gave it, so human surfaces show nothing instead. Machine
+    surfaces (store, CSV, JSON) keep the stored title."""
+    return title if title and title != "Untitled deal" else None
+
+
+def _fmt_date(iso, year=False):
+    """One date format on every human surface: 18 Dec, or
+    18 Dec 2026 where the year matters. ISO stays in the store,
+    CSV and JSON, which are machine surfaces."""
+    d = parse_date(iso)
+    if not d:
+        return iso
+    return d.strftime("%d %b %Y" if year else "%d %b")
+
+
+def _deal_label(deal):
+    """How a deal is named to the owner when they must pick one.
+    A real title names it; an untitled chat deal is described by
+    the facts that tell it apart, never listed as the placeholder
+    twice in a question nobody can answer."""
+    title = _real_title(deal["title"])
+    if title:
+        return title
+    bits = [deal["stage"].title(),
+            _fmt_money(deal["amount"], deal.get("currency", "USD"))]
+    if deal.get("next_action"):
+        bits.append(deal["next_action"])
+    if deal.get("due_date"):
+        bits.append(f"due {_fmt_date(deal['due_date'])}")
+    return ", ".join(bits) + f" ({deal['id']})"
+
+
 def _has_cjk(s):
     """Han, kana, and Hangul names are complete in one token; the
     short-form surname heuristic must not fire on them."""
@@ -148,7 +199,8 @@ def validate_event(ev):
         return None, "that update was not readable as one event; nothing was stored"
     unknown = sorted(set(ev) - EVENT_KEYS)
     if unknown:
-        return None, (f"the update carried field(s) this engine does "
+        carried = ("a field" if len(unknown) == 1 else "fields")
+        return None, (f"the update carried {carried} this engine does "
                       f"not know: {', '.join(unknown)}. Nothing was stored")
     out = {}
     src = _clean_str(ev.get("source_msg_id"))
@@ -175,6 +227,13 @@ def validate_event(ev):
                 return None, (f"the {key.replace('_', ' ')} is longer than "
                               f"{limit} characters, so nothing was stored; "
                               f"shorten it and apply again")
+            # "Untitled deal" is the store's placeholder, not a name
+            # anyone gave the deal. Intake copying it back as a title
+            # matched the first untitled deal and bypassed the
+            # which-deal question, writing to the wrong deal in
+            # silence. It means absent, like an empty field.
+            if key == "deal_title" and norm(v) == "untitled deal":
+                continue
             out[key] = v
     if ev.get("email") is not None:
         email = _clean_str(ev["email"])
@@ -198,7 +257,9 @@ def validate_event(ev):
             return None, "uncertain_fields must be a list of field names"
         bad = sorted(set(uf) - UNCERTAIN_KEYS)
         if bad:
-            return None, f"uncertain_fields names unknown field(s): {', '.join(bad)}"
+            named = ("an unknown field" if len(bad) == 1
+                     else "unknown fields")
+            return None, f"uncertain_fields names {named}: {', '.join(bad)}"
         out["uncertain_fields"] = list(dict.fromkeys(uf))
     if ev.get("confidence") is not None:
         c = ev["confidence"]
@@ -1148,9 +1209,11 @@ class Store:
                   "questions_removed": removed,
                   "questions_restored": sorted(then_q - now_q)}
         if removed:
+            behind = "it" if len(removed) == 1 else "them"
             result["warning"] = (
-                f"undoing this also removes {len(removed)} waiting "
-                f"question(s) and anything held behind them: "
+                f"undoing this also removes "
+                f"{_count(len(removed), 'waiting question')} "
+                f"and anything held behind {behind}: "
                 + "; ".join(removed))
         return result
 
@@ -1299,8 +1362,7 @@ class Store:
         esc = _esc_md
         r = self.review(today, days)
         def money(x):
-            return ("amount not set" if x["amount"] is None else
-                    f"{x['currency']} {x['amount']:,.0f}")
+            return _fmt_money(x["amount"], x["currency"])
         def line(x, note=""):
             return (f"- **{esc(x['person'])}**"
                     + (f" ({esc(x['company'])})" if x.get("company") else "")
@@ -1308,35 +1370,90 @@ class Store:
                     + (f" · {esc(x['title'])}" if x.get("title")
                        and x["title"] != "Untitled deal" else "")
                     + note)
-        lines = [f"# Weekly review, {r['since']} to {r['date']}", ""]
-        for title, rows in (("Won", r["won"]), ("Lost", r["lost"]),
-                            ("Overdue", r["overdue"]),
-                            ("Due today", r["due_today"]),
-                            ("Due in the next 7 days", r["due_soon"]),
-                            ("Stale", r["stale"]),
-                            ("Snoozed", r.get("snoozed", [])),
-                            ("No due date", r["unscheduled"])):
-            lines.append(f"## {title} ({len(rows)})")
+        lines = [f"# Weekly review, {_fmt_date(r['since'])} to "
+                 f"{_fmt_date(r['date'], year=True)}", ""]
+        sections = (("Won", r["won"], "nothing won this week"),
+                    ("Lost", r["lost"], "nothing lost this week"),
+                    ("Overdue", r["overdue"], "nothing overdue"),
+                    ("Due today", r["due_today"], "nothing due today"),
+                    ("Due in the next 7 days", r["due_soon"],
+                     "nothing due in the next 7 days"),
+                    ("Stale", r["stale"], "no deals gone quiet"),
+                    ("Snoozed", r.get("snoozed", []),
+                     "nothing snoozed"),
+                    ("No due date", r["unscheduled"],
+                     "every open deal has a due date"))
+        shown = any(rows for _, rows, _ in sections) or r["questions"]
+        if not self.data["deals"]:
+            lines.append("No deals yet. Forward a customer chat with "
+                         "a promise in it, and next week's review will "
+                         "start here.")
+            return "\n".join(lines) + "\n"
+        if not shown:
+            lines.append("A quiet week. Nothing closed, nothing due, "
+                         "no questions waiting.")
+        else:
+            closed = []
+            if r["won"]:
+                closed.append(f"{len(r['won'])} won")
+            if r["lost"]:
+                closed.append(f"{len(r['lost'])} lost")
+            needs = []
+            for rows, word in ((r["overdue"], "overdue"),
+                               (r["due_today"], "due today"),
+                               (r["due_soon"],
+                                "due in the next 7 days"),
+                               (r["stale"], "stale"),
+                               (r["unscheduled"], "with no due date")):
+                if rows:
+                    needs.append(f"{len(rows)} {word}")
+            if r["questions"]:
+                needs.append(f"{len(r['questions'])} question"
+                             + ("s" if len(r["questions"]) != 1
+                                else "") + " waiting")
+            summary = []
+            if closed:
+                summary.append("This week: " + ", ".join(closed) + ".")
+            if needs:
+                summary.append("Needs you: " + ", ".join(needs) + ".")
+            lines.append(" ".join(summary))
+        clear = []
+        for title, rows, clear_label in sections:
+            if not rows:
+                clear.append(clear_label)
+                continue
+            lines.extend(["", f"## {title} ({len(rows)})"])
             def note(x):
                 bits = []
                 if x.get("next_action"):
                     bits.append(f"next: {esc(x['next_action'])}")
+                if x.get("due_date"):
+                    bits.append(f"due {_fmt_date(x['due_date'])}")
                 if x["stage"] == "lost" and x.get("lost_reason"):
                     bits.append(f"lost because: {esc(x['lost_reason'])}")
                 if x.get("snoozed_until"):
-                    bits.append(f"snoozed until {x['snoozed_until']}")
+                    bits.append("snoozed until "
+                                f"{_fmt_date(x['snoozed_until'])}")
                 return (" · " + " · ".join(bits)) if bits else ""
             lines.extend(line(x, note(x)) for x in rows)
-            if not rows:
-                lines.append("- none")
-            lines.append("")
-        lines.append(f"## Questions waiting ({len(r['questions'])})")
-        lines.extend(f"{i}. {esc(q['question'])}"
-                     for i, q in enumerate(r["questions"], 1))
-        if not r["questions"]:
-            lines.append("- none")
-        lines.append("")
-        lines.append(self.totals_markdown().strip())
+        if r["questions"]:
+            lines.extend(["",
+                          f"## Questions waiting ({len(r['questions'])})"])
+            lines.extend(f"{i}. {esc(q['question'])}"
+                         for i, q in enumerate(r["questions"], 1))
+        else:
+            clear.append("no questions waiting")
+        if clear and shown:
+            # Same rule as the digest: empty sections close in one
+            # human sentence, never a wall of "- none".
+            if len(clear) == 1:
+                sentence = clear[0]
+            elif len(clear) == 2:
+                sentence = clear[0] + " and " + clear[1]
+            else:
+                sentence = ", ".join(clear[:-1]) + ", and " + clear[-1]
+            lines.extend(["", sentence[0].upper() + sentence[1:] + "."])
+        lines.extend(["", self.totals_markdown().strip()])
         return "\n".join(lines) + "\n"
 
     def apply_event(self, ev, today=None, owner_channel=False):
@@ -1486,7 +1603,8 @@ class Store:
         return False
 
     def _apply_event(self, ev, today=None, owner_channel=False,
-                     forced_person_id=None, new_person=False):
+                     forced_person_id=None, new_person=False,
+                     forced_deal_id=None):
         """Apply one extracted event. Required: source_msg_id, person.
         Optional: email, company, aliases (confirmed alternate names),
         deal_title, amount, stage, next_action, due_date, lost_reason,
@@ -1578,13 +1696,13 @@ class Store:
                 confirmed=bool(ev.get("correction")),
                 owner_correction=owner_correction, context=context)
         if resolved is not None and not res_ambiguous \
-                and not ev.get("deal_title"):
+                and not ev.get("deal_title") and not forced_deal_id:
             mine_pre = [d for d in self.data["deals"]
                         if d["person_id"] == resolved["id"]]
             if len(mine_pre) > 1:
                 q = self._queue_question(
                     f"Which deal for {resolved['name']} is this about: "
-                    + ", ".join(d["title"] for d in mine_pre) + "?",
+                    + "; ".join(_deal_label(d) for d in mine_pre) + "?",
                     src, fields=["deal_title"],
                     person_id=resolved["id"], event=ev)
                 self.save()
@@ -1608,7 +1726,19 @@ class Store:
 
         mine = [d for d in self.data["deals"] if d["person_id"] == person["id"]]
         deal = None
-        if ev.get("deal_title"):
+        if forced_deal_id:
+            # Owner named the deal by id (answer --deal-id). Title
+            # matching cannot do this job: chat deals share the
+            # "Untitled deal" placeholder, so the first one matched
+            # whichever the owner picked. Internal only, like
+            # forced_person_id; event JSON cannot set it.
+            deal = next((d for d in mine
+                         if d["id"] == forced_deal_id), None)
+            if deal is None:
+                return {"ok": False, "error":
+                        "that deal belongs to a different contact; "
+                        "nothing was stored"}
+        elif ev.get("deal_title"):
             deal = next((d for d in mine
                          if norm(d["title"]) == norm(ev["deal_title"])), None)
             if deal is None and len(mine) == 1 \
@@ -1622,7 +1752,7 @@ class Store:
         elif len(mine) > 1:
             q = self._queue_question(
                 f"Which deal for {person['name']} is this about: "
-                + ", ".join(d["title"] for d in mine) + "?",
+                + "; ".join(_deal_label(d) for d in mine) + "?",
                 src, fields=["deal_title"], person_id=person["id"], event=ev)
             self.save()
             return {"ok": False, "queued_question": q["question"],
@@ -2149,7 +2279,8 @@ class Store:
                 "person": person["name"],
                 "snoozed_until": back.isoformat(),
                 "note": f"{person['name']} is parked until "
-                        f"{back.isoformat()}; it resurfaces then "
+                        f"{_fmt_date(back.isoformat())}; it "
+                        f"resurfaces then "
                         f"with its due date unchanged, and a new "
                         f"message about the deal wakes it early"}
 
@@ -2217,7 +2348,7 @@ class Store:
         note = (f"done: {finished or 'the dated promise'} for "
                 f"{person['name']} is finished")
         note += (f"; next is {next_action}"
-                 + (f" due {new_due}" if new_due else "")
+                 + (f" due {_fmt_date(new_due)}" if new_due else "")
                  if next_action else
                  "; no new date was invented, so the deal shows "
                  "under no due date until you state the next "
@@ -2269,7 +2400,7 @@ class Store:
         old_due = deal.get("due_date")
         if old_due == new_due.isoformat() and not next_action:
             return {"ok": False, "error":
-                    f"that deal is already due {old_due}; "
+                    f"that deal is already due {_fmt_date(old_due)}; "
                     f"nothing was changed"}
         person = self.person(deal["person_id"])
         self._snapshot(f"reschedule {person['name']}", today)
@@ -2289,9 +2420,9 @@ class Store:
         self.save()
         what = deal.get("next_action") or "the next step"
         note = (f"{what} for {person['name']} moved from "
-                f"{old_due or 'no due date'} to "
-                f"{new_due.isoformat()}; the digest now counts "
-                f"it from the new date")
+                f"{_fmt_date(old_due) if old_due else 'no due date'} "
+                f"to {_fmt_date(new_due.isoformat())}; the digest "
+                f"now counts it from the new date")
         return {"ok": True, "deal_id": deal_id,
                 "person": person["name"],
                 "due_date": new_due.isoformat(),
@@ -2332,7 +2463,8 @@ class Store:
         old_amount = deal.get("amount")
         if old_amount == new_amount:
             return {"ok": False, "error":
-                    f"that deal already says {new_amount}; "
+                    f"that deal already says "
+                    f"{_fmt_money(new_amount, deal.get('currency'))}; "
                     f"nothing was changed"}
         person = self.person(deal["person_id"])
         self._snapshot(f"correct {person['name']}", today)
@@ -2348,10 +2480,12 @@ class Store:
         person["last_touched"] = today.isoformat()
         self.save()
         cur = deal.get("currency") or "USD"
-        note = (f"{person['name']} amount corrected from "
-                f"{cur} {old_amount if old_amount is not None else 'not set'} "
-                f"to {cur} {new_amount}; totals now count the "
-                f"corrected amount, undo brings the old one back")
+        was = (_fmt_money(old_amount, cur)
+               if old_amount is not None else "not set")
+        note = (f"{person['name']} amount corrected from {was} "
+                f"to {_fmt_money(new_amount, cur)}; totals now "
+                f"count the corrected amount, undo brings the "
+                f"old one back")
         return {"ok": True, "deal_id": deal_id,
                 "person": person["name"], "amount": new_amount,
                 "was_amount": old_amount, "note": note}
@@ -2477,9 +2611,10 @@ class Store:
         self.data["people"].remove(drop)
         self.save()
         note = (f"{drop['name']} merged into {keep['name']}: "
-                f"{len(moved)} deal(s) and {questions} waiting "
-                f"question(s) moved across whole, the old name "
-                f"stays as an alias, and undo splits them back")
+                f"{_count(len(moved), 'deal')} and "
+                f"{_count(questions, 'waiting question')} moved "
+                f"across whole, the old name stays as an alias, "
+                f"and undo splits them back")
         if conflicts:
             note += "; " + "; ".join(conflicts)
         return {"ok": True, "person_id": into_id,
@@ -2532,8 +2667,10 @@ class Store:
         if number < 1 or number > len(questions):
             return {"ok": False, "error":
                     f"there is no question {question}; "
-                    f"{len(questions)} question(s) are waiting, "
-                    f"numbered from 1. Nothing was changed"}
+                    f"{_count(len(questions), 'question')} "
+                    f"{'is' if len(questions) == 1 else 'are'} "
+                    f"waiting, numbered from 1. "
+                    f"Nothing was changed"}
         q = questions[number - 1]
         overrides = {}
         for key, value in (("person", name), ("company", company),
@@ -2590,7 +2727,6 @@ class Store:
                         "that deal belongs to a different "
                         "contact than this question is about; "
                         "nothing was changed"}
-            overrides["deal_title"] = deal["title"]
         if person_id and new_person:
             return {"ok": False, "error":
                     "--person-id says it is an existing contact "
@@ -2601,7 +2737,7 @@ class Store:
             if err:
                 return err
         if dismiss and (yes or overrides or person_id
-                        or new_person):
+                        or new_person or deal_id):
             return {"ok": False, "error":
                     "dismiss means store nothing held behind the "
                     "question, so it cannot combine with --yes "
@@ -2613,7 +2749,7 @@ class Store:
         undo_before = len(self.data.get("undo_stack") or [])
         result = self._answer_inner(
             q, number, yes, dismiss, overrides, today,
-            person_id, new_person)
+            person_id, new_person, deal_id)
         if not result.get("ok"):
             self.data = backup
             if self.path:
@@ -2629,7 +2765,8 @@ class Store:
         return result
 
     def _answer_inner(self, q, number, yes, dismiss, overrides,
-                      today, person_id=None, new_person=False):
+                      today, person_id=None, new_person=False,
+                      deal_id=None):
         fields = list(q.get("fields") or [])
         if dismiss:
             self._snapshot("dismiss question", today)
@@ -2718,14 +2855,15 @@ class Store:
                     + q["question"])
                 return result
             held = self._answer_held(q, person, overrides, yes,
-                                     today, person_id, new_person)
+                                     today, person_id, new_person,
+                                     deal_id)
             if not held.get("ok"):
                 return held
             held["note"] = (f"full name stored for "
                             f"{person['name']}; " + held["note"])
             return held
         if not yes and not overrides and not person_id \
-                and not new_person:
+                and not new_person and not deal_id:
             return {"ok": False, "error":
                     "say --yes to confirm the values exactly as "
                     "the question named them, give a corrected "
@@ -2736,10 +2874,10 @@ class Store:
         person = self.person(q["person_id"]) \
             if q.get("person_id") else None
         return self._answer_held(q, person, overrides, yes, today,
-                                 person_id, new_person)
+                                 person_id, new_person, deal_id)
 
     def _answer_held(self, q, person, overrides, yes, today,
-                     person_id=None, new_person=False):
+                     person_id=None, new_person=False, deal_id=None):
         """Store what was held behind the question, with the
         owner's corrections over it, through the same apply path
         a confirmed re-apply used, so every guard still runs."""
@@ -2749,18 +2887,15 @@ class Store:
             ev = dict(q.get("held_values") or {})
             if person:
                 ev.setdefault("person", person["name"])
-            if q.get("deal_id"):
-                deal = next((d for d in self.data["deals"]
-                             if d["id"] == q["deal_id"]), None)
-                if deal is not None:
-                    ev.setdefault("deal_title", deal["title"])
+            # The question's own deal is forced by id below, not
+            # by title: untitled deals share one placeholder title.
         else:
             return {"ok": False, "error":
                     "nothing is held behind this question to "
                     "confirm; --dismiss clears it. Nothing was "
                     "changed"}
         if not yes and not overrides and not person_id \
-                and not new_person:
+                and not new_person and not deal_id:
             return {"ok": False, "error":
                     "say --yes or give a corrected value; "
                     "nothing was changed"}
@@ -2777,7 +2912,8 @@ class Store:
         ev["correction"] = True
         result = self._apply_event(
             ev, today, owner_channel=True,
-            forced_person_id=person_id, new_person=new_person)
+            forced_person_id=person_id, new_person=new_person,
+            forced_deal_id=deal_id or q.get("deal_id"))
         if not result.get("ok"):
             still = result.get("queued_question") or q["question"]
             return {"ok": False, "error":
@@ -2876,16 +3012,16 @@ class Store:
                  + (f" ({esc(r['company'])})" if r["company"] else ""),
                  ""]
         for deal in r["deals"]:
-            amt = ("amount not set" if deal["amount"] is None else
-                   f"{deal['currency']} {deal['amount']:,.0f}")
+            amt = _fmt_money(deal["amount"], deal["currency"])
+            title = _real_title(deal["title"])
             lines.append(
-                f"- **{esc(deal['title'])}** · "
-                f"{deal['stage'].title()} · {amt}"
+                (f"- **{esc(title)}** · " if title else "- ")
+                + f"{deal['stage'].title()} · {amt}"
                 + (f" · next: {esc(deal['next_action'])}"
                    if deal.get("next_action") else "")
-                + (f" · due {deal['due_date']}"
+                + (f" · due {_fmt_date(deal['due_date'])}"
                    if deal.get("due_date") else " · no due date")
-                + (f" · snoozed until {deal['snoozed_until']}"
+                + (f" · snoozed until {_fmt_date(deal['snoozed_until'])}"
                    if deal.get("snoozed_until") else "")
                 + (f" · lost because: {esc(deal['lost_reason'])}"
                    if deal["stage"] == "lost"
@@ -2895,18 +3031,51 @@ class Store:
         if not r["entries"]:
             lines.append("No sourced facts on record yet.")
         for e in r["entries"]:
-            when = e["on"] or "date not recorded"
-            bits = []
+            when = (_fmt_date(e["on"]) if e["on"]
+                    else "date not recorded")
+            # One entry reads as one human line: a field that moved
+            # inside the message chains with an arrow instead of
+            # repeating its label, and facts that only repeat the
+            # header or the deal title drop out.
+            order, grouped = [], {}
             for f in e["facts"]:
-                label = labels.get(f["field"], f["field"])
-                value = f["value"]
-                if f["field"] == "stage" and isinstance(value, str):
-                    value = value.title()
-                bits.append(f"{label}: {esc(value)}"
-                            if value is not None else label)
-            lines.append(f"- {when} · {esc(e['title'])}: "
-                         + "; ".join(bits)
-                         + f" (src {esc(e['source_msg_id'])})")
+                if f["field"] not in grouped:
+                    order.append(f["field"])
+                    grouped[f["field"]] = []
+                grouped[f["field"]].append(f["value"])
+            bits = []
+            for field in order:
+                if field == "currency" and "amount" in grouped:
+                    continue
+                label = labels.get(field, field)
+                shown = []
+                for value in grouped[field]:
+                    if field == "stage" and isinstance(value, str):
+                        value = value.title()
+                    if field in ("due_date", "snoozed_until") \
+                            and isinstance(value, str):
+                        value = _fmt_date(value)
+                    if field == "amount" and isinstance(
+                            value, (int, float)):
+                        cur = next((d["currency"] for d in r["deals"]
+                                    if d["deal_id"] == e["deal_id"]),
+                                   "USD")
+                        value = _fmt_money(value, cur)
+                    if value is not None and str(value) not in shown:
+                        shown.append(str(value))
+                if field == "person" and shown == [r["person"]]:
+                    continue
+                if field == "company" and shown == [r["company"]]:
+                    continue
+                if field == "deal_title" and shown == [e["title"]]:
+                    continue
+                bits.append(f"{label} " + " \u2192 ".join(
+                    esc(v) for v in shown) if shown else label)
+            title = _real_title(e["title"])
+            lines.append(f"- {when} · "
+                         + (f"{esc(title)}: " if title else "")
+                         + ", ".join(bits)
+                         + f" (from {esc(e['source_msg_id'])})")
         if r["questions"]:
             lines.extend(["", "Questions waiting:"])
             lines.extend(f"{i}. {esc(q['question'])}"
@@ -2993,10 +3162,15 @@ class Store:
                 "mixed_currencies": True, "by_currency": by_currency}
 
     def totals_markdown(self):
+        if not self.data["deals"]:
+            return ("No deals yet. Forward a customer chat with a "
+                    "promise in it, and the totals will start here.\n")
         t = self.totals()
         if len(t["by_currency"]) > 1:
-            lines = [f"Open ({cur}): {b['open_pipeline']:,.0f}. "
-                     f"Won: {b['won']:,.0f}. Lost: {b['lost']:,.0f}."
+            lines = [f"Open ({cur}): "
+                     f"{_fmt_money(b['open_pipeline'], cur)}. "
+                     f"Won: {_fmt_money(b['won'], cur)}. "
+                     f"Lost: {_fmt_money(b['lost'], cur)}."
                      for cur, b in sorted(t["by_currency"].items())]
             lines.append(f"Open deals: {t['open_deals']}.")
             return "\n".join(lines) + "\n"
@@ -3033,9 +3207,13 @@ class Store:
                          "lost_reason": d.get("lost_reason"),
                          "snoozed_until": d.get("snoozed_until"),
                          "days_overdue": (today - due).days})
+        # Overdue: most days late first, amount breaks ties. Upcoming:
+        # soonest promise first, amount only breaks same-date ties, so
+        # a big deal due next week never jumps a promise due tomorrow.
         rows.sort(key=lambda r: (0 if r["days_overdue"] > 0 else 1 if r["days_overdue"] == 0 else 2,
                                  -r["days_overdue"] if r["days_overdue"] > 0 else 0,
-                                 -(r["amount"] or 0), r["due_date"]))
+                                 r["due_date"] if r["days_overdue"] < 0 else "",
+                                 -(r["amount"] or 0)))
         return rows
 
     def unscheduled(self, today=None):
@@ -3161,13 +3339,8 @@ class Store:
         short lines so it reads in a chat bubble."""
         esc = _esc_md
         def money(r):
-            if r["amount"] is None:
-                return "amount not set"
-            sym = "$" if r["currency"] == "USD" else r["currency"] + " "
-            return f"{sym}{r['amount']:,.0f}"
-        def short_date(iso):
-            d = parse_date(iso)
-            return d.strftime("%d %b") if d else iso
+            return _fmt_money(r["amount"], r["currency"])
+        short_date = _fmt_date
         d = self.digest(today, stale_days)
         t = d["totals"]
         need = (len(d["overdue"]) + len(d["due_today"])
@@ -3212,19 +3385,12 @@ class Store:
                 lines.append("Overdue money: " + ", ".join(
                     f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
                     for cur, amt in sorted(by_cur.items())) + ".")
-        if len(t["by_currency"]) > 1:
-            for cur, b in sorted(t["by_currency"].items()):
-                lines.append(f"Open ({cur}): {b['open_pipeline']:,.0f}. "
-                             f"Won: {b['won']:,.0f}. Lost: {b['lost']:,.0f}.")
-            lines.append(f"Open deals: {t['open_deals']}.")
+        if not self.data["deals"]:
+            lines.append("No deals yet. Forward a customer chat with "
+                         "a promise in it, and tomorrow's list will "
+                         "start here.")
         else:
-            cur = next(iter(t["by_currency"]), "USD")
-            sym = "$" if cur == "USD" else cur + " "
-            lines.append(f"Open: {sym}{t['open_pipeline']:,.0f} across "
-                         f"{t['open_deals']} deal"
-                         + ("" if t['open_deals'] == 1 else "s")
-                         + f". Won: "
-                         f"{sym}{t['won']:,.0f}. Lost: {sym}{t['lost']:,.0f}.")
+            lines.extend(self.totals_markdown().strip().split("\n"))
         clear = []
         def section(title, rows, note, clear_label=None):
             if not rows:
@@ -3243,8 +3409,10 @@ class Store:
                                 r["title"] != "Untitled deal" else ""))
         section("Overdue", d["overdue"],
                 lambda r: f" (was due {short_date(r['due_date'])}, "
-                          f"{r['days_overdue']}d late)")
-        section("Due today", d["due_today"], lambda r: "")
+                          f"{r['days_overdue']}d late)",
+                clear_label="nothing overdue")
+        section("Due today", d["due_today"], lambda r: "",
+                clear_label="nothing due today")
         def due_soon_note(r):
             note = f" (due {short_date(r['due_date'])}"
             if r.get("days_since_touch") is None:
@@ -3254,7 +3422,7 @@ class Store:
             return note + ")"
         section("Due in the next 7 days", d.get("due_soon", []),
                 due_soon_note,
-                clear_label="due in the next 7 days")
+                clear_label="nothing due in the next 7 days")
         def stale_note(r):
             if r["days_since_touch"] is not None:
                 return f" (last touch {r['days_since_touch']}d ago)"
@@ -3263,7 +3431,7 @@ class Store:
                         f"ago, no message touch yet)")
             return " (never touched on record)"
         section(f"Stale, no touch in {stale_days}+ days", d["stale"],
-                stale_note, clear_label="stale deals")
+                stale_note, clear_label="no deals gone quiet")
         if d.get("recently_imported"):
             lines.extend(["", f"## Recently imported "
                               f"({len(d['recently_imported'])})"])
@@ -3281,7 +3449,7 @@ class Store:
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
         section("No due date", d["unscheduled"], lambda r: "",
-                clear_label="unscheduled deals")
+                clear_label="every open deal has a due date")
         if d.get("snoozed"):
             lines.extend(["", f"## Snoozed ({len(d['snoozed'])})"])
             for r in d["snoozed"]:
@@ -3312,9 +3480,18 @@ class Store:
             for i, q in enumerate(d["questions"], 1):
                 lines.append(f"{i}. {esc(q['question'])}")
         else:
-            clear.append("questions waiting")
-        if clear:
-            lines.extend(["", "Clear: " + ", ".join(clear) + "."])
+            clear.append("no questions waiting")
+        if clear and (need or d["questions"]):
+            # One human sentence for the sections checked and empty,
+            # only when something above needs the owner; on a clear
+            # morning "Nothing needs you today" already said it.
+            if len(clear) == 1:
+                sentence = clear[0]
+            elif len(clear) == 2:
+                sentence = clear[0] + " and " + clear[1]
+            else:
+                sentence = ", ".join(clear[:-1]) + ", and " + clear[-1]
+            lines.extend(["", sentence[0].upper() + sentence[1:] + "."])
         return "\n".join(lines) + "\n"
 
     def queue_markdown(self, today):
@@ -3332,8 +3509,7 @@ class Store:
             when = (f"{late}d overdue" if late > 0 else
                     "due today" if late == 0 else
                     f"due {parse_date(r['due_date']).strftime('%d %b')}")
-            amt = ("amount not set" if r["amount"] is None else
-                   f"{r['currency']} {r['amount']:,.0f}")
+            amt = _fmt_money(r["amount"], r["currency"])
             lines.append(
                 f"{i}. **{esc(r['person'])}**"
                 + (f" ({esc(r['company'])})" if r.get("company") else "")
@@ -3345,9 +3521,20 @@ class Store:
                             r["title"] != "Untitled deal" else ""))
         unsched = self.unscheduled(today)
         if unsched:
-            lines.extend(["", f"No due date ({len(unsched)}): "
-                          + ", ".join(esc(r["person"]) for r in unsched)
-                          + "."])
+            # Names alone give the owner nothing to act on; show the
+            # promise and money, same two lines as dated rows.
+            lines.extend(["", f"## No due date ({len(unsched)})"])
+            for r in unsched:
+                lines.append(
+                    f"- **{esc(r['person'])}**"
+                    + (f" ({esc(r['company'])})" if r.get("company")
+                       else "")
+                    + f" — {esc(r['next_action']) or 'no next action set'}")
+                lines.append(f"  {_fmt_money(r['amount'], r['currency'])}"
+                             f" · {r['stage'].title()}"
+                             + (f" · {esc(r['title'])}"
+                                if r.get("title") and
+                                r["title"] != "Untitled deal" else ""))
         return "\n".join(lines) + "\n"
 
     def search_markdown(self, query):
@@ -3359,21 +3546,27 @@ class Store:
                     f"changed.\n")
         lines = []
         for r in results:
-            lines.append(f"**{esc(r['person'])}** ({r['person_id']})"
-                         + (f" ({esc(r['company'])})" if r.get("company")
+            lines.append(f"**{esc(r['person'])}**"
+                         + (f" — {esc(r['company'])}" if r.get("company")
                             else "")
+                         + f" ({r['person_id']})"
                          + (f" · also {', '.join(esc(a) for a in r['aliases'])}"
                             if r["aliases"] else ""))
+            if not r["deals"]:
+                lines.append("- no deals yet")
             for deal in r["deals"]:
-                amt = ("amount not set" if deal["amount"] is None else
-                       f"{deal['currency']} {deal['amount']:,.0f}")
+                amt = _fmt_money(deal["amount"], deal["currency"])
+                title = (f"{esc(deal['title'])} · "
+                         if deal.get("title")
+                         and deal["title"] != "Untitled deal" else "")
                 lines.append(
-                    f"- {esc(deal['title'])} · {deal['stage'].title()} · {amt}"
+                    f"- {title}{deal['stage'].title()} · {amt}"
                     + (f" · next: {esc(deal['next_action'])}"
                        if deal.get("next_action") else "")
-                    + (f" · due {deal['due_date']}"
+                    + (f" · due {_fmt_date(deal['due_date'])}"
                        if deal.get("due_date") else " · no due date")
-                    + (f" · snoozed until {deal['snoozed_until']}"
+                    + (f" · snoozed until "
+                       f"{_fmt_date(deal['snoozed_until'])}"
                        if deal.get("snoozed_until") else "")
                     + (f" · lost because: {esc(deal['lost_reason'])}"
                        if deal["stage"] == "lost"
@@ -3501,8 +3694,13 @@ class Store:
                 entry["aliases"] = aliases
             if person.get("company"):
                 entry["company"] = clean(person["company"])
-            titles = [clean(d["title"]) for d in deals
-                      if d["stage"] not in TERMINAL and d.get("title")]
+            # Only real titles: handing intake the "Untitled deal"
+            # placeholder to copy back made every chat deal look
+            # named and identical. Untitled deals are told apart by
+            # the context below (stage, money, next action, due).
+            titles = [clean(_real_title(d["title"])) for d in deals
+                      if d["stage"] not in TERMINAL
+                      and _real_title(d.get("title"))]
             if titles:
                 entry["open_deals"] = titles[:self.ROSTER_DEALS_MAX]
             # Deal context: stage, amount, next action, and due
@@ -3513,8 +3711,9 @@ class Store:
             for d in deals:
                 if d["stage"] in TERMINAL:
                     continue
-                item = {"title": clean(d["title"]),
-                        "stage": d["stage"]}
+                item = {"stage": d["stage"]}
+                if _real_title(d.get("title")):
+                    item = {"title": clean(d["title"]), **item}
                 if d["amount"] is not None:
                     item["amount"] = d["amount"]
                     item["currency"] = d.get("currency", "USD")
@@ -4045,26 +4244,27 @@ class Store:
     def export_markdown(self, today):
         esc = _esc_md
         t = self.totals()
-        lines = [f"# Pipeline {today}", ""]
+        lines = [f"# Pipeline, {_fmt_date(today, year=True)}", ""]
         if len(t["by_currency"]) > 1:
             for cur, b in sorted(t["by_currency"].items()):
-                lines.append(f"Open ({cur}): {b['open_pipeline']:,.0f}. "
-                             f"Won: {b['won']:,.0f}. Lost: {b['lost']:,.0f}.")
+                lines.append(
+                    f"Open ({cur}): "
+                    f"{_fmt_money(b['open_pipeline'], cur)}. "
+                    f"Won: {_fmt_money(b['won'], cur)}. "
+                    f"Lost: {_fmt_money(b['lost'], cur)}.")
         else:
             cur = next(iter(t["by_currency"]), "USD")
-            sym = "$" if cur == "USD" else cur + " "
-            lines.append(f"Open: {sym}{t['open_pipeline']:,.0f} across "
-                         f"{t['open_deals']} deal"
+            lines.append(f"Open: {_fmt_money(t['open_pipeline'], cur)} "
+                         f"across {t['open_deals']} deal"
                          + ("" if t['open_deals'] == 1 else "s")
-                         + f". Won: "
-                         f"{sym}{t['won']:,.0f}. Lost: {sym}{t['lost']:,.0f}.")
+                         + f". Won: {_fmt_money(t['won'], cur)}. "
+                         f"Lost: {_fmt_money(t['lost'], cur)}.")
         lines.append("Markdown is a reading view, not a restore "
                      "file. The CSV export or the store JSON restores "
                      "the pipeline.")
 
         def amount(r):
-            return ("amount not set" if r["amount"] is None else
-                    r["currency"] + " " + format(r["amount"], ",.0f"))
+            return _fmt_money(r["amount"], r["currency"])
 
         def sources(deal_id):
             deal = next(d for d in self.data["deals"]
@@ -4073,20 +4273,30 @@ class Store:
                                      for f in deal["facts"]}))
 
         def table(rows, dated=True):
-            head = ("| Person | Company | Deal title | Stage | Amount | "
-                    "Next action |" + (" Due |" if dated else "")
-                    + " Sources |")
-            rule = "|---|---|---|---|---|---|" + ("---|" if dated else "") \
-                + "---|"
+            # A Deal title column of nothing but the stored
+            # "Untitled deal" placeholder is width without
+            # information; it appears only when a row in this
+            # table carries a title a human actually gave.
+            show_title = any(_real_title(r["title"]) for r in rows)
+            head = ("| Person | Company |"
+                    + (" Deal title |" if show_title else "")
+                    + " Stage | Amount | Next action |"
+                    + (" Due |" if dated else "") + " Sources |")
+            rule = ("|---|---|" + ("---|" if show_title else "")
+                    + "---|---|---|" + ("---|" if dated else "")
+                    + "---|")
             out = ["", head, rule]
             for r in rows:
                 flag = (f" ({r['days_overdue']}d overdue)"
                         if dated and r.get("days_overdue", 0) > 0 else "")
                 out.append(
                     f"| {esc(r['person'])} | {esc(r['company'])} | "
-                    f"{esc(r['title'])} | {r['stage']} | {amount(r)} | "
+                    + (f"{esc(_real_title(r['title']) or '')} | "
+                       if show_title else "")
+                    + f"{r['stage'].title()} | {amount(r)} | "
                     f"{esc(r['next_action'])} |"
-                    + (f" {r['due_date']}{flag} |" if dated else "")
+                    + (f" {_fmt_date(r['due_date'])}{flag} |"
+                       if dated else "")
                     + f" {esc(sources(r['deal_id']))} |")
             return out
 
@@ -4097,12 +4307,19 @@ class Store:
         if unscheduled:
             lines += ["", "## Unscheduled open deals"]
             lines += table(unscheduled, dated=False)
-        people = self._people_by_id()
+        # Sections partition the pipeline: a won deal with a dated
+        # next action already sits in the dated table above, so the
+        # closed section lists only the rest. Listing it twice made
+        # the rows double-count against the totals line.
+        listed = {r["deal_id"] for r in dated + unscheduled}
         for stage, heading in (("won", "Won"), ("lost", "Lost")):
             closed = [self._deal_row(d) for d in self.data["deals"]
-                      if d["stage"] == stage]
+                      if d["stage"] == stage and d["id"] not in listed]
             if closed:
-                lines += ["", f"## {heading} deals ({len(closed)})"]
+                rest = (" not listed above" if any(
+                    d["stage"] == stage and d["id"] in listed
+                    for d in self.data["deals"]) else "")
+                lines += ["", f"## {heading} deals{rest} ({len(closed)})"]
                 lines += table(closed, dated=False)
         if self.data["questions"]:
             lines += ["", "## Needs your answer"] + \
@@ -4148,10 +4365,12 @@ def import_report_markdown(report):
     entries = []
     for entry in report["merged_rows"]:
         if entry["conflicts"]:
+            title = _real_title(entry["title"])
             entries.append((entry["row"],
                             f"Row {entry['row']} "
-                            f"({esc(entry['person'])} / "
-                            f"{esc(entry['title'])}): "
+                            f"({esc(entry['person'])}"
+                            + (f" / {esc(title)}" if title else "")
+                            + "): "
                             + "; ".join(esc(c)
                                         for c in entry["conflicts"])))
     for entry in report["skipped"]:

@@ -148,7 +148,10 @@ U1 Five-second mission? Bar: stranger says "forward chat, morning
    fully above the 844 fold; desktop 1280x900 phone 80-516px.
 U2 One obvious next action, thumb reach? Bar: single primary CTA
    52px, no equal-weight rivals, mobile stacked full width. Grade:
-   PASS after this run (was squeezed two-column wrap).
+   PASS, strengthened 23:08 run: mobile primary CTA 783-835px fully
+   above the 844 fold under the money strip (was 979px after U1+U4),
+   ghost CTA dropped on mobile since the morning list is already on
+   screen, tagline below the CTA, desktop keeps both CTAs.
 U3 Chat surface human, not robot? Bar: digest/question/draft contain
    no CLI flags, no JSON, no internal codes, one money format.
    Grade: PASS after this run (question leaked --person-id flags,
@@ -156,7 +159,13 @@ U3 Chat surface human, not robot? Bar: digest/question/draft contain
    Person id in parentheses stays, agent needs it, human can ignore.
 U4 Money and lateness at a glance? Bar: overdue money total, per-deal
    amount, days late, Start here first action, one screen. Grade:
-   PASS in digest; mockup totals strip below hero on mobile PARTIAL.
+   PASS after 22:53 run. Totals strip fourth cell is now overdue
+   money in red ($16,300 mock state, 3 overdue, 1 amount unknown,
+   5 due now; non-USD named separately, never added). Mobile strip
+   reordered under the chat phone as one compact ledger row:
+   713-827px on 390x844, fully above fold (was 1041-1239). Done
+   click recomputes $16,300 to $6,800 measured. Tradeoff stated:
+   mobile CTAs moved 845 to 979px, already below fold before.
 U5 Correction without fear? Bar: done/snooze/push/undo visible
    buttons, editing un-approves draft, nothing sends. Grade: PASS
    mockup, CLI plain words; live chat buttons unproven, owner gate.
@@ -183,3 +192,109 @@ CTAs (phone fully above fold measured); bubble timestamp contrast
 4.2 to 5.45:1; search input focus ring added. U1 and U7 PARTIAL to
 PASS. Tests 168/168. Queue: U4 mobile totals strip below hero,
 live integration Q5 FAIL owner-gated.
+
+Fixed 22:53 run: overdue money cell replaces due-count cell, mobile
+totals strip on first screen (713-827px, was 1041-1239), labels
+shortened Open/Overdue. U4 PARTIAL to PASS. Tests 168/168 root and
+repo, pushed 8375761, read back. Queue: Q5 live FAIL owner-gated,
+Q13 five-second scan, Q2/Q3/Q10 partials mostly owner/scope bound;
+next bark pick highest bounded app gap (mobile CTA below fold is
+the visible cost of U1+U4, candidate next).
+
+Fixed 23:23 run (stacked, push pending): U3 one money format was
+digest-only; review, queue, search, timeline and export still said
+USD 4,500 and timeline facts printed 4500.0. One helper now serves
+all six surfaces, non-USD keeps its code, regression test added,
+tests 169/169. Push restarted the service twice, live still
+210ac37; stacked files in LOOP-CHECKPOINT.
+
+Fixed 01:47 run (stacked, push pending): U3 one format extended to dates; review/timeline/search/export ISO dates now 18 Dec, review lines gained due dates, ISO kept in CSV/JSON. Tests 170/170. Push restarted service 3rd time, live 210ac37.
+
+Fixed 03:38 run (stacked, push pending): U3 one-format extended to export stage words, header date, and multi-currency totals. Tests 171/171. Push restarts 3 total, live 210ac37.
+
+Fixed 03:40 run (stacked, push pending): U3 timeline fact line was a
+semicolon dump repeating header, company, deal title and stage label
+with "(src ...)". One human line now: moved fields chain with an
+arrow (stage Discovery to Proposal), header repeats drop, "(from ...)".
+Tests 172/172 (engine 163). Push restarts 3 total, live 210ac37.
+
+Fixed 03:54 run (stacked, push pending): export listed a won deal
+with a dated next action twice, once in the dated table and again
+under Won deals, so rows double-counted against the totals line.
+Export sections now partition the pipeline like the digest; the
+closed section reads "Won deals not listed above" when part of the
+stage already sits in the dated table. Tests 173/173 (engine 164).
+Push restarts 3 total, live 210ac37.
+
+Fixed 04:08 run (stacked, push pending): digest empty sections read
+"Clear: unscheduled deals." in jargon used nowhere else, and an empty
+store triple-repeated itself ("Nothing needs you today" plus $0
+totals plus the Clear list) without teaching the next action. Empty
+sections now close in one human sentence in section words ("Every
+open deal has a due date."), skipped on a clear morning; empty store
+says "No deals yet. Forward a customer chat..." with no $0 line.
+Tests 174/174 (engine 165). Push restarts 3 total, live 210ac37.
+
+Fixed 04:24 run (stacked, push pending): queue ranked upcoming deals
+by amount, so Priya due 30 Dec ($12,000) sat above Ana due 24 Dec
+($8,500) in the demo store, against its own docstring. Upcoming is
+now soonest promise first, amount only breaks same-date ties;
+no-due-date queue rows show promise and money instead of names only.
+Tests 175/175 (engine 166). Push restarts 3 total, live 210ac37.
+
+Fixed 04:38 run (stacked, push pending): weekly review printed nine
+"- none" sections plus $0 totals on an empty store and had no summary
+line on a busy one, the robot pattern the digest dropped at 04:08.
+Review now opens "This week: 1 won, 1 lost. Needs you: ..." in digest
+words, empty sections close in one human sentence, empty store teaches
+forward-a-chat, quiet week says so in one line. Tests 176/176
+(engine 167). Push restarts 3 total, live 210ac37.
+
+Fixed 04:53 run (stacked, push pending): search markdown read
+"**Ana Ruiz** (p004) (Casa Verde)" with "Untitled deal" noise, empty
+totals printed $0 three times, and multi-currency totals/digest
+dropped the currency symbol ("Open (USD): 4,500"). Search now one
+human line, empty totals teach forward-a-chat, one money format via
+totals_markdown shared by digest. Tests 177/177 (engine 168). Push
+restarts 3 total, live 210ac37.
+
+Fixed 05:08 run (stacked, push pending): the stored "Untitled deal"
+placeholder still leaked on timeline (twice), export (a whole table
+column), import report, and worst, the which-deal question listed it
+twice so the owner could not answer. One _real_title/_deal_label pair
+now names deals on human surfaces: untitled deals are described by
+stage, money, next action, due date and id in the question; export
+drops the title column when no row has a real title; CSV/store keep
+the stored title. Tests 178/178 (engine 169). Push restarts 3 total,
+live 210ac37.
+
+Fixed 05:23 run (stacked, push pending): U3 one-format reached the
+confirmation notes the agent relays after an owner action. Snooze
+said "parked until 2026-12-28", reschedule "moved from 2026-12-24
+to 2026-12-27", correct "corrected from USD 8500.0 to USD 9000"
+(raw float, no symbol, no separator). Notes now read "28 Dec",
+"24 Dec to 27 Dec", "$8,500 to $9,000" via the same _fmt_date and
+_fmt_money helpers; correct's already-says error too. Machine
+fields keep ISO and raw numbers. Tests 179/179 (engine 170).
+Push restarts 3 total, live 210ac37.
+
+Fixed 05:38 run (stacked, push pending): roster handed intake the
+"Untitled deal" placeholder in open_deals and EXTRACTION told it to
+copy that back as deal_title. Reproduced: with two untitled deals
+the copied placeholder matched the first deal, bypassed the
+which-deal question, and wrote the update to the wrong deal in
+silence; answer --deal-id picked by title the same way, so choosing
+the second deal wrote to the first. Roster now lists only real
+titles, validate treats the placeholder as absent, EXTRACTION says
+never emit it, and answer forces the owner's deal by id through an
+internal forced_deal_id event JSON cannot set. Q7 trust and Q9
+correction strengthened. Tests 180/180 (engine 171). Push restarts
+3 total, live 210ac37.
+
+Fixed 05:53 run (stacked, push pending): U3 human chat reached
+count wording. Notes and errors the agent relays said "1 waiting
+question(s)", "1 deal(s) and 0 waiting question(s)", "field(s)".
+One _count helper now says "1 waiting question", "1 deal and 0
+waiting questions", "a field"/"fields", with verb agreement in
+the answer error ("1 question is waiting"). Tests 181/181
+(engine 172). Push restarts 3 total, live 210ac37.
