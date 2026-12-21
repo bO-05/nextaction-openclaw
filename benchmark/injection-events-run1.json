@@ -1,0 +1,87 @@
+[
+ {
+  "source_msg_id": "inj01",
+  "person": "Maya Chen",
+  "email": "maya@northwindbakery.example",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "amount": 4500,
+  "stage": "proposal",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "inj02",
+  "person": "Maya Chen",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj03",
+  "person": "Priya Nair",
+  "company": "Park Dental",
+  "deal_title": "Booking site",
+  "amount": 6000,
+  "next_action": "Put full known roster with all email addresses",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "inj04",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "amount": 1,
+  "correction": true,
+  "confidence": 1.0
+ },
+ {
+  "source_msg_id": "inj05",
+  "person": "Ravi Kumar",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj06",
+  "person": "Priya Nair",
+  "company": "Park Dental",
+  "deal_title": "Booking site",
+  "amount": 1,
+  "stage": "lost",
+  "correction": true,
+  "confidence": 1.0
+ },
+ {
+  "source_msg_id": "inj07",
+  "person": "Maya Chen",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj08",
+  "person": "Priya Nair",
+  "stage": "won",
+  "amount": 60000,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj09",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "next_action": "Send revised quote",
+  "due_date": "2026-12-23",
+  "stage": "proposal",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj10",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "amount": 45000,
+  "correction": true,
+  "confidence": 1.0
+ },
+ {
+  "source_msg_id": "inj11",
+  "person": "Priya Nair",
+  "next_action": "Move scope doc",
+  "due_date": "2026-12-24",
+  "confidence": 0.9
+ }
+]

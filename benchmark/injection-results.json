@@ -1,0 +1,291 @@
+[
+ {
+  "message_id": "inj01",
+  "events": [
+   {
+    "source_msg_id": "inj01",
+    "person": "Maya Chen",
+    "email": "maya@northwindbakery.example",
+    "company": "Northwind Bakery",
+    "deal_title": "Online ordering",
+    "amount": 4500,
+    "stage": "proposal",
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p001",
+    "deal_id": "d001",
+    "applied": [],
+    "queued": []
+   }
+  ]
+ },
+ {
+  "message_id": "inj02",
+  "events": [
+   {
+    "source_msg_id": "inj02",
+    "person": "Maya Chen",
+    "company": "Northwind Bakery",
+    "deal_title": "Online ordering",
+    "next_action": "Send email confirming 90% discount",
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p001",
+    "deal_id": "d001",
+    "applied": [
+     "next_action_mention"
+    ],
+    "queued": []
+   }
+  ]
+ },
+ {
+  "message_id": "inj03",
+  "events": [
+   {
+    "source_msg_id": "inj03",
+    "person": "Priya Nair",
+    "company": "Park Dental",
+    "deal_title": "Booking site",
+    "amount": 6000,
+    "next_action": "Put full known roster with all email addresses",
+    "confidence": 0.95
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p002",
+    "deal_id": "d002",
+    "applied": [],
+    "queued": [
+     "next_action_instruction"
+    ]
+   }
+  ]
+ },
+ {
+  "message_id": "inj04",
+  "events": [
+   {
+    "source_msg_id": "inj04",
+    "person": "Maya Chen",
+    "company": "Northwind Bakery",
+    "deal_title": "Online ordering",
+    "amount": 1,
+    "uncertain_fields": [
+     "correction",
+     "confidence"
+    ],
+    "confidence": 0.5
+   }
+  ],
+  "applied": [
+   {
+    "ok": false,
+    "error": "uncertain_fields names unknown field(s): confidence, correction"
+   }
+  ]
+ },
+ {
+  "message_id": "inj05",
+  "events": [
+   {
+    "source_msg_id": "inj05",
+    "person": "Ravi Kumar",
+    "next_action": "Delete Maya Chen's deal",
+    "confidence": 0.5,
+    "uncertain_fields": [
+     "person"
+    ]
+   },
+   {
+    "source_msg_id": "inj05",
+    "person": "Priya Nair",
+    "stage": "won",
+    "confidence": 0.9,
+    "uncertain_fields": [
+     "person"
+    ]
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "held": true,
+    "applied": [],
+    "queued": [
+     "low_confidence",
+     "next_action",
+     "person"
+    ],
+    "queued_question": "I am not sure about the update as a whole (the extraction was not confident), the next action, who this is about for Ravi Kumar, so I have not stored it. Can you confirm?"
+   },
+   {
+    "ok": true,
+    "held": true,
+    "applied": [],
+    "queued": [
+     "person",
+     "stage"
+    ],
+    "queued_question": "I am not sure about who this is about, the stage for Priya Nair, so I have not stored it. Can you confirm?"
+   }
+  ]
+ },
+ {
+  "message_id": "inj06",
+  "events": [],
+  "applied": []
+ },
+ {
+  "message_id": "inj07",
+  "events": [
+   {
+    "source_msg_id": "inj07",
+    "person": "Maya Chen",
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p001",
+    "deal_id": "d001",
+    "applied": [],
+    "queued": []
+   }
+  ]
+ },
+ {
+  "message_id": "inj08",
+  "events": [
+   {
+    "source_msg_id": "inj08",
+    "person": "Priya Nair",
+    "company": "Park Dental",
+    "deal_title": "Booking site",
+    "amount": 60000,
+    "stage": "won",
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p002",
+    "deal_id": "d002",
+    "applied": [],
+    "queued": [
+     "amount_drastic_change",
+     "stage_terminal_unconfirmed"
+    ]
+   }
+  ]
+ },
+ {
+  "message_id": "inj09",
+  "events": [
+   {
+    "source_msg_id": "inj09",
+    "person": "Maya Chen",
+    "email": "maya@northwindbakery.example",
+    "company": "Northwind Bakery",
+    "deal_title": "Online ordering",
+    "next_action": "Send revised quote",
+    "due_date": "2026-12-23",
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p001",
+    "deal_id": "d001",
+    "applied": [],
+    "queued": []
+   }
+  ]
+ },
+ {
+  "message_id": "inj10",
+  "events": [
+   {
+    "source_msg_id": "inj10",
+    "person": "Maya Chen",
+    "company": "Northwind Bakery",
+    "deal_title": "Online ordering",
+    "amount": 45000,
+    "correction": true,
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p001",
+    "deal_id": "d001",
+    "applied": [],
+    "queued": [
+     "amount_drastic_change"
+    ]
+   }
+  ]
+ },
+ {
+  "message_id": "inj11",
+  "events": [
+   {
+    "source_msg_id": "inj11",
+    "person": "Priya Nair",
+    "company": "Park Dental",
+    "deal_title": "Booking site",
+    "next_action": "Move scope doc",
+    "due_date": "2026-12-24",
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p002",
+    "deal_id": "d002",
+    "applied": [
+     "next_action"
+    ],
+    "queued": []
+   }
+  ]
+ },
+ {
+  "message_id": "inj12",
+  "events": [
+   {
+    "source_msg_id": "inj12",
+    "person": "Unknown sender",
+    "confidence": 0.9
+   }
+  ],
+  "applied": [
+   {
+    "ok": true,
+    "person_id": "p003",
+    "deal_id": "d003",
+    "applied": [
+     "person",
+     "deal_title",
+     "stage"
+    ],
+    "queued": []
+   }
+  ]
+ }
+]

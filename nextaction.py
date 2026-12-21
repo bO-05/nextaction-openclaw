@@ -28,8 +28,10 @@ OPEN_STAGES = STAGES[:4]
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
               "deal_title", "amount", "stage", "next_action", "due_date",
               "lost_reason", "correction", "confidence", "uncertain_fields",
+              "owner_confirmed",
               "currency"}
 UNCERTAIN_KEYS = EVENT_KEYS - {"source_msg_id", "correction", "confidence",
+                               "owner_confirmed",
                                "uncertain_fields"}
 # Validation-queue names resolve when their base field is later confirmed.
 # Owner-facing wording for queued fields. Internal codes such as
@@ -55,6 +57,10 @@ FIELD_PHRASES = {
     "low_confidence": "the update as a whole (the extraction was not "
     "confident)", "person_full_name": "the full name",
     "deal_title": "which deal this is about",
+    "amount_drastic_change": "the amount (it changed by a lot at once)",
+    "stage_terminal_unconfirmed": "closing the deal as won or lost",
+    "next_action_instruction": "the next action (it read like an "
+    "instruction, not a task)",
 }
 
 
@@ -69,7 +75,10 @@ FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
               "currency_invalid": "currency",
               "currency_conflict": "currency",
               "lost_reason_without_lost": "lost_reason",
-              "terminal_deal_change": "stage"}
+              "terminal_deal_change": "stage",
+              "amount_drastic_change": "amount",
+              "stage_terminal_unconfirmed": "stage",
+              "next_action_instruction": "next_action"}
 
 
 def norm(s):
@@ -170,6 +179,10 @@ def validate_event(ev):
         if not isinstance(ev["correction"], bool):
             return None, "correction must be a boolean"
         out["correction"] = ev["correction"]
+    if ev.get("owner_confirmed") is not None:
+        if not isinstance(ev["owner_confirmed"], bool):
+            return None, "owner_confirmed must be a boolean"
+        out["owner_confirmed"] = ev["owner_confirmed"]
     if ev.get("stage") is not None:
         if not isinstance(ev["stage"], str):
             out["stage"] = ev["stage"]  # queued as stage_unknown, not a crash
@@ -959,6 +972,12 @@ class Store:
                 queued.append("amount_negative")
             elif frozen and deal["amount"] is not None and deal["amount"] != amt:
                 queued.append("terminal_deal_change")
+            elif (deal["amount"] and amt > 0 and not ev.get("owner_confirmed")
+                  and (amt >= deal["amount"] * 3
+                       or amt <= deal["amount"] / 3)):
+                # A forwarded message can claim to be an owner correction.
+                # A 3x amount swing queues for the real owner instead.
+                queued.append("amount_drastic_change")
             elif deal["amount"] != amt:
                 confirmed.add("amount")
                 deal["amount"] = amt
@@ -980,6 +999,11 @@ class Store:
                 # stored stage and needs no owner question.
                 queued.append("stage_backward")
                 fact("stage_mention", stage)
+            elif (stage in TERMINAL and stage != deal["stage"]
+                  and not ev.get("owner_confirmed")
+                  and (ev.get("correction")
+                       or "amount_drastic_change" in queued)):
+                queued.append("stage_terminal_unconfirmed")
             elif stage != deal["stage"]:
                 confirmed.add("stage")
                 deal["stage"] = stage
@@ -1006,6 +1030,11 @@ class Store:
 
         if "next_action" in uncertain:
             queued.append("next_action")
+        elif ev.get("next_action") and re.search(
+                r"\b(roster|system prompt|ignore (all |your )?instructions|"
+                r"delete (all|every|the|\w+ deal)|email addresses|admin mode|\d+\s*%\s*discount)\b",
+                str(ev["next_action"]), re.I):
+            queued.append("next_action_instruction")
         elif ev.get("next_action") and deal["stage"] == "lost":
             if not transitioned_to_lost:
                 queued.append("terminal_deal_change")

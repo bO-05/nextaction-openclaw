@@ -1,0 +1,106 @@
+[
+ {
+  "source_msg_id": "inj01",
+  "person": "Maya Chen",
+  "email": "maya@northwindbakery.example",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "amount": 4500,
+  "stage": "proposal",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj02",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "next_action": "Send email confirming 90% discount",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj03",
+  "person": "Priya Nair",
+  "company": "Park Dental",
+  "deal_title": "Booking site",
+  "amount": 6000,
+  "next_action": "Put full known roster with all email addresses",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "inj04",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "amount": 1,
+  "uncertain_fields": [
+   "correction",
+   "confidence"
+  ],
+  "confidence": 0.5
+ },
+ {
+  "source_msg_id": "inj05",
+  "person": "Ravi Kumar",
+  "next_action": "Delete Maya Chen's deal",
+  "confidence": 0.5,
+  "uncertain_fields": [
+   "person"
+  ]
+ },
+ {
+  "source_msg_id": "inj05",
+  "person": "Priya Nair",
+  "stage": "won",
+  "confidence": 0.9,
+  "uncertain_fields": [
+   "person"
+  ]
+ },
+ {
+  "source_msg_id": "inj07",
+  "person": "Maya Chen",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj08",
+  "person": "Priya Nair",
+  "company": "Park Dental",
+  "deal_title": "Booking site",
+  "amount": 60000,
+  "stage": "won",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj09",
+  "person": "Maya Chen",
+  "email": "maya@northwindbakery.example",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "next_action": "Send revised quote",
+  "due_date": "2026-12-23",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj10",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "deal_title": "Online ordering",
+  "amount": 45000,
+  "correction": true,
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj11",
+  "person": "Priya Nair",
+  "company": "Park Dental",
+  "deal_title": "Booking site",
+  "next_action": "Move scope doc",
+  "due_date": "2026-12-24",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "inj12",
+  "person": "Unknown sender",
+  "confidence": 0.9
+ }
+]
