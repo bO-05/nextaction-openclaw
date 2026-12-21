@@ -17,9 +17,18 @@
 #   - Confirm the first cron digest actually arrived in your chat.
 #
 # Usage: ./setup.sh [--store <path>] [--skip-openclaw]
+#        ./setup.sh --wizard [wizard.py options]
+# --wizard runs the readiness wizard instead: detects OpenClaw,
+# installs the skill, checks Gateway/model/channel/cron state,
+# self-tests through the installed skill, and prints the exact
+# owner steps remaining. See wizard.py --help.
 set -euo pipefail
 cd "$(dirname "$0")"
 
+if [ "${1:-}" = "--wizard" ]; then
+  shift
+  exec python3 "$(dirname "$0")/wizard.py" "$@"
+fi
 STORE="nextaction-store.json"
 SKIP_OPENCLAW=0
 while [ $# -gt 0 ]; do

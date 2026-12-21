@@ -1,0 +1,14 @@
+{
+ "measured_at": "2026-12-21",
+ "method": "fresh isolated OpenClaw 2026.12.16 profile, no Gateway/model/channel configured, python3 wizard.py --profile nextaction-wizard --timezone Asia/Jakarta",
+ "seconds": 63.75,
+ "result": "skill installed and ready/visible, store created and verified, self-test message applied and shown in digest via installed skill engine, live_ready false, engine_ready true, 4 owner steps printed",
+ "slow_part": "OpenClaw CLI calls wait on the unconfigured Gateway (skills check 45.6s, channels list 24.1s, models status 23.3s, cron list 25.3s measured singly); wizard probes in parallel and skips the version call",
+ "owner_steps_remaining": [
+  "Configure the Gateway and pair this device (openclaw configure)",
+  "Add a model provider with your own key or login (openclaw configure)",
+  "Connect a chat channel account (openclaw channels add)",
+  "Schedule the morning digest cron and confirm first delivery"
+ ],
+ "tests": "test_wizard.py 4/4 with a fake openclaw CLI (unconfigured honest, ready, strict exit, missing CLI)"
+}

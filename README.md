@@ -46,6 +46,15 @@ One command, from the repo root:
 
 It checks python3, installs the skill into OpenClaw when the `openclaw` CLI is on PATH (and prints the exact install command when it is not), creates and verifies the local store file, prints the first digest, and prints the morning-digest cron command with your timezone. Timed first-timer simulation on 2026-12-21: 7.3 seconds with OpenClaw 2026.12.16 already present in an isolated profile, 0.3 seconds without OpenClaw on PATH (`benchmark/setup-timing-summary.json`). That is the script, not the whole setup. Excluded, because they are the owner's accounts and keys: installing OpenClaw itself, configuring the Gateway, entering model-provider credentials, connecting a chat channel, and confirming the first cron digest arrived. A non-technical owner with OpenClaw already configured is under five minutes; a non-technical owner starting from no OpenClaw is not, and this page does not claim otherwise.
 
+To check live-chat readiness end to end, run the wizard:
+
+```bash
+python3 wizard.py            # or ./setup.sh --wizard
+python3 wizard.py --profile <name> --timezone Asia/Jakarta --add-cron
+```
+
+It detects OpenClaw, installs the skill, checks Gateway, model provider, chat channel, and morning-digest cron state through the OpenClaw CLI, creates and verifies the store, and runs a self-test message through the installed skill engine in a throwaway store. It never asks for, reads, or prints a credential. The verdict is honest: engine ready is not live ready, and the exact owner steps remaining print in plain words (configure Gateway, add model provider, connect a channel, schedule cron and confirm first delivery). `--json` gives a machine-readable report, `--strict` exits 2 unless fully live-ready. Measured 2026-12-21 in a fresh isolated OpenClaw 2026.12.16 profile with nothing configured: 63.75 seconds, most of it OpenClaw CLI calls waiting on the unconfigured Gateway, skill ready and self-test passing, live intake correctly reported not ready (`benchmark/wizard-timing-summary.json`, wizard tests 4 of 4 with a fake CLI).
+
 You need OpenClaw, Python 3, and a model provider configured in OpenClaw. The engine uses the Python standard library only. There is nothing extra to install for the engine. The skill folder is self-contained; it carries its own copy of the engine, so it works after installation without the rest of the repo. Manual equivalent of the install step:
 
 ```bash
