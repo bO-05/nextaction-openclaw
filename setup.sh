@@ -17,6 +17,7 @@
 #   - Confirm the first cron digest actually arrived in your chat.
 #
 # Usage: ./setup.sh [--store <path>] [--skip-openclaw]
+#        ./setup.sh --demo [demo.py options]   sample pipeline, no OpenClaw
 #        ./setup.sh --wizard [wizard.py options]
 # --wizard runs the readiness wizard instead: detects OpenClaw,
 # installs the skill, checks Gateway/model/channel/cron state,
@@ -25,6 +26,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+if [ "${1:-}" = "--demo" ]; then
+  shift
+  exec python3 "$(dirname "$0")/demo.py" "$@"
+fi
 if [ "${1:-}" = "--wizard" ]; then
   shift
   exec python3 "$(dirname "$0")/wizard.py" "$@"

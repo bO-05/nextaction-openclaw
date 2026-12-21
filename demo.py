@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""NextAction one-command demo. No OpenClaw, no account, no key.
+
+    python3 demo.py            build the sample pipeline, print the digest
+    python3 demo.py --reset    throw the sample away, rebuild it fresh
+    python3 demo.py --remove   delete the sample store file
+
+Sample data only: invented people, invented amounts, dates relative
+to today so the digest always shows overdue, due today, stale, won
+follow-through, recently lost, and one waiting question. The sample
+lives in its own store file (nextaction-demo-store.json) and carries
+a demo marker. Reset and remove refuse to touch any file without
+that marker, so a real store can never be wiped by this script.
+"""
+import argparse
+import datetime
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from nextaction import Store  # noqa: E402
+
+DEFAULT_STORE = "nextaction-demo-store.json"
+MARKER = "nextaction_demo"
+
+
+def _day(today, offset):
+    return (today + datetime.timedelta(days=offset)).isoformat()
+
+
+def sample_events(today):
+    """(event, applied_days_ago). Dates relative to today."""
+    return [
+        ({"source_msg_id": "demo-001", "person": "Priya Nair",
+          "company": "Lotus Hotels", "amount": 12000,
+          "stage": "qualified",
+          "next_action": "Send the group-rate proposal",
+          "due_date": _day(today, 9)}, 20),          # stale: untouched 20d
+        ({"source_msg_id": "demo-002", "person": "Maya Chen",
+          "company": "Northwind Bakery", "amount": 4500,
+          "stage": "proposal",
+          "next_action": "Send revised quote",
+          "due_date": _day(today, -3)}, 6),           # overdue
+        ({"source_msg_id": "demo-003", "person": "Jonah Park",
+          "company": "Park Dental", "amount": 7300,
+          "stage": "qualified",
+          "next_action": "Send sample import",
+          "due_date": _day(today, 0)}, 2),            # due today
+        ({"source_msg_id": "demo-004", "person": "Ana Ruiz",
+          "company": "Casa Verde", "amount": 8500,
+          "stage": "negotiation",
+          "next_action": "Confirm catering dates",
+          "due_date": _day(today, 3)}, 1),            # due soon
+        ({"source_msg_id": "demo-005", "person": "Sam Lee",
+          "company": "Lee Fitness", "amount": 6000,
+          "stage": "won", "next_action": "Kickoff call",
+          "due_date": _day(today, 1)}, 1),            # won follow-through
+        ({"source_msg_id": "demo-006", "person": "Sam Ortiz",
+          "company": "Ortiz Auto", "amount": 3000,
+          "stage": "lost", "lost_reason": "Chose a cheaper vendor",
+          "next_action": None, "due_date": None}, 2),  # recently lost
+        ({"source_msg_id": "demo-007", "person": "Sam",
+          "amount": 2000, "stage": "qualified",
+          "next_action": "Send pricing",
+          "due_date": _day(today, 5)}, 0),            # ambiguous: one question
+    ]
+
+
+def is_demo_store(path):
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get(MARKER) is True
+
+
+def build(path, today):
+    if os.path.exists(path):
+        os.remove(path)
+    store = Store(path)
+    # Marker first, so undo snapshots carry it and reset still
+    # recognises the sample after the owner undoes a change.
+    store.data[MARKER] = True
+    for event, days_ago in sample_events(today):
+        store.apply_event(event, today=_day(today, -days_ago))
+    store.data[MARKER] = True
+    store.save()
+    return store
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="demo.py",
+        description="NextAction sample pipeline. No OpenClaw, no "
+                    "account, no key. Sample data only.")
+    parser.add_argument("--store", default=DEFAULT_STORE,
+                        help="sample store file "
+                             f"(default {DEFAULT_STORE})")
+    parser.add_argument("--reset", action="store_true",
+                        help="throw the sample away and rebuild it")
+    parser.add_argument("--remove", action="store_true",
+                        help="delete the sample store and stop")
+    parser.add_argument("--today", default=None,
+                        help="pretend today is YYYY-MM-DD "
+                             "(for testing)")
+    args = parser.parse_args(argv)
+
+    try:
+        today = (datetime.date.fromisoformat(args.today)
+                 if args.today else datetime.date.today())
+    except ValueError:
+        print("That date does not read. Use YYYY-MM-DD, "
+              "for example 2026-12-21. Nothing was changed.")
+        return 2
+
+    exists = os.path.exists(args.store)
+    if exists and not is_demo_store(args.store):
+        print(f"{args.store} already exists and is not a NextAction "
+              "sample store, so I will not touch it. Pick another "
+              "name with --store, for example "
+              "--store my-demo-store.json.")
+        return 2
+
+    if args.remove:
+        if exists:
+            os.remove(args.store)
+            print(f"Sample removed: {args.store} deleted. "
+                  "Your real store was never touched.")
+        else:
+            print("No sample store to remove. Nothing was changed.")
+        return 0
+
+    if exists and not args.reset:
+        store = Store(args.store)
+        print("Sample pipeline already here. Showing it as you "
+              "left it. Rebuild fresh any time with: "
+              "python3 demo.py --reset")
+    else:
+        store = build(args.store, today)
+        print("Sample pipeline built. Invented people, invented "
+              "amounts, nothing sends, no account needed.")
+    print()
+    print(store.digest_markdown(today.isoformat()))
+    # Copy-paste lines must work from wherever the owner ran this.
+    if os.path.abspath(os.getcwd()) == HERE:
+        engine = "skill/nextaction/scripts/nextaction.py"
+        demo_cmd = "python3 demo.py"
+        setup_cmd = "./setup.sh"
+    else:
+        engine = os.path.join(HERE, "skill/nextaction/scripts/nextaction.py")
+        demo_cmd = f"python3 {os.path.join(HERE, 'demo.py')}"
+        setup_cmd = os.path.join(HERE, "setup.sh")
+    print("Try next, copy and paste:")
+    print(f"  python3 {engine} --store {args.store} "
+          "search --format md -- 'maya'")
+    print(f"  python3 {engine} --store {args.store} "
+          "timeline -- 'Maya Chen'")
+    print(f"  python3 {engine} --store {args.store} undo")
+    print(f"Start over:  {demo_cmd} --reset")
+    print(f"Remove it:   {demo_cmd} --remove")
+    print(f"Real use:    {setup_cmd}  (then forward messages in "
+          "your OpenClaw chat)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

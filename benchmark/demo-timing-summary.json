@@ -1,0 +1,45 @@
+{
+ "date": "2026-12-21",
+ "path": "fresh repo copy, no OpenClaw, no account, no key",
+ "steps": [
+  {
+   "cmd": "python3 demo.py",
+   "seconds": 0.137,
+   "exit": 0,
+   "first_line": "Sample pipeline built. Invented people, invented amounts, nothing sends, no account needed."
+  },
+  {
+   "cmd": "python3 skill/nextaction/scripts/nextaction.py --store nextaction-demo-store.json search --format md -- maya",
+   "seconds": 0.129,
+   "exit": 0,
+   "first_line": "**Maya Chen** (Northwind Bakery)"
+  },
+  {
+   "cmd": "python3 skill/nextaction/scripts/nextaction.py --store nextaction-demo-store.json timeline -- Maya Chen",
+   "seconds": 0.132,
+   "exit": 0,
+   "first_line": "# Maya Chen (Northwind Bakery)"
+  },
+  {
+   "cmd": "python3 skill/nextaction/scripts/nextaction.py --store nextaction-demo-store.json undo",
+   "seconds": 0.136,
+   "exit": 0,
+   "first_line": "{\"ok\": true, \"undone\": \"apply demo-007 (Sam)\", \"on\": \"2026-12-21\", \"undo_depth\": 6, \"warning\": \"undoing this also remove"
+  },
+  {
+   "cmd": "python3 demo.py --reset",
+   "seconds": 0.091,
+   "exit": 0,
+   "first_line": "Sample pipeline built. Invented people, invented amounts, nothing sends, no account needed."
+  },
+  {
+   "cmd": "python3 demo.py --remove",
+   "seconds": 0.077,
+   "exit": 0,
+   "first_line": "Sample removed: nextaction-demo-store.json deleted. Your real store was never touched."
+  }
+ ],
+ "total_seconds": 0.701,
+ "human_reading_time_excluded": true,
+ "note": "Machine time only. A first-timer reading the digest and copy-pasting three commands is minutes, under the 5-minute bar; live chat still needs owner OpenClaw setup."
+}

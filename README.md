@@ -8,7 +8,13 @@ Uncertainty gets one short question. If the engine cannot tell whether two simil
 
 Built for the Workshop Wonders track of the OpenClaw Challenge Round 2, starting 2026-12-20.
 
-**See it in one minute:** open [mockup/index.html](mockup/index.html) in a browser. Simulated data, labelled on the page. Forward a preset message, answer the one question, read the morning digest, search, undo, approve a draft. Nothing sends.
+**See it in one minute, no OpenClaw, no account, no key:**
+
+```bash
+python3 demo.py
+```
+
+That builds a sample pipeline in its own file and prints the morning digest: overdue, due today, stale, won follow-through, recently lost, one waiting question. Copy-paste lines after the digest let you search, read a timeline, and undo. `python3 demo.py --reset` rebuilds the sample, `python3 demo.py --remove` deletes it, and both refuse to touch any file that is not the marked sample store. Or open [mockup/index.html](mockup/index.html) in a browser for the visual version. Simulated data either way, labelled. Nothing sends.
 
 **Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. A deterministic identity resolver lane then reached 93.75% core on fixture one and 100% on the held-out fixture in fresh single-message runs, duplicate people zero and claim gate pass on both, one run per fixture on mock data. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 139 of 139, scorer tests 4 of 4.
 
