@@ -490,7 +490,8 @@ var deals = [
   {id:"D06", person:"Ana Ruiz",    company:"Ruiz Legal",       title:"Intake cleanup",
    stage:"Qualified", amount:7300, next:"Send sample import",   due:"2026-12-20", src:"msg-023"},
   {id:"D07", person:"Tom Becker",  company:"Becker & Co",      title:"Report automation",
-   stage:"Won",       amount:2500, next:"Kickoff booked",       due:"2026-12-22", src:"msg-006"},
+   stage:"Won",       amount:2500, next:"Kickoff booked",       due:"2026-12-22", src:"msg-006",
+   payment:"invoiced", invoiceDue:"2026-12-18"},
   {id:"D08", person:"Priya Nair",  company:"Nair Labs",        title:"Audit",
    stage:"Qualified", amount:9000, next:"Review terms",         due:"2026-12-28", close:"2026-12-30", src:"msg-011",
    lastTouch:"2026-11-30"},
@@ -677,7 +678,7 @@ function dealById(id){ for (var i=0;i<deals.length;i++) if (deals[i].id===id) re
 
 /* ---------- rendering ---------- */
 function renderTotals(){
-  var open=0, won=0, lost=0, nOpen=0, nWon=0, nLost=0, dueNow=0;
+  var open=0, won=0, lost=0, collected=0, outstanding=0, nOpen=0, nWon=0, nLost=0, dueNow=0;
   var overdueMoney=0, nOverdue=0, nOverdueUnknown=0;
   var otherOpen = {}, otherOverdue = {};
   deals.forEach(function(d){
@@ -694,7 +695,7 @@ function renderTotals(){
         else otherOverdue[cur] = (otherOverdue[cur] || 0) + a;
       }
     }
-    else if (d.stage === "Won"){ if (cur === "USD") won += a; nWon++; }
+    else if (d.stage === "Won"){ if (cur === "USD"){ won += a; if (d.payment === "paid") collected += a; else outstanding += a; } nWon++; }
     else { if (cur === "USD") lost += a; nLost++; }
   });
   $("tOpen").textContent = money(open);
@@ -703,7 +704,7 @@ function renderTotals(){
   $("tOpenSub").textContent = nOpen + (nOpen===1 ? " open deal" : " open deals") +
     (extra ? " · also open:" + extra + " (never added to dollars)" : "");
   $("tWon").textContent = money(won);
-  $("tWonSub").textContent = nWon + (nWon===1 ? " deal" : " deals");
+  $("tWonSub").textContent = nWon + (nWon===1 ? " deal" : " deals") + " · collected " + money(collected) + ", outstanding " + money(outstanding);
   $("tLost").textContent = money(lost);
   $("tLostSub").textContent = nLost + (nLost===1 ? " deal" : " deals");
   $("tOverdue").textContent = money(overdueMoney);
@@ -739,11 +740,26 @@ function digestSections(){
   var closing = open.filter(function(d){
     return d.close && daysLate(d.close) <= 0 &&
       daysLate(d.close) >= -14 && !listed[d.id]; });
+  var overdueInv = deals.filter(function(d){
+    return d.payment === "invoiced" && d.invoiceDue &&
+      daysLate(d.invoiceDue) > 0 && !snoozedIds[d.id]; });
+  var uninvoicedWon = deals.filter(function(d){
+    return d.stage === "Won" && d.payment !== "paid" &&
+      d.payment !== "invoiced" && !snoozedIds[d.id]; });
+  var waitingInv = deals.filter(function(d){
+    return d.payment === "invoiced" && (!d.invoiceDue ||
+      daysLate(d.invoiceDue) <= 0) && !snoozedIds[d.id]; });
   var wonFollow = deals.filter(function(d){
     return d.stage === "Won" && d.due && d.next && !snoozedIds[d.id]; });
   var recentlyLost = deals.filter(function(d){
     return d.stage === "Lost" && daysLate(d.lastTouch) < 7; });
   return [
+    ["Invoices overdue, chase payment", overdueInv,
+      function(d){ return "invoice due " + fmtDate(d.invoiceDue) + ", your chase"; }],
+    ["Won, not invoiced yet", uninvoicedWon,
+      function(){ return "signed, send invoice"; }],
+    ["Invoices waiting on them", waitingInv,
+      function(d){ return d.invoiceDue ? "due " + fmtDate(d.invoiceDue) + ", waiting" : "waiting"; }],
     ["Overdue", overdue, function(d){ return daysLate(d.due) + "d overdue"; }],
     ["Due today", dueToday, function(){ return "due today"; }],
     ["Stale, no touch in 14+ days", stale,
@@ -773,10 +789,10 @@ function renderDigest(){
     wrap.className = "digest-sec";
     wrap.innerHTML = "<h3>" + esc(title) + " (" + items.length + ")</h3>";
     var ol = document.createElement("ol"); ol.className = "queue";
-    var actionable = ["Overdue","Due today","Stale, no touch in 14+ days","No due date","Close date slipped, still open","Closing in the next 14 days"].indexOf(title) !== -1;
+    var actionable = ["Invoices overdue, chase payment","Won, not invoiced yet","Overdue","Due today","Stale, no touch in 14+ days","No due date","Close date slipped, still open","Closing in the next 14 days"].indexOf(title) !== -1;
     items.forEach(function(d){
       if (actionable) rank++;
-      var action = d.next || (d.stage === "Lost" ? "Lost deal" :
+      var action = title === "Invoices overdue, chase payment" ? "Chase payment" : title === "Won, not invoiced yet" ? "Send invoice" : d.next || (d.stage === "Lost" ? "Lost deal" :
         d.stage === "Won" ? "Decide the follow-through" : "Decide the next step");
       var li = document.createElement("li");
       var btn = document.createElement("button");
@@ -807,7 +823,7 @@ function renderDigest(){
     "no due date":"Every open deal has a due date",
     "close date slipped, still open":"No close date has slipped",
     "closing in the next 14 days":"Nothing closing in the next 14 days",
-    "won, follow through":"No won deal needs follow-through",
+    "invoices overdue, chase payment":"No invoice is overdue", "won, not invoiced yet":"Every won deal is invoiced or paid", "invoices waiting on them":"No invoice is waiting", "won, follow through":"No won deal needs follow-through",
     "snoozed":"Nothing is snoozed", "recently lost":"Nothing was lost recently"
   };
   $("clearLine").textContent = clear.length

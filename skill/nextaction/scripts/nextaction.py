@@ -24,6 +24,11 @@ except ImportError:  # non-POSIX fallback: locking becomes a no-op
 
 STAGES = ["discovery", "qualified", "proposal", "negotiation", "won", "lost"]
 TERMINAL = {"won", "lost"}
+# Won is signed; collected is paid. Conflating them is how a seller
+# feels rich on a signed deal that never paid. Payment moves
+# uninvoiced -> invoiced (with a due date) -> paid, independently
+# of stage, because deposits invoice before signing too.
+PAYMENT_STATUSES = ["uninvoiced", "invoiced", "paid"]
 OPEN_STAGES = STAGES[:4]
 # Stage odds for the weighted pipeline, the number a seller actually
 # forecasts from. Defaults follow the usual CRM convention (HubSpot
@@ -49,6 +54,7 @@ def _waiting_on_them(next_action):
     return bool(next_action and _WAITING_RE.search(next_action))
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
               "deal_title", "amount", "stage", "next_action", "due_date", "close_date",
+              "payment_status", "invoice_due_date",
               "lost_reason", "correction", "confidence", "uncertain_fields",
               "owner_confirmed", "evidence", "source_text",
               "currency"}
@@ -66,6 +72,14 @@ FIELD_PHRASES = {
     "close_date": "the expected close date",
     "close_date_invalid": "the expected close date (it did not read "
     "as a date)",
+    "payment_status": "whether it has been invoiced or paid",
+    "payment_status_unknown": "the payment status (the word used "
+    "is not uninvoiced, invoiced, or paid)",
+    "payment_backward": "moving payment backwards (it was already "
+    "further along)",
+    "invoice_due_date": "the invoice due date",
+    "invoice_due_date_invalid": "the invoice due date (it did not "
+    "read as a date)",
     "stage": "the stage", "stage_unknown": "the stage (the word used "
     "is not one of the pipeline stages)",
     "stage_reopen_terminal": "reopening a closed deal",
@@ -83,6 +97,8 @@ FIELD_PHRASES = {
     "confident)", "person_full_name": "the full name",
     "deal_title": "which deal this is about",
     "amount_drastic_change": "the amount (it changed by a lot at once)",
+    "amount_conditional_change": "the amount (it was stated as "
+    "conditional, not confirmed)",
     "stage_terminal_unconfirmed": "closing the deal as won or lost",
     "next_action_instruction": "the next action (it read like an "
     "instruction, not a task)",
@@ -98,6 +114,9 @@ def _field_phrases(fields):
 
 FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
               "due_date_invalid": "due_date", "close_date_invalid": "close_date",
+              "payment_status_unknown": "payment_status",
+              "payment_backward": "payment_status",
+              "invoice_due_date_invalid": "invoice_due_date",
               "stage_unknown": "stage",
               "stage_reopen_terminal": "stage",
               "currency_invalid": "currency",
@@ -105,6 +124,7 @@ FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
               "lost_reason_without_lost": "lost_reason",
               "terminal_deal_change": "stage",
               "amount_drastic_change": "amount",
+              "amount_conditional_change": "amount",
               "stage_terminal_unconfirmed": "stage",
               "next_action_instruction": "next_action"}
 
@@ -311,6 +331,19 @@ def _won_is_premature(text):
         r"\bconfirm acceptance\b|\bclose (the )?deal\b", t))
 
 
+def _amount_is_conditional(text):
+    """Live bark 2026-12-22: 'budget might stretch to $15,000, not
+    sure yet, checking with my partner' silently replaced a stored
+    $12,000. An approximate first budget ('around 8k') is a stated
+    pipeline estimate and stores. A conditional change to an amount
+    already on file is not a fact yet: it queues for the owner."""
+    t = " " + _fold_quote(text or "") + " "
+    return bool(re.search(
+        r"\b(might|may|possibly|probably|tentative|tentatively|"
+        r"not sure|unsure|check(ing)? with|pending approval|"
+        r"if approved|subject to|hopefully|stretch to)\b", t))
+
+
 def validate_event(ev, evidence_checked=False, owner_channel=False):
     """Type-check before any mutation. Returns (cleaned, error).
 
@@ -412,6 +445,13 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
         out["due_date"] = ev["due_date"]  # validated in apply, queued if bad
     if ev.get("close_date") is not None:
         out["close_date"] = ev["close_date"]  # same: queued if bad
+    if ev.get("payment_status") is not None:
+        if not isinstance(ev["payment_status"], str):
+            out["payment_status"] = ev["payment_status"]
+        elif ev["payment_status"].strip():
+            out["payment_status"] = ev["payment_status"].strip().lower()
+    if ev.get("invoice_due_date") is not None:
+        out["invoice_due_date"] = ev["invoice_due_date"]
     if ev.get("amount") is not None:
         out["amount"] = ev["amount"]  # parsed in apply, queued if bad
     if ev.get("currency") is not None:
@@ -518,6 +558,11 @@ IMPORT_HEADERS = {
     "email": "email", "e mail": "email", "email address": "email",
     "contact email": "email",
     "sources": "sources", "source": "sources",
+    "payment status": "payment_status", "payment": "payment_status",
+    "invoice status": "payment_status",
+    "invoice due date": "invoice_due_date",
+    "invoice due": "invoice_due_date",
+    "payment due date": "invoice_due_date",
     "lost reason": "lost_reason", "reason lost": "lost_reason",
     "closed lost reason": "lost_reason",
 }
@@ -547,7 +592,7 @@ IMPORT_STAGES = {
 }
 EXPORT_HEADERS = ["person", "company", "title", "stage", "amount",
                   "currency", "next_action", "due_date", "close_date",
-                  "sources"]
+                  "payment_status", "invoice_due_date", "sources"]
 _CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 _CURRENCY_CODES = {"USD", "EUR", "GBP", "JPY", "IDR", "SGD", "AUD",
                    "CAD", "CHF", "CNY", "INR", "MYR", "THB", "PHP",
@@ -770,14 +815,20 @@ def _validate_store(data):
                 raise _store_error(f"deal {did} has a broken {key} list")
             deal.setdefault(key, [])
         for key in ("next_action", "due_date", "close_date",
+                    "payment_status", "invoice_due_date",
                     "lost_reason", "last_touched", "imported_on",
                     "snoozed_until"):
             if deal.get(key) is not None and not isinstance(
                     deal[key], str):
                 raise _store_error(f"deal {did} has a broken {key}")
             deal.setdefault(key, None)
-        for key in ("due_date", "close_date", "last_touched",
-                    "imported_on", "snoozed_until"):
+        if deal.get("payment_status") is not None and \
+                deal["payment_status"] not in PAYMENT_STATUSES:
+            raise _store_error(f"deal {did} has payment status "
+                               f"{deal['payment_status']!r}, which is "
+                               f"not one of {', '.join(PAYMENT_STATUSES)}")
+        for key in ("due_date", "close_date", "invoice_due_date",
+                    "last_touched", "imported_on", "snoozed_until"):
             if deal.get(key):
                 try:
                     parse_date(deal[key])
@@ -1203,6 +1254,7 @@ class Store:
                     and dd["stage"] not in TERMINAL:
                 kd["stage"] = dd["stage"]
             for key in ("amount", "next_action", "due_date", "close_date",
+                        "payment_status", "invoice_due_date",
                         "lost_reason"):
                 if kd.get(key) is None and dd.get(key) is not None:
                     kd[key] = dd[key]
@@ -1563,6 +1615,9 @@ class Store:
                 "waiting_overdue": d.get("waiting_overdue", []),
                 "due_today": d["due_today"],
                 "due_soon": d["due_soon"],
+                "overdue_invoices": d.get("overdue_invoices", []),
+                "invoices_waiting": d.get("invoices_waiting", []),
+                "uninvoiced_won": d.get("uninvoiced_won", []),
                 "closing_soon": d.get("closing_soon", []),
                 "slipped_close": d.get("slipped_close", []),
                 "stale": d["stale"],
@@ -1588,6 +1643,12 @@ class Store:
                    r["overdue"] + r.get("waiting_overdue", [])
                    + r["due_today"] + r["due_soon"] + r["stale"]
                    + r["unscheduled"] + r.get("snoozed", [])}
+        _uninvoiced = [x for x in r.get("uninvoiced_won", [])
+                       if x["deal_id"] not in _listed]
+        _overdue_inv = [x for x in r.get("overdue_invoices", [])
+                        if x["deal_id"] not in _listed]
+        _waiting_inv = [x for x in r.get("invoices_waiting", [])
+                        if x["deal_id"] not in _listed]
         _closing = [x for x in r.get("closing_soon", [])
                     if x["deal_id"] not in _listed]
         _slipped = [x for x in r.get("slipped_close", [])
@@ -1606,6 +1667,15 @@ class Store:
                      "no close date has slipped"),
                     ("Closing in the next 14 days", _closing,
                      "nothing closing in the next 14 days"),
+                    ("Invoices overdue, chase payment",
+                     _overdue_inv,
+                     "no invoice is overdue"),
+                    ("Won, not invoiced yet",
+                     _uninvoiced,
+                     "every won deal is invoiced or paid"),
+                    ("Invoices waiting on them",
+                     _waiting_inv,
+                     "no invoice is waiting"),
                     ("Stale", r["stale"], "no deals gone quiet"),
                     ("Snoozed", r.get("snoozed", []),
                      "nothing snoozed"),
@@ -1627,7 +1697,11 @@ class Store:
             if r["lost"]:
                 closed.append(f"{len(r['lost'])} lost")
             needs = []
-            for rows, word in ((r["overdue"], "overdue on you"),
+            for rows, word in ((r.get("overdue_invoices", []),
+                                "invoices overdue, chase payment"),
+                               (r.get("uninvoiced_won", []),
+                                "won but not invoiced yet"),
+                               (r["overdue"], "overdue on you"),
                                (r.get("waiting_overdue", []),
                                 "waiting on them past their date"),
                                (r["due_today"], "due today"),
@@ -1656,9 +1730,15 @@ class Store:
                        f"{closed_n} closed " \
                        f"({len(r['won']) * 100 // closed_n}%)"
                 if won_amt + lost_amt:
+                    collected = sum(
+                        x["amount"] or 0 for x in r["won"]
+                        if x.get("payment_status") == "paid")
                     rate += (f", {_fmt_money(won_amt, 'USD')} won of "
                              f"{_fmt_money(won_amt + lost_amt, 'USD')} "
-                             f"closed value")
+                             f"closed value, "
+                             f"{_fmt_money(collected, 'USD')} collected, "
+                             f"{_fmt_money(won_amt - collected, 'USD')} "
+                             f"outstanding")
                 summary.append(rate + ".")
             if needs:
                 summary.append("Needs you: " + ", ".join(needs) + ".")
@@ -1666,7 +1746,10 @@ class Store:
         # A won deal with a dated kickoff sits in Won and in a due
         # section below. The Won row then points down instead of
         # repeating the identical line, so the promise reads once.
-        listed_below = {x["deal_id"] for _, rows, _ in sections[2:]
+        listed_below = {x["deal_id"] for title, rows, _ in sections[2:]
+                        if title not in ("Invoices overdue, chase payment",
+                                         "Won, not invoiced yet",
+                                         "Invoices waiting on them")
                         for x in rows}
         clear = []
         for title, rows, clear_label in sections:
@@ -1680,6 +1763,15 @@ class Store:
                     continue
                 if title == "Close date slipped, still open" \
                         and r.get("slipped_close"):
+                    continue
+                if title == "Invoices overdue, chase payment" \
+                        and r.get("overdue_invoices"):
+                    continue
+                if title == "Won, not invoiced yet" \
+                        and r.get("uninvoiced_won"):
+                    continue
+                if title == "Invoices waiting on them" \
+                        and r.get("invoices_waiting"):
                     continue
                 clear.append(clear_label)
                 continue
@@ -1698,6 +1790,14 @@ class Store:
                     bits.append(f"due {_fmt_date(x['due_date'])}")
                 if x.get("close_date"):
                     bits.append(f"closes {_fmt_date(x['close_date'])}")
+                if x.get("payment_status") == "paid":
+                    bits.append("paid, collected")
+                elif x.get("payment_status") == "invoiced":
+                    bits.append("invoiced" + (
+                        f", due {_fmt_date(x['invoice_due_date'])}"
+                        if x.get("invoice_due_date") else ""))
+                elif x["stage"] == "won":
+                    bits.append("won, not invoiced yet")
                 if x["stage"] == "lost" and x.get("lost_reason"):
                     bits.append(f"lost because: {esc(x['lost_reason'])}")
                 if x.get("snoozed_until"):
@@ -1914,8 +2014,8 @@ class Store:
         merged_person = self._merge_split_answer(ev, owner_channel)
         if merged_person is not None:
             storable_now = [f for f in ("amount", "stage", "next_action",
-                                        "due_date", "close_date",
-                                        "lost_reason")
+                                        "due_date", "close_date", "payment_status",
+                                        "invoice_due_date", "lost_reason")
                             if ev.get(f) is not None]
             if not storable_now:
                 self.data["applied_events"].append(digest)
@@ -1926,7 +2026,9 @@ class Store:
         uncertain = [f for f in (ev.get("uncertain_fields") or [])
                      if f in ev and f != "deal_title"]
         storable = [f for f in ("amount", "stage", "next_action", "due_date",
-                                "close_date", "lost_reason") if ev.get(f) is not None]
+                                "close_date", "payment_status",
+                                "invoice_due_date", "lost_reason")
+                    if ev.get(f) is not None]
         low_conf = ev.get("confidence") is not None and ev["confidence"] < 0.7 \
             and bool(storable or uncertain)
         if "person" in uncertain or low_conf:
@@ -1935,6 +2037,8 @@ class Store:
             phrases = ", ".join(
                 self._value_phrase(FIELD_BASE.get(f, f), ev)
                 if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
+                                            "payment_status",
+                                            "invoice_due_date",
                                             "stage", "next_action")
                 else FIELD_PHRASES.get(f, f.replace("_", " "))
                 for f in fields)
@@ -2035,7 +2139,8 @@ class Store:
                     "title": ev.get("deal_title") or "Untitled deal",
                     "stage": "discovery", "amount": None, "amount_history": [],
                     "next_action": None, "due_date": None,
-                    "close_date": None, "lost_reason": None,
+                    "close_date": None, "payment_status": None,
+                    "invoice_due_date": None, "lost_reason": None,
                     "currency": "USD", "facts": []}
             self.data["deals"].append(deal)
             id_facts.append(("deal_title", deal["title"]))
@@ -2136,6 +2241,13 @@ class Store:
                 queued.append("amount_negative")
             elif frozen and deal["amount"] is not None and deal["amount"] != amt:
                 queued.append("terminal_deal_change")
+            elif (deal["amount"] and deal["amount"] != amt
+                  and not owner_ok
+                  and _amount_is_conditional(ev.get("evidence"))):
+                # Conditional wording must not replace a confirmed
+                # amount. Held behind one owner question; answer
+                # --yes stores it, dismiss keeps the old amount.
+                queued.append("amount_conditional_change")
             elif (deal["amount"] and amt > 0 and not owner_ok
                   and (amt >= deal["amount"] * 3
                        or amt <= deal["amount"] / 3)):
@@ -2174,6 +2286,13 @@ class Store:
                 fact("stage", stage)
                 if stage == "lost":
                     transitioned_to_lost = True
+                    deal["next_action"] = None
+                    deal["due_date"] = None
+                elif stage == "won" and not ev.get("next_action"):
+                    # Signed and paid with no stated follow-through:
+                    # the pre-close promise (send contract) is done,
+                    # not tomorrow's Start here. A won event that
+                    # states a kickoff keeps its next action and date.
                     deal["next_action"] = None
                     deal["due_date"] = None
                 elif deal.get("lost_reason"):
@@ -2280,6 +2399,67 @@ class Store:
                         # forecast moving, not just its latest value.
                         deal["close_date"] = close
                         fact("close_date", close)
+
+        # Won vs collected: signed is stage, paid is payment. A won
+        # deal with no payment stated is uninvoiced, an owner action
+        # (send the invoice), never silently collected. Paid in full
+        # implies won. Payment never moves backwards on a stale
+        # forward; only an owner correction can undo a paid mark.
+        if "payment_status" in uncertain:
+            queued.append("payment_status")
+        elif ev.get("payment_status") is not None:
+            ps = ev["payment_status"]
+            if ps not in PAYMENT_STATUSES:
+                queued.append("payment_status_unknown")
+            elif deal["stage"] == "lost" and not transitioned_to_lost:
+                queued.append("terminal_deal_change")
+            elif (deal.get("payment_status") in PAYMENT_STATUSES
+                  and PAYMENT_STATUSES.index(ps)
+                  < PAYMENT_STATUSES.index(deal["payment_status"])
+                  and not owner_correction):
+                queued.append("payment_backward")
+            else:
+                confirmed.add("payment_status")
+                if deal.get("payment_status") != ps:
+                    deal["payment_status"] = ps
+                    fact("payment_status", ps)
+                if ps == "paid":
+                    if deal.get("invoice_due_date"):
+                        deal["invoice_due_date"] = None
+                    if deal["stage"] != "won":
+                        deal["stage"] = "won"
+                        fact("stage", "won")
+                        confirmed.add("stage")
+        if deal["stage"] == "won" and not deal.get("payment_status"):
+            deal["payment_status"] = "uninvoiced"
+            fact("payment_status", "uninvoiced")
+        if "invoice_due_date" in uncertain:
+            queued.append("invoice_due_date")
+        elif ev.get("invoice_due_date"):
+            try:
+                inv_d = parse_date(ev["invoice_due_date"])
+                while (today - inv_d).days > 180:
+                    try:
+                        inv_d = inv_d.replace(year=inv_d.year + 1)
+                    except ValueError:
+                        inv_d = inv_d.replace(year=inv_d.year + 1, day=28)
+                inv = inv_d.isoformat()
+            except (ValueError, TypeError):
+                queued.append("invoice_due_date_invalid")
+            else:
+                if deal.get("payment_status") == "paid":
+                    confirmed.add("invoice_due_date")
+                else:
+                    confirmed.add("invoice_due_date")
+                    if deal.get("invoice_due_date") != inv:
+                        deal["invoice_due_date"] = inv
+                        fact("invoice_due_date", inv)
+                    if not deal.get("payment_status"):
+                        # A due date stated for an invoice means the
+                        # invoice exists; saying so is inference the
+                        # owner would make, recorded as a fact.
+                        deal["payment_status"] = "invoiced"
+                        fact("payment_status", "invoiced")
 
         if applied or is_new_person or (not storable and not queued):
             person["last_touched"] = today.isoformat()
@@ -2498,6 +2678,10 @@ class Store:
             return f"the due date ({value})"
         if field == "close_date":
             return f"the expected close date ({value})"
+        if field == "payment_status":
+            return f"the payment status ({value})"
+        if field == "invoice_due_date":
+            return f"the invoice due date ({value})"
         if field == "stage":
             return f"the stage ({value})"
         if field == "next_action":
@@ -2512,6 +2696,8 @@ class Store:
         phrases = ", ".join(
             self._value_phrase(FIELD_BASE.get(f, f), ev, deal)
             if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
+                                        "payment_status",
+                                        "invoice_due_date",
                                         "stage", "next_action")
             else FIELD_PHRASES.get(f, f.replace("_", " "))
             for f in fields)
@@ -3327,6 +3513,8 @@ class Store:
                   "next_action_mention": "next action mentioned",
                   "next_action_done": "done",
                   "due_date": "due", "close_date": "closes",
+                  "payment_status": "payment",
+                  "invoice_due_date": "invoice due",
                   "lost_reason": "lost because",
                   "snoozed_until": "snoozed until",
                   "snooze_cleared": "woke from snooze",
@@ -3378,6 +3566,7 @@ class Store:
                     if field == "stage" and isinstance(value, str):
                         value = value.title()
                     if field in ("due_date", "close_date",
+                                 "invoice_due_date",
                                  "snoozed_until") \
                             and isinstance(value, str):
                         value = _fmt_date(value)
@@ -3469,7 +3658,9 @@ class Store:
             bucket = by_currency.setdefault(
                 d.get("currency", "USD"),
                 {"open_pipeline": 0.0, "weighted_pipeline": 0.0,
-                 "won": 0.0, "lost": 0.0, "by_stage": {}})
+                 "won": 0.0, "lost": 0.0, "collected": 0.0,
+                 "outstanding": 0.0, "invoiced_outstanding": 0.0,
+                 "uninvoiced_won": 0.0, "by_stage": {}})
             stage_bucket = bucket["by_stage"].setdefault(
                 d["stage"], {"deals": 0, "amount": 0.0,
                              "weighted": 0.0})
@@ -3483,22 +3674,41 @@ class Store:
                 open_deals += 1
             elif d["stage"] == "won":
                 bucket["won"] += amt
+                # Signed is not collected: split won money by where
+                # it actually sits.
+                if d.get("payment_status") == "paid":
+                    bucket["collected"] += amt
+                else:
+                    bucket["outstanding"] += amt
+                    if d.get("payment_status") == "invoiced":
+                        bucket["invoiced_outstanding"] += amt
+                    else:
+                        bucket["uninvoiced_won"] += amt
             else:
                 bucket["lost"] += amt
         if len(by_currency) <= 1:
             cur = next(iter(by_currency), "USD")
             bucket = by_currency.get(
                 cur, {"open_pipeline": 0.0, "weighted_pipeline": 0.0,
-                      "won": 0.0, "lost": 0.0, "by_stage": {}})
+                      "won": 0.0, "lost": 0.0, "collected": 0.0,
+                      "outstanding": 0.0, "invoiced_outstanding": 0.0,
+                      "uninvoiced_won": 0.0, "by_stage": {}})
             return {"open_pipeline": bucket["open_pipeline"],
                     "weighted_pipeline": bucket["weighted_pipeline"],
                     "by_stage": bucket["by_stage"],
                     "won": bucket["won"], "lost": bucket["lost"],
+                    "collected": bucket["collected"],
+                    "outstanding": bucket["outstanding"],
+                    "invoiced_outstanding":
+                        bucket["invoiced_outstanding"],
+                    "uninvoiced_won": bucket["uninvoiced_won"],
                     "open_deals": open_deals, "currency": cur,
                     "mixed_currencies": False,
                     "by_currency": by_currency}
         return {"open_pipeline": None, "weighted_pipeline": None,
                 "by_stage": {}, "won": None, "lost": None,
+                "collected": None, "outstanding": None,
+                "invoiced_outstanding": None, "uninvoiced_won": None,
                 "open_deals": open_deals, "currency": None,
                 "mixed_currencies": True, "by_currency": by_currency}
 
@@ -3510,7 +3720,9 @@ class Store:
         if len(t["by_currency"]) > 1:
             lines = [f"Open ({cur}): "
                      f"{_fmt_money(b['open_pipeline'], cur)}. "
-                     f"Won: {_fmt_money(b['won'], cur)}. "
+                     f"Won: {_fmt_money(b['won'], cur)} "
+                     f"(collected {_fmt_money(b['collected'], cur)}, "
+                     f"outstanding {_fmt_money(b['outstanding'], cur)}). "
                      f"Lost: {_fmt_money(b['lost'], cur)}."
                      for cur, b in sorted(t["by_currency"].items())]
             lines.extend(
@@ -3525,7 +3737,9 @@ class Store:
         return (f"Open: {sym}{t['open_pipeline']:,.0f} across "
                 f"{t['open_deals']} deal"
                 + ("" if t['open_deals'] == 1 else "s")
-                + f". Won: {sym}{t['won']:,.0f}. "
+                + f". Won: {sym}{t['won']:,.0f} (collected "
+                f"{sym}{t['collected']:,.0f}, outstanding "
+                f"{sym}{t['outstanding']:,.0f}). "
                 f"Lost: {sym}{t['lost']:,.0f}.\n"
                 f"Weighted pipeline: {sym}"
                 f"{t['weighted_pipeline']:,.0f}. "
@@ -3540,20 +3754,32 @@ class Store:
         people = self._people_by_id()
         rows = []
         for d in self.data["deals"]:
-            if d["stage"] == "lost" or not d["due_date"]:
+            invoice_due = d.get("invoice_due_date") \
+                if d.get("payment_status") == "invoiced" else None
+            if d["stage"] == "lost" or not (d["due_date"] or invoice_due):
                 continue
             if d.get("snoozed_until") and \
                     parse_date(d["snoozed_until"]) > today:
                 continue
-            if d["stage"] == "won" and not d.get("next_action"):
+            if d["stage"] == "won" and not d.get("next_action") \
+                    and d.get("payment_status") == "paid":
                 continue
-            due = parse_date(d["due_date"])
+            due = parse_date(d["due_date"] or invoice_due)
             rows.append({"deal_id": d["id"], "person": people[d["person_id"]]["name"],
                          "company": people[d["person_id"]].get("company"),
                          "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                          "currency": d.get("currency", "USD"),
-                         "next_action": d["next_action"], "due_date": d["due_date"],
+                         "next_action": d["next_action"] or (
+                             "chase payment" if invoice_due else
+                             "send invoice" if d["stage"] == "won"
+                             and d.get("payment_status") != "paid"
+                             else None),
+                         "due_date": d["due_date"] or invoice_due,
                          "close_date": d.get("close_date"),
+               "payment_status": d.get("payment_status"),
+               "invoice_due_date": d.get("invoice_due_date"),
+                         "payment_status": d.get("payment_status"),
+                         "invoice_due_date": d.get("invoice_due_date"),
                          "lost_reason": d.get("lost_reason"),
                          "snoozed_until": d.get("snoozed_until"),
                          "waiting_on_them": _waiting_on_them(
@@ -3584,6 +3810,10 @@ class Store:
                  "currency": d.get("currency", "USD"),
                  "next_action": d["next_action"], "due_date": None,
                  "close_date": d.get("close_date"),
+               "payment_status": d.get("payment_status"),
+               "invoice_due_date": d.get("invoice_due_date"),
+                         "payment_status": d.get("payment_status"),
+                         "invoice_due_date": d.get("invoice_due_date"),
                  "lost_reason": d.get("lost_reason"),
                  "waiting_on_them": _waiting_on_them(
                      d.get("next_action")),
@@ -3602,6 +3832,10 @@ class Store:
                "amount": d["amount"], "currency": d.get("currency", "USD"),
                "next_action": d["next_action"], "due_date": d["due_date"],
                "close_date": d.get("close_date"),
+               "payment_status": d.get("payment_status"),
+               "invoice_due_date": d.get("invoice_due_date"),
+                         "payment_status": d.get("payment_status"),
+                         "invoice_due_date": d.get("invoice_due_date"),
                "lost_reason": d.get("lost_reason"),
                "snoozed_until": d.get("snoozed_until"),
                "waiting_on_them": _waiting_on_them(d.get("next_action")),
@@ -3715,7 +3949,37 @@ class Store:
                                          -(r["amount"] or 0)))
         slipped_close.sort(key=lambda r: (r["days_to_close"],
                                           -(r["amount"] or 0)))
+        # Money lens: won is signed, collected is paid. An overdue
+        # invoice is the owner's chase; an invoice not yet due is
+        # waiting on them; a signed deal never invoiced is the
+        # owner's send. Snoozed deals stay parked.
+        overdue_invoices, invoices_waiting, uninvoiced_won = [], [], []
+        for d in self.data["deals"]:
+            if d["stage"] == "lost" or d.get("payment_status") == "paid":
+                continue
+            if d.get("snoozed_until") and \
+                    parse_date(d["snoozed_until"]) > today:
+                continue
+            row = self._deal_row(d, today)
+            if d.get("payment_status") == "invoiced":
+                due = d.get("invoice_due_date")
+                row["invoice_days_overdue"] = \
+                    (today - parse_date(due)).days if due else None
+                if due and parse_date(due) < today:
+                    overdue_invoices.append(row)
+                else:
+                    invoices_waiting.append(row)
+            elif d["stage"] == "won":
+                uninvoiced_won.append(row)
+        overdue_invoices.sort(key=lambda r: (
+            -r["invoice_days_overdue"], -(r["amount"] or 0)))
+        invoices_waiting.sort(key=lambda r: (
+            r.get("invoice_due_date") or "9999", -(r["amount"] or 0)))
+        uninvoiced_won.sort(key=lambda r: -(r["amount"] or 0))
         return {"date": today.isoformat(), "stale_days": stale_days,
+                "overdue_invoices": overdue_invoices,
+                "invoices_waiting": invoices_waiting,
+                "uninvoiced_won": uninvoiced_won,
                 "closing_soon": closing_soon,
                 "slipped_close": slipped_close,
                 "overdue": overdue,
@@ -3749,7 +4013,9 @@ class Store:
                             if r["deal_id"] not in _listed_ids]
         slipped_unlisted = [r for r in d.get("slipped_close", [])
                             if r["deal_id"] not in _listed_ids]
-        need = (len(d["overdue"]) + len(d.get("waiting_overdue", []))
+        need = (len(d.get("overdue_invoices", []))
+                + len(d.get("uninvoiced_won", []))
+                + len(d["overdue"]) + len(d.get("waiting_overdue", []))
                 + len(d["due_today"])
                 + len(d.get("due_soon", [])) + len(d["stale"])
                 + len(d["unscheduled"]) + len(closing_unlisted)
@@ -3758,6 +4024,17 @@ class Store:
                  f"{parse_date(d['date']).year}", ""]
         if need or d["questions"]:
             bits = []
+            if d.get("overdue_invoices"):
+                bits.append(f"{len(d['overdue_invoices'])} invoice"
+                            + ("s" if len(d["overdue_invoices"]) != 1
+                               else "") + " overdue, chase payment")
+            if d.get("uninvoiced_won"):
+                bits.append(f"{len(d['uninvoiced_won'])} won but not "
+                            f"invoiced yet")
+            if d.get("invoices_waiting"):
+                bits.append(f"{len(d['invoices_waiting'])} invoice"
+                            + ("s" if len(d["invoices_waiting"]) != 1
+                               else "") + " waiting on them, not due yet")
             if d["overdue"]:
                 bits.append(f"{len(d['overdue'])} overdue on you")
             if d.get("waiting_overdue"):
@@ -3793,7 +4070,21 @@ class Store:
                 if not r.get("waiting_on_them")]
         first = (mine or d["stale"] or d["unscheduled"]
                  or d.get("waiting_overdue"))
-        if first:
+        if d.get("overdue_invoices"):
+            r = d["overdue_invoices"][0]
+            lines.append(
+                f"Start here: chase payment — {esc(r['person'])}"
+                + (f" ({money(r)})" if r["amount"] is not None else "")
+                + f", invoice was due "
+                  f"{short_date(r['invoice_due_date'])}, "
+                  f"{r['invoice_days_overdue']}d late.")
+        elif d.get("uninvoiced_won") and not mine:
+            r = d["uninvoiced_won"][0]
+            lines.append(
+                f"Start here: send invoice — {esc(r['person'])}"
+                + (f" ({money(r)})" if r["amount"] is not None else "")
+                + ", won but not invoiced yet.")
+        elif first:
             r = first[0]
             if r.get("waiting_on_them"):
                 lines.append(
@@ -3967,6 +4258,38 @@ class Store:
                     + (f" · lost because: {esc(r['lost_reason'])}"
                        if r.get("lost_reason")
                        else " · no lost reason recorded"))
+        def invoice_section(title, rows, note):
+            if not rows:
+                return
+            lines.extend(["", f"## {title} ({len(rows)})"])
+            for r in rows:
+                lines.append(
+                    f"- **{esc(r['person'])}**"
+                    + (f" ({esc(r['company'])})" if r.get("company")
+                       else "")
+                    + note(r))
+                lines.append(f"  {money(r)} · {r['stage'].title()}"
+                             + (f" · {esc(r['title'])}"
+                                if r.get("title") and
+                                r["title"] != "Untitled deal" else ""))
+        invoice_section(
+            "Invoices overdue, chase payment",
+            d.get("overdue_invoices", []),
+            lambda r: f" — invoice was due "
+                      f"{short_date(r['invoice_due_date'])}, "
+                      f"{r['invoice_days_overdue']}d late, your chase")
+        invoice_section(
+            "Won, not invoiced yet", d.get("uninvoiced_won", []),
+            lambda r: " — signed, send the invoice")
+        invoice_section(
+            "Invoices waiting on them",
+            d.get("invoices_waiting", []),
+            lambda r: (" — invoice due "
+                       + short_date(r["invoice_due_date"])
+                       + ", not due yet, waiting on them"
+                       if r.get("invoice_due_date") else
+                       " — invoiced, no due date recorded, "
+                       "waiting on them"))
         if d["questions"]:
             lines.extend(["", f"## Questions waiting ({len(d['questions'])})"])
             for i, q in enumerate(d["questions"], 1):
@@ -4061,6 +4384,11 @@ class Store:
                        if deal.get("due_date") else " · no due date")
                     + (f" · closes {_fmt_date(deal['close_date'])}"
                        if deal.get("close_date") else "")
+                    + (f" · {deal['payment_status']}"
+                       + (f", invoice due "
+                          f"{_fmt_date(deal['invoice_due_date'])}"
+                          if deal.get("invoice_due_date") else "")
+                       if deal.get("payment_status") else "")
                     + (f" · snoozed until "
                        f"{_fmt_date(deal['snoozed_until'])}"
                        if deal.get("snoozed_until") else "")
@@ -4246,9 +4574,7 @@ class Store:
             return s
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(["person", "company", "title", "stage", "amount",
-                    "currency", "next_action", "due_date", "close_date",
-                    "sources"])
+        w.writerow(EXPORT_HEADERS)
         people = self._people_by_id()
         for d in self.data["deals"]:
             p = people[d["person_id"]]
@@ -4258,6 +4584,8 @@ class Store:
                         d.get("currency", "USD"),
                         cell(d["next_action"]), d["due_date"] or "",
                         d.get("close_date") or "",
+                        d.get("payment_status") or "",
+                        d.get("invoice_due_date") or "",
                         cell(";".join(sorted(
                             {f["source_msg_id"] for f in d["facts"]})))])
         return buf.getvalue()
@@ -4482,6 +4810,28 @@ class Store:
                 problems.append(
                     f"the close date {raw['close_date']!r} "
                     f"{close_error}")
+            payment_word = _norm_header(raw.get("payment_status") or "")
+            payment_status = {"uninvoiced": "uninvoiced",
+                              "not invoiced": "uninvoiced",
+                              "invoiced": "invoiced",
+                              "invoice sent": "invoiced",
+                              "paid": "paid", "collected": "paid",
+                              "payment received": "paid"}.get(payment_word)
+            if payment_word and payment_status is None:
+                problems.append(
+                    f"the payment status {raw['payment_status']!r} is "
+                    f"not uninvoiced, invoiced, or paid")
+            invoice_due_date, inv_error = _parse_import_date(
+                raw.get("invoice_due_date"), date_format)
+            if inv_error:
+                problems.append(
+                    f"the invoice due date "
+                    f"{raw['invoice_due_date']!r} {inv_error}")
+            if stage == "won" and payment_status is None \
+                    and not payment_word:
+                payment_status = "uninvoiced"
+            if invoice_due_date and payment_status is None:
+                payment_status = "invoiced"
             currency = (raw.get("currency") or "").upper() or None
             if currency and not re.fullmatch(r"[A-Z]{3}", currency):
                 problems.append(f"the currency {raw['currency']!r} "
@@ -4510,6 +4860,8 @@ class Store:
                 "currency": currency,
                 "next_action": raw.get("next_action") or None,
                 "due_date": due_date, "close_date": close_date,
+                "payment_status": payment_status,
+                "invoice_due_date": invoice_due_date,
                 "lost_reason": raw.get("lost_reason") or None,
                 "sources": raw.get("sources") or None}
             self._import_one(row_no, row_data, base, report)
@@ -4621,6 +4973,8 @@ class Store:
                 "next_action": row["next_action"],
                 "due_date": row["due_date"],
                 "close_date": row.get("close_date"),
+                "payment_status": row.get("payment_status"),
+                "invoice_due_date": row.get("invoice_due_date"),
                 "lost_reason": row["lost_reason"],
                 "currency": row["currency"], "facts": [],
                 "imported_on": getattr(self, "_import_today", None)
@@ -4643,6 +4997,8 @@ class Store:
         fact("next_action", row["next_action"])
         fact("due_date", row["due_date"])
         fact("close_date", row.get("close_date"))
+        fact("payment_status", row.get("payment_status"))
+        fact("invoice_due_date", row.get("invoice_due_date"))
         fact("lost_reason", row["lost_reason"])
         fact("imported_sources", row["sources"])
         self.data["deals"].append(deal)
@@ -4717,6 +5073,8 @@ class Store:
         for field, label in (("next_action", "next action"),
                              ("due_date", "due date"),
                              ("close_date", "close date"),
+                             ("payment_status", "payment status"),
+                             ("invoice_due_date", "invoice due date"),
                              ("lost_reason", "lost reason")):
             incoming = row[field]
             if not incoming:
@@ -4762,14 +5120,19 @@ class Store:
                 lines.append(
                     f"Open ({cur}): "
                     f"{_fmt_money(b['open_pipeline'], cur)}. "
-                    f"Won: {_fmt_money(b['won'], cur)}. "
+                    f"Won: {_fmt_money(b['won'], cur)} (collected "
+                    f"{_fmt_money(b['collected'], cur)}, outstanding "
+                    f"{_fmt_money(b['outstanding'], cur)}). "
                     f"Lost: {_fmt_money(b['lost'], cur)}.")
         else:
             cur = next(iter(t["by_currency"]), "USD")
             lines.append(f"Open: {_fmt_money(t['open_pipeline'], cur)} "
                          f"across {t['open_deals']} deal"
                          + ("" if t['open_deals'] == 1 else "s")
-                         + f". Won: {_fmt_money(t['won'], cur)}. "
+                         + f". Won: {_fmt_money(t['won'], cur)} "
+                         f"(collected {_fmt_money(t['collected'], cur)}, "
+                         f"outstanding "
+                         f"{_fmt_money(t['outstanding'], cur)}). "
                          f"Lost: {_fmt_money(t['lost'], cur)}.")
         lines.append("Markdown is a reading view, not a restore "
                      "file. The CSV export or the store JSON restores "
@@ -4803,6 +5166,11 @@ class Store:
                         if dated and r.get("days_overdue", 0) > 0 else "")
                 if r.get("close_date"):
                     flag += f" · closes {_fmt_date(r['close_date'])}"
+                if r.get("payment_status"):
+                    flag += f" · {r['payment_status']}"
+                    if r.get("invoice_due_date"):
+                        flag += (" invoice due "
+                                 + _fmt_date(r["invoice_due_date"]))
                 out.append(
                     f"| {esc(r['person'])} | {esc(r['company'])} | "
                     + (f"{esc(_real_title(r['title']) or '')} | "

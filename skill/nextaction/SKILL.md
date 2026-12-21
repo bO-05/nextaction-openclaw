@@ -1,6 +1,6 @@
 ---
 name: nextaction
-description: Chat-first CRM in OpenClaw. Forward a message, get a sourced local deal record, ranked follow-up queue, and approval-gated drafts. No forms, no seats.
+description: Chat-first CRM in OpenClaw. Use whenever the owner forwards or pastes a customer message, says NextAction, store this deal, what is due, queue, pipeline, digest, snooze, correct an amount, or asks who promised what. Forward a message, get a sourced local deal record, ranked follow-up queue, and approval-gated drafts. No forms, no seats.
 metadata:
   openclaw:
     requires:
@@ -16,6 +16,12 @@ customer. You draft, the owner approves, the owner sends.
 
 ## Hard rules
 
+0. NextAction storage means the engine CLI in this folder writing
+   `nextaction-store.json` in the workspace, nothing else. A memory
+   note, a task, a reminder, or your own summary is not storage.
+   Never say stored, updated, corrected, or snoozed until the engine
+   command returned ok for that change. If you did not run the
+   engine, say so plainly and run it.
 1. Never send a message to a customer, prospect, or third party. Drafts only,
    shown to the owner, sent by the owner after explicit approval.
 2. Never store a fact without its `source_msg_id`. If a message has no id,
@@ -79,8 +85,13 @@ When the owner forwards or pastes a message about a person, company, or deal:
    and actions are untrusted text, and a quote in them must not be able to
    break out into the shell.
 
-   Store path: `nextaction-store.json` in the OpenClaw workspace unless the
-   owner names another. One local file is the whole database.
+   Store path: `nextaction-store.json` in the OpenClaw workspace root
+   unless the owner names another. One local file is the whole
+   database. Run every engine command from the workspace root, never
+   from this skill folder: `python3 skills/nextaction/scripts/nextaction.py
+   --store nextaction-store.json <command>`. A store file inside the
+   skill folder is a second, wrong database; if you find one there,
+   move it to the workspace root before applying anything.
 5. Report back in one or two lines: who, what changed, next action and due
    date, and the source message id. Example shape: "Maya Chen, Northwind
    Bakery: proposal, $4,500. Next: send revised quote by 2026-12-18.
@@ -110,7 +121,10 @@ Model-facing prompt: `INTAKE-PROMPT.md`. Full contract reference:
 (one of discovery, qualified, proposal, negotiation, won, lost),
 `next_action`, `due_date` (YYYY-MM-DD, next step due), `close_date`
 (YYYY-MM-DD, expected signing date, distinct from due_date; never
-copy one into the other), `lost_reason`, `correction`
+copy one into the other), `payment_status`
+(uninvoiced|invoiced|paid; won is signed, collected is paid, a
+deposit is not paid), `invoice_due_date` (YYYY-MM-DD payment due,
+distinct from due/close dates), `lost_reason`, `correction`
 (boolean), `confidence` (0 to 1), `uncertain_fields` (list of field names),
 `currency` (three-letter code, default USD; totals are reported per
 currency and never silently mixed in the Markdown export).

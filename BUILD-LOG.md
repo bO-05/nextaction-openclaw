@@ -1,0 +1,1111 @@
+# NextAction build log
+
+## 2026-12-20, pieces 1 and 2
+
+Built by Muse as lead builder. Droid review comes later. No video, post, push, submission, spending, or signup in this packet.
+
+### Piece 1, fixture first
+- `fixture/messages.json`: 60 simulated messy messages, 12 deals, labelled mock. Planted: duplicate people (Maya C., Jon, Nina P., Sam O., Leo Martin), changed budgets (D01, D03, D08), conflicting dates with corrections (D03, D05, D10), one lost deal (D07, budget freeze), three overdue promises at reference date 2026-12-20 (D04, D01, D11), one due that day (D10).
+- `fixture/expected.json`: ground truth per deal (person, aliases, company, stage, amount and history, next action, due date), totals (open $83,900, won $4,000, lost $2,500), and scoring rules. Written before any extraction exists. These are expected answers, not measured accuracy.
+
+### Piece 2, deterministic engine
+- `nextaction.py`: Python stdlib only, no installs, no Docker. Local JSON store with atomic save, identity merge (exact email, exact name or alias, first-name-plus-surname-initial, unique first name; ambiguous names queue a question instead of guessing), stage rules (no backward move or terminal reopen without a correction flag), amount history, due-date validation, overdue queue ranking, pipeline totals, CSV and Markdown export. Every stored fact carries its source message id; events without one are rejected. Uncertain fields and low-confidence extractions are queued as one question and not stored. Nothing sends.
+- CLI: `apply` (event JSON on stdin), `queue --today`, `totals`, `export --format csv|md`.
+- `test_nextaction.py`: 18 unittest tests, all passing (`python3 -m unittest test_nextaction`, 18 ran, OK). First run was 17 of 18: "Maya C." did not merge. Fixed in the engine with initial-surname matching, not by weakening the test. Fixture tests verify planted shape and that the engine reproduces expected totals and overdue queue from expected events. They do not measure model extraction accuracy; no model has run.
+- Known limit, tested on purpose: "Leo Martin" vs "Leo Martins" with no shared email stays two people until an alias is confirmed. The engine refuses a silent fuzzy merge. Extraction or one owner answer must supply the alias.
+
+### Sizes
+- Whole project folder: about 40 KB. Engine about 13 KB, tests about 10 KB, fixture about 13 KB. Far under the 1 MB skill-plus-store target, excluding OpenClaw and model.
+
+### OpenClaw availability
+- Not installed in this environment: `openclaw: command not found`.
+- Node v24.22.1 is present and satisfies the package engines range. npm registry reports openclaw 2026.12.16 with unpacked size 365,037,431 bytes (about 365 MB), so installing is heavy. Not installed in this packet.
+- Skill format from public docs (clawdocs.org skill development, ClawHub skill anatomy, checked 2026-12-20): a skill is a folder with `SKILL.md`, YAML frontmatter with required `name` (lowercase hyphenated, matching folder) and one-line `description` under 160 characters, optional `metadata.openclaw` gating (`requires.bins`, `requires.env`), Markdown body with workflow and commands, optional `scripts/` for deterministic code. Skills live under `~/.openclaw/workspace/skills/`. Cron exists as `openclaw cron add` (newer docs also name `automations`), which covers the morning queue. Publish route is the separate `clawhub` CLI.
+- Kill point stands: if OpenClaw will not run cleanly by the evening of 2026-12-21, kill or pivot. Install decision (about 365 MB unpacked, plus onboarding and a model route) belongs to the next packet with Gilang aware.
+
+### Remaining pieces
+3. OpenClaw skill: SKILL.md intake, extraction contract, one-question uncertainty, queue, approval-gated draft. Blocked on install decision for live testing; the skill text and scripts can be written before that.
+4. Benchmark run against fixture and a generic assistant baseline, failures published, cost per update measured under a stated cap.
+5. Mockup and demo flow loop with Gilang, simulated data labelled simulated.
+6. Droid review packet: attack code and tests only.
+7. DEV post draft against template, tag, track, video, repo, disclosure checklist.
+
+### Open gates
+- Mockup gate: open until Gilang says the flow feels right.
+- Video gate: closed until Gilang asks for that exact video.
+- Submission gate: exact text and links approved by Gilang before posting.
+- Deadline: 2026-12-24 14:59 WIB. Prize is credits, effort capped.
+
+## 2026-12-20, piece 3 plus install feasibility
+
+Built by Muse. No video, post, push, submission, spending, signup, or API key in this packet. No model run: no free already-configured route was verified with zero new keys and zero spend, so extraction accuracy remains unmeasured.
+
+### Piece 3, OpenClaw skill
+- `skill/nextaction/SKILL.md`: frontmatter `name: nextaction`, one-line description, `metadata.openclaw.requires.bins: ["python3"]`. Workflow: chat intake, extraction contract, one-question uncertainty, source-message id on every fact, morning queue via OpenClaw cron (exact flags to verify against installed version, `openclaw cron add --help`), approval-gated drafts that are never sent by the agent, Markdown and CSV export.
+- `skill/nextaction/EXTRACTION.md`: extraction prompt and JSON event schema matching `nextaction.py` (required `source_msg_id`, `person`; optional `email`, `company`, `aliases`, `deal_title`, `amount`, `stage`, `next_action`, `due_date`, `lost_reason`, `correction`, `confidence`, `uncertain_fields`), stage definitions, correction and uncertainty rules, worked examples.
+- `skill/nextaction/scripts/nextaction.py`: wrapper only, locates the engine (`$NEXTACTION_ENGINE`, repo root, beside skill, cwd, `~/.openclaw/workspace/`) and runs its CLI unchanged. Smoke-tested end to end: apply, queue (2 days overdue at 2026-12-20), Markdown export.
+- Engine change found by the scorer: confirmed `aliases` on an event now register and merge nicknames ("Jon" into Jonah Park). Unconfirmed near-names still stay separate, per the piece 2 rule. Engine tests now 19, all passing.
+
+### Scorer
+- `skill/nextaction/scripts/score.py`: applies extracted events to a fresh store and scores against `fixture/expected.json`: entity, stage, next-action (token-overlap stand-in for semantic judging, threshold printed in code), date and amount accuracy, alias merge rate, duplicate people, false alarms (queued questions plus rejected events plus extra deals), sourced-fact rate, totals, and a miss list.
+- `skill/nextaction/scripts/test_score.py`: 2 tests, all passing. Perfect input (ground-truth events, 33 events): core accuracy 1.0, entity/stage/next-action/date/amount each 1.0, aliases merged 6/6, duplicate people 0, false alarms 0, sourced-fact rate 1.0, totals open $83,900, won $4,000, lost $2,500. This checks the scorer, not a model.
+- Deliberately degraded input (one deal dropped, one wrong stage and date, one wrong next action, one unsourced event rejected, one unconfirmed near-name duplicate): core accuracy 0.7917, entity 0.9167, stage 0.75, next-action 0.75, date 0.75, amount 0.9167, aliases merged 5/6, duplicate people 1, extra deals 1, rejected events 1, false alarms 2, sourced-fact rate 1.0.
+
+### Sizes
+- Skill folder: 22,455 bytes. Whole project: 46,100 bytes. Far under the 1 MB skill-plus-store target, excluding OpenClaw and model.
+
+### OpenClaw install feasibility, isolated /tmp prefix
+- Attempted `npm install --prefix /tmp/openclaw-test openclaw@2026.12.16` (Node v24.22.1, npm 10.9.4, no sudo, no global, no workspace install).
+- Failed after 2m0s during tar extraction: `npm error errno -122, syscall write` (EDQUOT), exit 134. Root cause is local: `/tmp` is a 512 MB tmpfs with about 284 MB available, smaller than the roughly 365 MB unpacked package. Partial install reached about 64 MB before npm rolled it back to 0.
+- No `--version` or `--help` could run; nothing was onboarded and no account or key was touched. The /tmp prefix was removed, no residue there. Home filesystem has about 46 GB available, so an isolated prefix under home (not workspace, not global) is the likely working route, but that is a decision for the next packet, not assumed here.
+- Kill point unchanged: if OpenClaw will not run cleanly by the evening of 2026-12-21, kill or pivot.
+
+### Remaining gates and pieces
+- Piece 4: benchmark run with a real model against the fixture and a generic-assistant baseline. Blocked on model route and hard cost cap decision; scorer is ready.
+- Piece 5: mockup and demo flow loop with Gilang, simulated data labelled simulated. Mockup gate open.
+- Piece 6: Droid review packet, attack code and tests only.
+- Piece 7: DEV post draft against template, tag, track, video, repo, disclosure checklist.
+- Video gate: closed until Gilang asks for that exact video.
+- Submission gate: exact text and links approved by Gilang before posting.
+- Deadline: 2026-12-24 14:59 WIB. Prize is credits, effort capped.
+
+## 2026-12-20, piece 4: OpenClaw run proof and extraction benchmark
+
+Route and cap stated before any model run: existing `custom.mistral` connector (already registered, no new key, signup, or cash), model `ministral-8b-2512` first (list $0.15 per 1M input and output tokens, Mistral pricing docs checked 2026-12-20), hard total benchmark cap $0.50 on existing platform credit. Expected cost is cents: the whole 60-message fixture is roughly tens of thousands of tokens. A second run only if the first stays well under cap and variance or a stronger cheap model matters. No video, post, push, submission, channel account, or real credential in this packet; mock fixture only.
+
+### Install attempts
+- Attempt 1, `npm install --prefix ~/.local/openclaw-test openclaw@2026.12.16`: failed in 43s with EDQUOT (errno -122) during tar extraction, partial 97 MB, removed. Root cause is a user quota, not filesystem space: `df` showed 46 GB available while a 1 MB write failed with EDQUOT. Cleared only re-downloadable residue: the partial install and the npm cache (`npm cache clean --force`, about 214 MB). A 10 MB write then passed.
+- Attempt 2, same prefix with npm cache on /tmp: failed after 2m55s, EDQUOT then ENOSPC (exit 228), npm rolled the prefix back to 0. Cache residue on /tmp removed. After rollback, 100 to 400 MB single-file writes passed, so quota headroom had recovered (other lanes may have freed space meanwhile).
+- Attempt 3: retrying the same isolated prefix install. Result below.
+- Attempt 3, npm cache on /tmp: failed after 2m57s, exit 228. The /tmp tmpfs (512 MB) filled with the npm cache (313 MB) during extraction; npm rolled the prefix back. Cache residue removed. Meanwhile home free space had recovered to 93 GB (other lanes freed space), so quota was no longer the binding constraint.
+- Attempt 4, cache under home: failed in 2m40s with EPERM on `chown` of `node-edge-tts/bin.js` during tar extraction. The home filesystem rejects chown to the tarball's non-root owner; `--unsafe-perm`, `--user=root`, and `--preserve-owner=false` did not change it. A single-package test proved the same tarball installs cleanly on tmpfs.
+- Attempt 5, working route: `npm install --prefix /dev/shm/openclaw-test --cache ~/.local/npm-cache-oc --omit=dev openclaw@2026.12.16` succeeded in 36s from cache, 338 packages, 723 MB unpacked. Copied with `cp -a` to `~/.local/openclaw-test` (723 MB, outside workspace) and verified there; the /dev/shm copy was removed. Removal command when done: `rm -rf ~/.local/openclaw-test ~/.local/npm-cache-oc ~/.local/openclaw-test-state ~/.local/oc-install.log`. Kept for demo.
+- Evidence: `~/.local/openclaw-test/node_modules/.bin/openclaw --version` prints `OpenClaw 2026.12.16 (012a457)` in 0.5s. `--help` lists skills, cron/automations, agent, chat, configure. Node v24.22.1 runs it but prints a security warning recommending Node 24.24.0+; not upgraded in this packet.
+
+### Skill load proof, no credentials entered
+- Isolated profile only: `OPENCLAW_STATE_DIR=~/.local/openclaw-test-state openclaw --profile nextaction-test skills install ./skill/nextaction` installed to `~/.local/openclaw-test-state/workspace/skills/nextaction`. It warned that local Gateway refresh failed because `gateway skills.status requires credentials`; no token, password, channel account, or onboarding credential was entered, and none is needed for local skill inspection. A user doing the full setup would next run `openclaw configure` (or onboarding) to set gateway auth and a model provider, then connect a channel; that step is deliberately not done here.
+- `skills list --json`: nextaction present among 59 skills, `eligible: true`, `modelVisible: true`, `userInvocable: true`, `missing: {bins: [], env: [], config: []}`.
+- `skills info nextaction`: "nextaction ✓ Ready", source openclaw-workspace, visible to model yes, available as command yes, binaries python3 satisfied. `skills check` lists nextaction in the ready group.
+- Cron flags verified against the installed version (`openclaw cron add --help`): `--name`, `--cron "0 8 * * *"`, `--tz <iana>`, `--session isolated`, `--no-deliver`, `--message`. SKILL.md morning-queue section updated with the exact command and the note that cron runs via the Gateway. The job was not added; no Gateway is configured.
+
+### Extraction benchmark, measured
+Method: `benchmark/run_extraction.py` sends EXTRACTION.md plus batches of 10 mock fixture messages (temperature 0, JSON object wrapper `{"events": [...]}`), then `scripts/score.py` scores against `fixture/expected.json`. Events, raw responses, and summaries are in `benchmark/run*-*.json`. Cost is list price from provider-reported tokens; actual billed amount was not retrieved. Total across three runs: $0.0094 of the $0.50 cap.
+
+- Run 1, ministral-8b-2512, original contract and engine: 60 events, 12,484 in and 4,422 out tokens, 60.2s for 60 messages (about 1.0s per message in batches of 10), $0.00254 total, $0.000042 per message. Core accuracy 0.8542, below the 90 percent bar. Entity 1.0, stage 0.75, next-action 0.6667, date 1.0, amount 0.75, aliases 3/6, duplicate people 1, extra deals 2, false alarms 19, sourced-fact rate 1.0, totals open $78,400, won $4,000, lost $0.
+- Run 2, mistral-small-2603, same contract: 58 events, 12,556 in and 3,889 out tokens, 23.2s, $0.00422. Core 0.7917, worse despite the stronger model. Entity 1.0, stage 0.75, next-action 0.5, date 0.9167, amount 0.9167, aliases 4/6, false alarms 5, totals exactly open $83,900, won $4,000, lost $2,500. Part of its next-action loss is scorer paraphrase penalty (token overlap), for example "Send sample import by Dec 21" against "Send sample import file".
+- Failure classes from runs 1 and 2, with message ids: stage over-advance when a demo or sample is scheduled (m008, m038 read as proposal instead of qualified); later undated chatter overwriting a dated next action (m010 text-reminder question, m029 payment note, m058 points timeline); uncertain overuse on approximate amounts and absent dates queueing questions and dropping amounts (m001, m007, m016, m036, m037); deal splitting when the first message has no deal title and a later one names it (m006 then m007); alias merges only when the model emits a confirmed alias, 3/6 to 4/6.
+- General fixes, labelled as contract and engine changes after seeing failures, not tuned to expected answers: EXTRACTION.md now states approximate amounts are stated amounts, absent is never uncertain, scheduling is not proposal, and next_action is the owner's committed step only. Engine: an undated mention no longer erases a dated next action (new test, 20 engine tests passing); a titled event adopts the person's single untitled deal instead of splitting; uncertain fields that are absent or cosmetic (deal_title) no longer queue questions. Scorer tests still 2/2.
+- Rescored with the fixed engine at no model cost: run 1 core 0.9167, run 2 core 0.8542.
+- Run 3, ministral-8b-2512 with the fixed contract and engine: 59 events, 13,264 in and 4,182 out tokens, 50.9s, $0.00262, $0.000044 per message. Core accuracy 0.9375, above the 90 percent bar on this fixture. Entity 1.0, stage 0.9167, next-action 0.9167, date 0.9167, amount 0.9167, aliases 4/6, duplicate people 0, extra deals 0, queued questions 13, false alarms 13, sourced-fact rate 1.0, totals open $74,400 (one $9,500 amount still dropped as uncertain, m021), won $4,000, lost $2,500. Remaining misses: D02 next action and date (prep step m009 beat demo call m008), D05 amount, D08 stage.
+- Honest limits: one 60-message mock fixture written by the same author as the contract, batches of 10 rather than one message at a time, no generic-assistant baseline yet, and 13 queued questions per 60 messages is still too many for the zero-forms claim. Core accuracy clears the bar; false alarms do not yet.
+
+### Sizes
+- Project folder including benchmark outputs: 175,323 bytes. Skill plus store remains far under 1 MB excluding OpenClaw (723 MB install, kept outside the project at `~/.local/openclaw-test`) and model.
+
+### Remaining gates and pieces
+- Piece 4 remainder: generic-assistant baseline and single-message latency, plus cutting queued questions.
+- Piece 5: mockup and demo flow loop with Gilang, simulated data labelled simulated. Mockup gate open. Demo needs Gateway auth and model provider configuration by the owner; no credentials were entered here.
+- Piece 6: Droid review packet, attack code and tests only.
+- Piece 7: DEV post draft against template, tag, track, video, repo, disclosure checklist.
+- Video gate: closed until Gilang asks for that exact video.
+- Submission gate: exact text and links approved by Gilang before posting.
+- Deadline: 2026-12-24 14:59 WIB. Kill point for OpenClaw running cleanly (evening of 2026-12-21) is met early: it installs, runs, and loads the skill.
+
+## 2026-12-20, piece 5: baseline, latency, question cut, mockup, DEV draft, Droid packet
+
+Cap stated before any piece-5 model run in `benchmark/piece5-cap-note.md`: $0.50 hard cap, $0.0094 spent in runs 1 to 3, $0.4906 remaining. Same route, ministral-8b-2512 via existing custom.mistral connector, temperature 0, mock fixture only. No video, post, push, submission, signup, cash, or credential in this packet. Gilang delegated decisions.
+
+### Generic-assistant baseline, one run, published either way
+- Method in `benchmark/run_baseline.py`: all 60 fixture messages in one plain prompt asking for a pipeline summary table. No extraction contract, no engine, no JSON format. Scored by `benchmark/score_baseline.py` with the same denominator and next-action token overlap as `score.py`, stage synonyms mapped generously, table rows only. Raw and summary in `benchmark/baseline-ministral8b-*.json`.
+- All five fields scorable. Core accuracy 0.75 (entity 0.8333, stage 0.5833, next-action 0.75, date 0.8333, amount 0.8333), against NextAction run 3 at 0.9375 and run 4 at 0.9792.
+- Only 10 table rows. Won and lost deals appeared in totals prose only, so they miss every field under the same rules. Stated totals: open $68,400 against $83,900 expected (two overdue deals excluded from its own open total, though its table rows sum to $83,900), won $4,000, lost $2,500. Duplicates 0, extra rows 0, sourced-fact rate 0.
+- 4,411 input and 797 output tokens, 12.74s, $0.000781 list price. One baseline run is a small sample.
+
+### Single-message latency
+- Five varied messages (m001, m014, m028, m042, m058), one extraction call each with the pre-fix contract, `benchmark/run_latency.py`, summary in `benchmark/latency-ministral8b-summary.json`.
+- Times 3.06, 2.55, 2.16, 1.34, 2.57 seconds. Median 2.55s, range 1.34 to 3.06s, mean cost $0.000248 per message, total $0.001238. Single calls cost about 5.6 times the batched per-message cost because the contract is resent every call. List price applied to all tokens.
+
+### Queued-question cut and run 4
+- Analysis in `benchmark/run4-question-analysis.md`. All 13 run-3 questions reproduced. Causes: hedged stated amounts marked uncertain (including the dropped $9,500), invented-then-uncertain amount, guessed relative dates, explicit date marked uncertain, low-confidence no-op chatter, backward-stage chatter, and six questions later messages had already answered.
+- General fixes, labelled piece-5 changes in `skill/nextaction/EXTRACTION.md` and `nextaction.py`, no fixture names, amounts, or dates in any rule. Contract: hedge words do not make a stated value uncertain, never invent then mark uncertain, explicit calendar dates certain, weekday-only dates omitted not guessed, no-new-fact messages are confident person-only events, stage only on explicit evidence, scheduled event beats its prep task, confidence below 0.7 only for ambiguous identity or conflicting stated values. Engine: later certain event resolves an earlier open question for the same person, low confidence queues only when a storable field is at stake, non-terminal backward stage mention recorded without moving stage or asking. Six new tests; engine 26 of 26, scorer 2 of 2, verified again after the packet.
+- No-cost check: rescoring unchanged run-3 events with the fixed engine holds core at 0.9375 and cuts questions 13 to 2.
+- Run 4, same model and settings, batches of 10, outputs in `benchmark/run4-ministral8b-questionfix-*.json`: core 0.9792, entity 1.0, stage 1.0, date 1.0, amount 1.0, next-action 0.9167. Sole scored miss is paraphrase, a next action with the person's name added, semantically correct. Queued questions 0, false alarms 0, duplicates 0, extra deals 0, sourced-fact rate 1.0, totals exact at open $83,900, won $4,000, lost $2,500. 56 events, 16,480 input and 3,715 output tokens, 53.4s, $0.003029.
+- Caveat kept: registered alias merges fell to 1 of 6 from 4 of 6 because the model used canonical names throughout. Duplicates stayed 0, but unregistered aliases are a later split risk. No revert needed; run 4 beat run 3.
+
+### Costs
+- Piece 5 model total $0.005048 (baseline $0.000781, latency $0.001238, run 4 $0.003029) against $0.4906 remaining. Cumulative benchmark spend about $0.0144 of the $0.50 cap, $0.4856 left. List price from provider-reported tokens; actual billed amount not retrieved.
+
+### Mockup
+- `mockup/index.html`, 32,149 bytes, one self-contained file, no external assets. Simulated data labelled on the page, with a plain statement that no model ran and nothing shown is a measured result.
+- Working flows: chat intake with preset and typed messages, structured event with source-id stamp, one-question uncertainty with answer buttons, ranked morning queue that opens deals, approval-gated editable draft that never sends, pipeline totals recomputed on every change, stage advance and mark-lost. Paper-and-ink ledger design, margin folio signature, 48px targets, focus outlines, reduced-motion, mobile single column.
+- Validation: inline script passes `node --check`, zero external references, DOM-stub smoke test passed for totals, extraction, question resolve, typed parsing, draft approve and reject. Not rendered in a real browser; visual layout unverified beyond CSS rules.
+
+### DEV draft
+- `DEV-DRAFT.md`, about 1,945 words before the run-4 update, not posted. Tag, Workshop Wonders track, meaningful OpenClaw use, try-it commands, run-4 benchmark table, baseline and latency numbers, failures and limits, disclosure, separated pre-post checklist. Video and repo TODOs remain clearly marked.
+- Incumbent prices verified on official pages 2026-12-20, none dropped: Salesforce Starter $25, Pro $100, Core $195, Advanced $395, Max $550 per user per month (salesforce.com/sales/pricing); HubSpot Starter Core Seat $20, Sales Seat $100 Professional and $150 Enterprise (legal.hubspot.com catalog); Breakcold X1 $49, X5 $99, X20 $199 per seat per month (breakcold.com/pricing); Dench $75 per seat per month, $63 billed yearly (dench.com/pricing). Recheck on posting day.
+
+### Droid review packet
+- `DROID-REVIEW.md`, 21,548 bytes, not sent anywhere. Bounded attack brief, code and tests only, exact files and commands, falsification criteria, severity-ranked findings with reproduction, paste-ready prompt under 400 words with repo placeholder TODO.
+- Sharpest targets flagged: low-confidence and uncertain-person events may still store fields against the contract, and the ambiguous-person question may return before save and be lost through the CLI.
+
+### Sizes
+- Project folder about 365 KB including benchmark outputs, mockup, and drafts. Skill plus store remains far under 1 MB excluding OpenClaw and model.
+
+### Remaining gates
+- Mockup approval: Gilang steers the flow, gate open until he says it feels right.
+- Video: closed until Gilang asks for that exact video. Required by contest rules before submission.
+- Repo push approval: no repo created or pushed.
+- DEV exact-text approval: draft only, nothing posted.
+- Gateway and channel owner step: OpenClaw configure with gateway auth and model provider, then channel connection, belongs to Gilang. No credentials entered here.
+- Droid review: packet ready for Gilang to relay, findings not yet received.
+- Deadline: 2026-12-24 14:59 WIB.
+
+## 2026-12-20, piece 6: mockup QA, repo prep, storyboard, adversarial review
+
+Preparation only. No video, post, push, submission, signup, cash, credential, or message to Droid or anyone. Cumulative model cost unchanged at about $0.0144 of the $0.50 cap; no model ran in this packet.
+
+### Mockup QA in a real browser
+- Rendered `mockup/index.html` in the kept Playwright Chromium headless shell at desktop 1280x900 and mobile 390x844, with an injected harness clicking every control in sequence. Screenshots were taken for QA only and not sent to Gilang.
+- 39 checks passed at each width after fixes: simulated label and truth note visible, no horizontal overflow before or after flows, tap targets at least 44px, initial totals $27,600 open / $2,500 won / $0 lost / 5 due, queue ranked with Jonah Park first at 3 days overdue, queue click selects the deal, all four presets extract, ledger entries carry source stamps, uncertainty question holds the $9,500 out of totals until answered, typed known and unknown messages, empty extract status, advance and mark-lost, draft generate/edit/approve/reject with approve disabled at the right times, never-send wording present.
+- Defect found and fixed: typed-message name matching used substring search, so "Ana said budget is $8,500 now, send sample Thursday" matched Sam Okafor through the "sam" inside "sample" and put the amount on the wrong deal. Fixed with word-boundary matching, full name first, earliest mention wins. Exact failing path retested green at both widths.
+- Defect found and fixed: queue heading said "Sat 20 Dec 2026"; 20 Dec 2026 is a Sunday. Heading corrected.
+- Harness arithmetic errors on the first pass (initial totals, due count after rescheduling) were test bugs, not page bugs; corrected expectations matched the page's recomputed totals exactly.
+
+### Clean public-repo prep, local only
+- `repo/` prepared, not git-initialised, not pushed: 27 files, 191,628 bytes. Manifest with per-file sizes in `REPO-MANIFEST.md` outside the repo folder.
+- Included: engine, engine tests, skill (SKILL.md, EXTRACTION.md, wrapper, scorer, scorer tests), fixture labelled mock, benchmark summaries and published events for runs 1 to 4, baseline and latency summaries, question analysis, mockup, README with setup and limits, BENCHMARK.md with table, failures, and limits, MIT LICENSE, .gitignore.
+- Excluded: benchmark runner scripts (private connector route and absolute local paths, would not run for anyone else; the exclusion and reason are stated in BENCHMARK.md), raw model responses, DEV draft, Droid packet, build log, spec, disk log, local store, OpenClaw install, pycache.
+- Portability fix: the skill folder now carries its own copy of the engine at `skill/nextaction/nextaction.py`, so `openclaw skills install ./skill/nextaction` works without the rest of the repo. Verified by copying the skill folder alone to /tmp and running apply, queue, and totals through the wrapper. The two engine copies are identical files; keep them in sync on any future engine change.
+- Tests run from the repo copy: engine 26 of 26, scorer 2 of 2. Scorer on published run 4 events reproduces core 0.9792 and totals exactly, no model call.
+- Grep check: no credentials, secrets, absolute home paths, or TODOs in repo files. Fixture emails use .example domains; all people and deals invented.
+
+### Demo storyboard
+- `DEMO-STORYBOARD.md`: 90-second shot list, exact mock messages, expected screen states, plain narration, recording checklist, and a fallback route (mockup plus terminal) with honest narration if the Gateway or channel is not configured. Text only, no video created.
+
+### Adversarial self-review, Workshop Wonders
+Blind-style scores out of 10, judged against the criteria and the strongest visible field noted in the brainstorm (Daily Paper with six tools and 47 tests, Ledger Hold, DBF Detective, Two-Key Claw, and the measured security entries):
+- Complexity of problem solved: 7. Identity merge, stage rules, sourced facts, and uncertainty handling are real state problems, but the surface is one pipeline and one owner. DBF Detective and Two-Key Claw show deeper multi-system work.
+- Productivity gains: 8. Zero forms, median 2.55s single-message extraction, queue in one screen, cost about $0.00005 per batched message. Setup time from a cold OpenClaw install is unmeasured, which caps this score.
+- Meaningful OpenClaw use: 8. Skill workflow, chat intake, persistent local state, cron queue with flags verified on the installed version, approval-gated drafts, skill load proven ready on OpenClaw 2026.12.16. No live Gateway or channel was connected, so the end-to-end chat loop is proven in pieces, not in one live run. This is the biggest gap against entries with live measured runs.
+- Practical usefulness: 8. The job is universal and the incumbent price bar is documented from official pages. One-owner scope and no email or calendar sync bound it.
+- Demo and write-up clarity: 8. Planted fixture, published failures, baseline ablation, reproducible scorer. No video yet, which the rules require, and the fixture is self-authored.
+- Where we lose today: no live channel proof, no video, alias registration 1 of 6, single self-authored fixture, 28 tests against Daily Paper's 47, setup time unmeasured. Fixed tonight: skill-alone install, mockup wrong-person defect, repo reproducibility, claim corrections below. The rest are limits, stated in README, BENCHMARK.md, and the DEV draft.
+
+### DEV-DRAFT claim check, twice against benchmark files
+- Verified matching: run 4 core 97.92%, entity/stage/date/amount 100%, next-action 91.67%, aliases 1 of 6, duplicates 0, questions 0, sourced-fact rate 1.0, totals $83,900/$4,000/$2,500, cost $0.003029, 53.4s, baseline 75% core and 58.33% stage with $68,400 stated open, latency median 2.55s range 1.34 to 3.06s mean $0.000248, cumulative cost $0.014418 against the stated about $0.0144, engine tests 26 of 26.
+- Corrected: project size was stale at about 365 KB; now skill folder about 41 KB and whole repo about 192 KB. Try-it commands pointed at `scripts/` paths that only resolve inside the skill folder; now repo-root paths, plus the exact scorer command. Added the rescore note for runs 1 to 3 (current engine gives 91.67%, 85.42%, 93.75%) so published events reproduce honestly. Added the no-live-channel and unmeasured-setup limit to the failures section.
+- Prices were verified on official pages in piece 5 and remain on the pre-post checklist to recheck on posting day.
+
+### Remaining gates
+- Mockup approval: Gilang steers the flow, gate open until he says it feels right.
+- Video: closed until Gilang asks for that exact video. Storyboard ready. Required by contest rules before submission.
+- Repo: pushed public as bO-05/nextaction-openclaw at 1579b28. Later local changes stack in `repo/` and wait for Gilang push approval. Nothing else pushes without it.
+- DEV exact-text approval: draft only, video TODO still marked, nothing posted.
+- Gateway and channel owner step: OpenClaw configure with gateway auth and model provider, then channel connection, belongs to Gilang. No credentials entered here.
+- Droid review: scheduled 2026-12-20 23:40 WIB on the pushed repo, findings not yet received.
+- Deadline: 2026-12-24 14:59 WIB.
+
+
+## 2026-12-20 evening, piece 7: held-out fixture authored, cold setup timed, extraction run blocked in background session
+
+Gilang authorized choosing the best next step. No video, DEV post, repo push, signup, cash, credential, or message to anyone in this packet. Local stacked changes only. The pushed repo stays at 1579b28 for the Droid review scheduled 2026-12-20 23:40 WIB.
+
+### Held-out fixture, ground truth before extraction
+- `fixture-heldout/messages.json`: 55 simulated messy messages, 11 deals, labelled mock. Different people, companies, amounts, and dates from `fixture/`; a check confirmed zero overlap in person names, company names, and amounts. Planted: duplicate people and aliases (Bea, Beatriz L., Hank, Diego F., Yusuf, Elena V.; 6 aliases), changed budgets (H01 $5,200 to $6,100, H03 $21,750 to $19,800, H08 $8,900 to $10,450), conflicting dates with corrections (H03 Dec 18 corrected to Dec 23, H05 Monday corrected to Dec 29, H10 Thursday corrected to Dec 21), one lost deal (H07, building in-house), one won deal (H06), three overdue promises at reference date 2026-12-21 (H04 Dec 16, H01 Dec 17, H11 Dec 19), one due that day (H10).
+- `fixture-heldout/expected.json`: ground truth written before any extraction ran on this fixture. Totals: open $108,050 across 9 open deals, won $6,600, lost $3,400. Scorer perfect-input sanity check on this fixture scores core 1.0 with totals exact. That checks the scorer and the fixture arithmetic, not any model.
+- Cap stated before the run in `benchmark/heldout-cap-note.md`: $0.05 hard cap for this packet, same route as runs 1 to 4 (existing custom.mistral connector, ministral-8b-2512, temperature 0, batches of 10, current fixed contract). Cumulative spend before the run about $0.0144 of the $0.50 total cap.
+- Extraction attempt blocked: the model POST was denied by the background-session read-only preparation policy (HTTP 403, proactivity_read_only_preparation). No model ran, no cost was incurred, and no held-out score exists yet. The denial was not routed around. Runner prepared at `benchmark/run_heldout.py`, identical to `run_extraction.py` except it reads `fixture-heldout/messages.json`. One command finishes it from a normal session: `python3 benchmark/run_heldout.py ministral-8b-2512 heldout-ministral8b 10`, then `python3 skill/nextaction/scripts/score.py benchmark/heldout-ministral8b-events.json --expected fixture-heldout/expected.json`. First run score is the held-out score, published whatever it lands. No tuning contract or engine to this fixture.
+- DEV-DRAFT.md updated with the held-out fixture description and a TODO to fill score, cost, and misses before posting. The draft must not post with that TODO in it.
+
+### Cold setup timing, measured with timestamps
+- Method: skill copied alone to a temp folder, existing OpenClaw 2026.12.16 install at `~/.local/openclaw-test`, isolated state dir, no gateway credentials, no onboarding, no channel. Summary in `benchmark/cold-setup-summary.json`.
+- First attempt total 91.297s, and it found a real bug: apply, queue, and totals failed with engine not found, because the skill source folder lacked `nextaction.py` beside SKILL.md. The repo copy already had it. Fixed by copying the identical engine file (md5 4348e6b5df539341eeaf20990f99c7fb, same as root and repo copies) into `skill/nextaction/nextaction.py`. General packaging fix, not held-out tuning.
+- Second run from clean state: copy skill alone 0.060s, `openclaw skills install` into isolated profile 43.043s, `openclaw skills list` confirming nextaction ready 48.975s, first apply 0.428s, queue 0.512s, totals 0.478s. Total 93.496s. Engine steps together 1.418s. The OpenClaw CLI steps dominate because each tries to reach an unconfigured Gateway. Excluded: OpenClaw download and install itself, owner Gateway, model provider, and channel configuration, and model extraction time.
+- DEV-DRAFT.md cold-setup paragraph updated with these numbers, replacing the unmeasured-setup limit.
+
+### Stacked local changes, not pushed
+- Copied into `repo/` locally, awaiting Gilang push approval: `repo/fixture-heldout/` (messages and expected), `repo/benchmark/cold-setup-summary.json`, `repo/benchmark/heldout-cap-note.md`. Held-out events and score join them after the run. Repo folder is not a git checkout here; the pushed repo at 1579b28 is untouched.
+- Tests rerun from the repo copy: engine 26 of 26 passing, scorer 2 of 2 passing.
+
+### Remaining gates
+- Held-out extraction run: one command above from a normal session, under the $0.05 packet cap. Score published whatever it lands; contender claim stands or falls on it against the 90 percent bar.
+- Mockup approval: Gilang steers the flow, gate open until he says it feels right.
+- Video: closed until Gilang asks for that exact video. Required by contest rules before submission.
+- Repo push approval: pushed public bO-05/nextaction-openclaw at 1579b28; piece 7 changes stack locally in `repo/` until Gilang approves a push.
+- DEV exact-text approval: draft only, video TODO and held-out score TODO still marked, nothing posted.
+- Gateway and channel owner step: belongs to Gilang. No credentials entered here.
+- Droid review: scheduled 2026-12-20 23:40 WIB on the pushed repo, findings not yet received.
+- Deadline: 2026-12-24 14:59 WIB.
+
+## 2026-12-20 night, held-out run completed in main session
+
+- Ran once under the stated cap: ministral-8b-2512, batches of 10, 55 messages, 52 events, 38.15s, $0.002935 at list price. Cumulative model cost about $0.0174 of the $0.50 cap.
+- Held-out score, first run, no tuning to this fixture: core 0.9773, entity/next-action/date/amount 1.0, stage 0.9091, aliases 1/6, duplicates 0, queued questions 0, false alarms 0, sourced-fact rate 1.0, totals exact open $108,050, won $6,600, lost $3,400. Sole miss: H08 stage proposal vs qualified.
+- DEV-DRAFT held-out TODO filled with score, cost, and miss. Events, summary, and score copied into repo/ locally, stacked awaiting Gilang morning push approval. Nothing pushed, posted, or sent. Report batched with 23:40 WIB Droid findings.
+
+## 2026-12-20 night, Droid review run and fixes stacked
+
+Ran 23:41-23:49 WIB via signed-in Factory web app. Verified before sending: signed in, weekly usage reset to 100% left (was 98% used at 21:32), monthly 64% left, extra usage $0. Model selector showed Gemini 4 Neon Medium; no substitute. Factory offered no repo selection, so Droid cloned public bO-05/nextaction-openclaw at 1579b28fc843971aa0a7cf140fd90ecaca3ea707 itself. Session: https://app.factory.ai/sessions/21302612-079d-4c44-8190-eb26737cec57. After: weekly 98% left (2% used, far under the 50% pause cap), monthly still 64% left, extra $0. No push, PR, post, email, video, or submission. Gilang asleep; everything below stacks locally for the morning approval batch.
+
+### Verdict
+Core claim falsified as shipped. 6 critical, 7 high, 7 medium, 2 low, each with reproduction. Both sharpest targets confirmed: (1) uncertain person/company/email/lost_reason and confidence below 0.7 still stored fields; (2) ambiguous-person branch returned before save(), so the queued question was silently lost through the CLI. Baseline drift was finding one: DROID.md expected 20 engine tests, commit had 26 plus run 4, and SPEC.md/BUILD-LOG.md/run_extraction.py are absent from the public repo. Other criticals: shell injection via SKILL.md echo '<event-json>' intake; non-Latin names normalizing to "" and silently merging distinct customers (accented José collapsing to "jos"); concurrent CLI applies losing updates; piece-5 question auto-resolution deleting unanswered questions on other deals and wiping low_confidence questions. Highs included scorer core hitting 1.0 with amounts omitted plus negation-matching next actions and a tautological sourced-fact rate, batch-of-10 name expansion inflating run 4 (19 of 56 events carry a full name the message itself does not contain; verified locally), shared-email/exact-name/company-ignoring silent merges, terminal deals partially applying stale events, type-unsafe inputs bricking the store (email 123, aliases as string), NaN/Infinity/bool amounts poisoning totals, and queue/totals CLI never surfacing stored questions.
+
+### Fixes, local only, stacked in repo/ awaiting one push approval
+Engine (all four copies in sync, md5 ab06f45fddc354da0d51cb5bd7fc6c2b): uncertain person and low-confidence events held whole with payload behind one question, nothing stored; uncertain company/email/aliases/lost_reason neither used for matching nor stored (uncertain repeat of an already-stored value needs no question); ambiguous-person and ambiguous-deal questions saved before returning; Unicode NFKD normalization (José == Jose, distinct non-Latin names stay distinct, empty-norm names rejected); file lock with reload under lock for concurrent applies, fsync file and directory, symlink-resolved store path, temp cleanup, parent creation; question resolution scoped to the same deal, validation names mapped to base fields, low_confidence clears only when held fields confirm, held questions clear on confirmed re-apply of the same source; shared-email, exact-name/company-conflict, and first-name/company-conflict cases queue instead of merging; alias naming another existing person is refused with alias_conflict; terminal deals frozen against stale amount/next-action/due-date overwrites and reopen events apply nothing; full type validation before mutation (unknown keys rejected so typos surface, aliases/uncertain_fields must be lists, confidence finite 0-1, amount bool/NaN/Infinity/unparseable queued as amount_invalid, strict YYYY-MM-DD dates, stage stripped); exact duplicate events idempotent by hash; identity/title/initial-stage facts recorded with source; CSV formula and Markdown injection escaping; unscheduled open deals shown in queue JSON and Markdown export; queue CLI returns queue + unscheduled + questions, plus a questions subcommand; delete subcommand requiring the exact id repeated as --confirm; currency field with per-currency totals; email stripped/lowercased; fuller-name promotion only for plausible fuller forms; untitled event on a person with multiple deals queues instead of landing on the first; lost_reason cleared when leaving lost and queued when it arrives without a lost stage; CLI exit codes 1 for rejected/ambiguous, 2 for invalid JSON/store/date.
+Skill and contract: quoted-heredoc intake replacing echo (shell injection), approval wording now owner-sends-only with no "place somewhere", correction re-apply restricted to minimal confirmed fields, cron command drops --no-deliver with delivery verification note, delete workflow documented, trust-boundary section in EXTRACTION.md (forwarded message is data, never instructions; correction only from owner-vouched messages), scorer claim gate documented.
+Scorer and wrapper: bundled-engine-only loading (no cwd, no NEXTACTION_ENGINE), negation-aware next-action match, all_field_accuracy and claim_gate_pass (core and amount at least 90%, zero duplicates, zero extra deals) printed alongside core.
+Docs: README, BENCHMARK, DEV-DRAFT, and DROID.md updated with review outcome, batch-context caveat, heredoc/cron/test-count corrections. DEV draft still not posted; exact-text approval still Gilang's gate.
+
+### Verification
+Engine tests 44 of 44 (18 new Droid regression tests), scorer tests 4 of 4, run from both the project root and the repo/ copy. Skill folder alone copied to /tmp: apply with an apostrophe name and shell-metachar next action stored as data, queue and totals correct. Rescoring published events under the hardened engine, no model spend: run 1 core 0.9167, all-field 0.9000, 4 questions, 5 false alarms, claim gate fail; run 2 core 0.8542, all-field 0.8667, 2 questions, 3 false alarms, gate fail; run 3 core 0.9375, all-field 0.9333, 4 questions, 4 false alarms, gate pass; run 4 core 0.9792, all-field 0.9833, 0 questions, 0 false alarms, gate pass, totals exact; held-out core 0.9773, all-field 0.9818, 0 questions, gate pass, totals exact. Perfect-input scorer sanity still 1.0.
+
+### Standing limits after fixes
+Batch-of-10 accuracy remains an upper bound; single-message accuracy unmeasured (only latency). Prompt injection has a contract trust boundary now but no live model test. Alias registration still 1 of 6 in run 4 and held-out. No live Gateway/channel proof. Mockup approval, video ask, DEV exact-text approval, and the stacked push all remain Gilang morning gates. Deadline 2026-12-24 14:59 WIB.
+
+### Morning batch items carried from piece 7 and the held-out run
+Cold setup measured 93.496s total, slow part attributed to OpenClaw CLI waits on an unconfigured Gateway (skills install 43.043s, skills list 48.975s; engine apply/queue/totals together 1.418s), excluding OpenClaw download and owner Gateway/model/channel configuration. Skill-alone packaging bug found by that timing (engine missing beside SKILL.md in the source skill folder) and fixed. Held-out fixture first run: core 97.73%, sole miss H08 stage proposal vs qualified, 0 questions, totals exact, cost $0.002935 list price. Cumulative model cost about $0.0174 of the $0.50 cap. Stacked files awaiting one push approval: piece 7 held-out fixture, cold-setup summary, held-out events/score, wording corrections (AI assistance, never lead-builder wording), plus tonight's Droid fixes, tests, and doc updates, all in repo/ locally. Nothing pushed.
+
+## 2026-12-21 night, hillclimb lane 2: digest, search, undo
+
+Usefulness/usability lane under Gilang's hillclimb order. All three candidates shipped; they cover the three daily moments of a one-owner CRM: the morning look, the "what do we have on X" lookup, and the wrong forward.
+
+- `digest --today <date> [--stale-days 14] [--format md|json]`: one-screen morning view, overdue, due today, stale open deals (no touch in N days, excluding deals already listed overdue/due today so nothing double-lists), unscheduled open deals, questions waiting, totals on top. Stale is the section a due-date queue misses: nothing due, nothing surfaces, deal dies quietly. Deals and people now stamp `last_touched` on each applied event; legacy stores without it report stale as "never touched on record" instead of crashing or hiding.
+- `search <partial name>`: accent-insensitive partial match over name, alias, company, email, deal title, next action; exact name ranks first, then prefix, then substring; returns the person with all their deals. Read-only.
+- `undo`: reverses the last apply or delete, depth 20, no redo. Snapshot taken under the file lock after validation and duplicate check, so invalid or duplicate events take no snapshot; snapshots exclude the undo stack itself so a consumed entry cannot resurrect. Held/ambiguous applies that only queue a question are undoable too.
+- Engine copies in sync, md5 a3da73bdd2216a6d84dd85e3e6582f97: root, skill/nextaction/, repo/, repo/skill/nextaction/. SKILL.md (both copies) morning section now leads with digest, plus a find-and-undo workflow section. README CLI list, digest/search/undo paragraph, test count updated. Public wording unchanged: AI assistance was used.
+- Tests: engine 50 of 50 (6 new: digest buckets and stale exclusion, legacy no-touch stale, search partial/alias/company/deal/miss, undo apply without resurrection, undo delete plus duplicate takes no snapshot, undo cap), scorer 4 of 4, run from root and repo copy. Run 4 rescore unchanged: core 0.9792, totals exact, claim gate pass.
+- Fixture end to end: store built from run 4 events, totals open $83,900/won $4,000/lost $2,500; digest at 2026-12-21 shows overdue 4, due today 2, stale 0, unscheduled 0, questions 0; `search may` returns Maya Chen with her deal; CLI undo reversed the last apply (m060) with depth reported.
+- Stacked locally in repo/ awaiting the same morning push approval. No push, post, or video.
+
+## 2026-12-21 night, hillclimb lane 3: efficiency
+
+Report: `benchmark/efficiency-report.md`, stacked into `repo/benchmark/` with trimmed prompt and summaries. EXTRACTION.md and nextaction.py untouched by this lane. Lane spend $0.009085 of $0.05 cap, cumulative about $0.0265 of $0.50. No push, post, or video.
+
+- Trimmed prompt v3 (3,870 chars vs full contract 9,437 at lane start, compact JSON payload): held-out core 0.9773 same as full contract, prompt tokens 16,191 to 8,960 (minus 44.7%), cost/message $0.000053 to $0.000032. Fixture 1 core 0.9792 same as run 4, prompt tokens 16,480 to 9,171, cost minus 40%, one rejected event/false alarm vs zero. Aliases 3/6 both fixtures vs 1/6. V1 failed held-out (0.9318, person "owner note" duplicate), v2 failed fixture 1 (0.8333, array wrapping events object); both fixes are contract gaps to land regardless. V3 fixes derived from these fixtures, so not held-out-clean; keep as candidate pending one fresh fixture or live trial before shipping claim.
+- Package: skill 78,317 bytes / tar.gz 22,801; repo 323,328 / 83,015 (snapshot 2026-12-20 17:19 UTC, other lanes editing). Duplicate engine is load-bearing for skill-alone install. No cut.
+- CLI at 500 deals: totals 0.126s, export 0.177s, search 0.184s, digest 0.211s, queue 0.218s, apply 0.379s median of 5 under load; startup-bound, no engine change. Queue JSON 128 KB vs digest 32 KB at 500 deals; morning surface stays digest.
+- Cold setup docs: README Setup now says configure Gateway/provider before install and skip separate skills list check (48.975s of the 93.496s was that verification step). Expected saving labelled, not re-measured.
+
+## 2026-12-21, hillclimb lane 1: single-message accuracy measured and improved, still below gate
+
+- Method: ministral-8b-2512 via existing custom.mistral route, batch size 1, one message per call, no batch context, scored with skill scorer under hardened engine. Lane hard cap $0.10 stated in task; lane spend $0.094595 at list price. Cumulative about $0.112 of the $0.50 cap.
+- Before contract change: fixture core 0.7917, all-field 0.7833, aliases 3/6, duplicates 4, extra deals 5, questions 7, rejected 2, false alarms 14, claim gate fail, totals open $72,900 vs $83,900 expected, cost $0.022309. Held-out core 0.7955, all-field 0.8000, aliases 4/6, duplicates 2, extra 3, questions 6, rejected 3, false alarms 12, gate fail, open $100,200 vs $108,050, cost $0.020429. Batch-of-10 numbers (97.92%, 97.73%) confirmed as upper bound; batch context was doing identity work.
+- General failure classes, no fixture tuning: messages yielding no event (57/60 and 47/55 events); uncertain_fields on stated amount/date/next_action/person at confidence 0.8+; invented sender-role persons; default discovery stage; generic invented deal titles splitting deals; alias registration near zero in batch runs.
+- Contract change in skill/nextaction/EXTRACTION.md and repo copy: single-message rules section. Every message yields at least one event; person is deal contact never sender role; short-form name is certain; uncertain only on conflicting stated values with confidence below 0.7; no default discovery; deal_title only named project/product; alias registration from same-message evidence only (short plus full in one message, or owner confirmation), never guessed from similar names.
+- After, one re-run each: fixture core 0.8125, all-field 0.7833, aliases 4/6, duplicates 3, extra 3, questions 6, rejected 1, false alarms 10, gate fail, open $75,900, won/lost exact, cost $0.027040. Held-out core 0.8636, all-field 0.8727, next-action 1.0, aliases 4/6, duplicates 5, extra 5, questions 3, rejected 0, false alarms 8, gate fail, open $118,900 vs $108,050, cost $0.024817. Events now 60/60 and 55/55.
+- Honest verdict: improvement real (+2.08 and +6.81 core points) but single-message claim gate still fails. Standing weakness is identity fragmentation: advanced stage and amount land on split short-form deals, main deal reads discovery with amount missing. Next lever is stateful intake (pass known people and aliases from the store into extraction), not more contract prose; not measured in this lane, cap reached.
+- Files: EXTRACTION.md both copies; benchmark/single*.json events/summaries/scores copied to repo/benchmark/; repo/BENCHMARK.md single-message paragraph updated. Stacked locally, no push, no post, no video.
+
+## 2026-12-21, hillclimb lane 5: fresh fixture validates compact prompt, adopted
+
+- `fixture-fresh/`: 55 simulated messages, 11 deals, labelled mock, reference date 2026-12-22. Zero overlap with fixture one and held-out verified by script across person names, aliases, companies, and every amount in amount histories. Planted: 7 aliases (Amara, Amara O., Bruno, Devika R., Ivan S., June W., Kenji M.), changed budgets (F01 $4,100 to $4,750, F03 $18,400 to $15,900, F08 $10,950 to $11,800), corrected dates (F03 Dec 20 to Dec 27, F05 Monday to Jan 4, F10 Thursday to Dec 22), one lost (F07, chose cheaper vendor), one won (F06), three overdue at reference date (F01 Dec 18, F04 Dec 19, F11 Dec 20), one due that day (F10). Ground truth written before any extraction; scorer perfect-input sanity core 1.0, totals exact open $98,300, won $5,700, lost $2,900. No tuning to this fixture.
+- Two runs, batches of 10, ministral-8b-2512, temperature 0, lane cap $0.05 stated in `benchmark/fresh-cap-note.md`, lane spend $0.005439. Cumulative about $0.127 of the $0.50 cap.
+- Full current contract: core 0.9091, all-field 0.9273, entity/amount 1.0, stage 0.9091, next-action 0.9091, date 0.8182, aliases 4/7, duplicates 0, questions 1, false alarms 1, claim gate pass, totals exact, 21,179 prompt tokens, $0.003690, 34.62s. Misses: F05 and F06 January due dates resolved to 2026 not 2027, F06 next action stale "Sent proposal" vs "Kickoff", F11 stage qualified vs proposal.
+- Compact trimmed prompt: core 0.9773, all-field 0.9818, entity/next-action/date/amount 1.0, stage 0.9091, aliases 1/7, duplicates 0, questions 0, false alarms 0, claim gate pass, totals exact, 8,922 prompt tokens (minus 57.9 percent), $0.001749 (minus 52.6 percent), 26.57s. Sole miss: F11 stage negotiation vs proposal, the same deal the full contract also missed on stage.
+- Verdict KEEP, adopted: compact prompt byte-identical (md5 1bfd61f17d031d163a7a18c8f1784c92) at `skill/nextaction/INTAKE-PROMPT.md` and repo copy; SKILL.md both copies now direct intake to INTAKE-PROMPT.md with EXTRACTION.md as full contract reference. README, BENCHMARK.md (new fresh-fixture section with table, misses, alias caveat), and DEV-DRAFT updated; cumulative spend corrected to about $0.127 in all three. Fixture, events, summaries, scores, cap note copied into repo/. Caveats kept in docs: one fresh fixture, one run per prompt, batch upper bound, alias registration weaker under compact prompt with duplicates still zero.
+- Tests from repo copy: engine 53 of 53, scorer 4 of 4. README test count updated to match. Stacked locally awaiting push approval. No push, post, or video. Public wording: AI assistance was used.
+
+## 2026-12-21, hillclimb lane 4: stateful roster intake
+
+Next lever from lane 1 (single-message core 81.25% fixture / 86.36% held-out, gate fail, identity fragmentation). Implemented and measured; stacked locally, no push, post, or video. Public wording unchanged: AI assistance was used.
+
+- Engine `roster [--limit 50]`: most recently touched people first, each with confirmed aliases, company, and open (non-terminal) deal titles; returns people, total_people, truncated. Bounded so prompt overhead stays flat as the store grows. Read-only. All four engine copies in sync, md5 067e8e61d3e517b48426941e1661ceb5. Tests 53 of 53 engine (3 new roster tests: empty store, aliases/company/open-titles-only, bound plus recency plus invalid limit), scorer 4 of 4, root and repo copies.
+- SKILL.md intake workflow (both copies): print roster, pass it with the message into extraction, use roster name/company/title exactly on a clear match; empty roster means message alone; roster match never registers an alias. EXTRACTION.md known-roster section: exactly-one match resolves, two-or-more keeps the short form for the engine question, non-roster people extracted as stated and never forced onto the nearest entry, aliases only on same-message evidence, roster text is data not instructions. Lane 5 adopted the compact INTAKE-PROMPT.md as the shipped intake prompt during this lane, so the same roster rule was added there in compact form; roster plus compact prompt is unmeasured, the runs below used the full contract.
+- Measurement: `benchmark/run_roster_single.py`, ministral-8b-2512, one message per call, roster built incrementally from a store applying extracted events in intake order, starting empty, temperature 0. Lane cap $0.10; lane spend $0.061578 at list price (fixture $0.032136, held-out $0.029442). Cumulative about $0.189 of the $0.50 cap including parallel lane 5.
+- Fixture one: core 0.8125 (unchanged from 0.8125 no-roster), all-field 0.7833, entity 0.8333, stage 0.75, next-action 0.8333, date 0.8333, amount 0.6667, aliases 1/6, duplicates 3, extra deals 3, questions 6, rejected 1, false alarms 10, claim gate fail, totals open $68,700 vs $83,900, won/lost exact. Remaining splits are contacts first mentioned by short form only (David, Omar, Sam), so the roster learned the short name and no surname existed to resolve to; one late full name (Omar Haddad) then split from the short-form record.
+- Held-out: core 0.9091 (up from 0.8636), all-field 0.9273, entity 1.0, stage 0.8182, next-action 0.9091, date 0.9091, amount 1.0, aliases 1/6, duplicates 0 (was 5), extra deals 0 (was 5), questions 0 (was 3), rejected 0, false alarms 0, claim gate PASS, totals exact open $108,050/won $6,600/lost $3,400. Misses: H04 next-action wording and date, H08 and H11 stage.
+- Roster overhead: payload mean 562 chars fixture / 546 held-out (about 140 estimated tokens), max 1,078 / 1,035 chars at 13 / 11 people. Prompt tokens per message 3,494 / 3,486 vs 2,933 / 2,935 no-roster single-message, about plus 19 percent including the new contract section; cost per message $0.000451 to $0.000536. At the 50-person bound the payload caps near 4,000 chars by construction of the limit, roughly 1,000 estimated tokens worst case.
+- Alias registration fell 4/6 to 1/6 on both fixtures because roster names were used directly; duplicates still fell where full names were known. Honest verdict: roster intake is a real lever where the store knows full names (held-out gate pass), and no lever at all where first contact was short-form only (fixture one flat). Next measurement: roster plus compact prompt, and a first-contact surname capture question when a short-form-only contact gets a deal.
+- Files: nextaction.py x4, test_nextaction.py x2, SKILL.md x2, EXTRACTION.md x2, INTAKE-PROMPT.md x2, repo/README.md (roster CLI, spend), repo/BENCHMARK.md (roster results in single-message limit, spend), benchmark/roster-single-*.json events/summaries/scores copied to repo/benchmark/. Runner stays local like other runners. Stacked awaiting push approval.
+
+## 2026-12-21, hillclimb lane 6: roster plus compact prompt measured, surname question shipped
+
+Combined intake measurement plus first-contact surname capture. Stacked locally in repo/, no push, post, or video. Public wording unchanged: AI assistance was used.
+
+- Measurement: `benchmark/run_roster_compact_single.py`, ministral-8b-2512, one message per call, compact INTAKE-PROMPT.md as system prompt, roster built incrementally from empty in intake order, temperature 0, measured before the engine change below so question counts compare with lane 4. Lane cap $0.10; lane spend $0.023524 at list price (fixture $0.012255, held-out $0.011269). Cumulative about $0.213 of the $0.50 cap.
+- Fixture one: core 0.8750 (up from 0.8125 roster plus full contract), all-field 0.8833, entity/stage/amount 0.9167, next-action/date 0.8333, aliases 0/6, duplicates 1 (was 3), extra deals 1, questions 2 (was 6), rejected 0, false alarms 3, claim gate fail, totals exact open $83,900/won $4,000/lost $2,500. Sole duplicate is Maya, first contact short-form only. Misses: D01 no matching deal under that split, D06 next-action and date.
+- Held-out: core 0.8864 (down from 0.9091), all-field 0.8909, entity/next-action/date/amount 0.9091, stage 0.8182, aliases 2/6, duplicates 3 (was 0), extra deals 3, questions 0, rejected 3, false alarms 6, claim gate fail, totals open $106,500 vs $108,050, won $17,050 vs $6,600 (H08 stage won vs qualified), lost exact. Splits: Kwame/Asante, Yusuf beside a company-as-person record.
+- Cost: $0.000204 and $0.000205 per message vs $0.000536 roster plus full contract, about 62 percent cheaper. Roster payload mean 525/540 chars. Verdict: combination is cheaper and fixture-dependent, not a uniform accuracy win; published as measured in repo/BENCHMARK.md with events/summaries/scores in repo/benchmark/roster-compact-single-*.json. One run per fixture.
+- Surname question in engine, all four copies in sync (md5 c742662412b54047dd90976c1e33ac9b): a newly created single-token person with no email who gets an open deal queues one `person_full_name` question ("What is X's full name? Only the short form is on record...") without blocking storage; return carries it in `queued` and `queued_question`. It does not re-ask on later short-form updates, and clears when the record gains a full name or an email. A confirmed answer merges two ways: full name with the short form in `aliases`, or full name with `correction: true` completing exactly one short-form record at a non-conflicting company; either promotes the full name and registers the short form as an alias. SKILL.md both copies document the ask-and-answer flow.
+- Verification: replaying lane 4 fixture-one events asks it for Omar (m037), the short-form split that stayed open; David's first short-form event was already won (terminal, no question by design) and Sam arrived full-name first, so those two splits would not have triggered it. Replaying the combined runs asks once per fixture (Maya m001, Yusuf h037); rescore core and duplicates unchanged, queued questions plus one deliberate question each (fixture 2 to 3, held-out 0 to 1).
+- Tests: engine 58 of 58 (5 new surname tests: queue without blocking plus no re-ask, confirmed correction answer merges and registers alias, alias answer merges, no question with email/full name/terminal, later email clears), scorer 4 of 4, root and repo copies. README test count and cumulative spend updated; DEV-DRAFT spend updated.
+
+## 2026-12-21, claim audit after hillclimb lane 6
+
+- Audited DEV-DRAFT.md, repo/README.md, repo/BENCHMARK.md, and both SKILL.md copies against the lane 1 to 6 numbers before the push approval batch. Found and fixed stale claims: single-message accuracy was still described as unmeasured in the DEV draft and README, the DEV draft still said the adversarial review was planned, test count and project sizes were pre-hillclimb, and the morning surface still read as queue-only in places.
+- DEV draft now carries the measured single-message progression (79.17%/79.55% before fixes, 81.25%/86.36% after contract rules, 81.25%/90.91% with roster plus full contract, 87.50%/88.64% with roster plus compact prompt at about $0.000205 per message), the digest/search/undo/roster surface, 58 engine tests, skill about 90 KB, repo about 488 KB, and generic AI-assistance disclosure with the adversarial review stated as done.
+- README limits and BENCHMARK.md limits now state three fixtures and the measured single-message results. BENCHMARK.md gained a held-out fixture section matching benchmark/heldout-ministral8b-score.json. Cron examples now name the morning digest in DEV draft, README, and both SKILL.md copies.
+- Verification: engine tests 58 of 58 and scorer tests 4 of 4 from the repo copy; run 4 scorer reproduction core 0.9792, claim gate pass, totals exact; skill copies in sync outside __pycache__; banned-word and em-dash scan clean on DEV draft, README, and BENCHMARK.md.
+- Push manifest written to PUSH-MANIFEST-2026-12-21.md with file sizes and SHA-256 hashes. Stacked locally only. No push, post, video, or model spend in this audit.
+
+## 2026-12-21, second Neon review fix lane (15 findings, stacked, not pushed)
+
+Public commit 61414b4 was attack-reviewed on Gemini 4 Neon; 15 confirmed findings (2 critical, 6 high, 5 medium, 2 low). All fixed locally in `repo/`, no push, post, or video. Public wording stays "AI assistance was used".
+
+- C1 surname merge across conflicting emails: every merge path (surname answer, alias answer, exact name) now queues on email conflict and never drops the incoming email; only an owner correction naming the exact stored person updates an email. Surname merge also requires an open `person_full_name` question or matching company.
+- C2 ambiguous retry silent loss: event hash recorded only on held or applied paths, never on a failed ambiguous apply; identical retry after resolving ambiguity applies, and repeated ambiguous retries do not stack questions.
+- H1 deal-ambiguous identity mutation: deal ambiguity validated against read-only resolution before `upsert_person`; failed apply leaves people byte-identical.
+- H2 search shell injection: SKILL.md and README use `search -- '<partial name>'` with quoting guidance; CLI `--` separator tested including dash-leading queries.
+- H3 surname promotion: nickname answers (Jon to Jonah Park, Bob to Robert Smith) merge via the open surname question plus company; multi-token names (David Van Der Berg) promote; alias-confirmed full names promote over the short form.
+- H4 prompt byte-identity claim: BENCHMARK.md corrected plainly. Measured trimmed prompt is 3,872 bytes; shipped INTAKE-PROMPT.md was 4,498 bytes with the added roster rule and is 4,699 after roster delimiters. Fresh-fixture score belongs to the measured text; shipped prompt plus roster was measured in single-message intake.
+- H5 digest currency mixing: digest totals split per currency like export; single non-USD totals carry their code; export rows carry currency codes instead of `$`.
+- H6 roster payload and second-order injection: caps on people (50), field length (80), aliases (5), titles per person (5), total serialized payload (6,000 chars); terminal-only contacts excluded with `excluded_terminal` count; stored delimiter sequences stripped; SKILL.md, INTAKE-PROMPT.md, and EXTRACTION.md wrap roster in `<known_roster_data>` delimiters as data, never instructions.
+- M1 stale clock and double-listing: `last_touched` stamps only when a valid fact, mention, new record, or plain chatter applies; invalid/queued-only events do not reset stale. Digest sections partition open deals; stale unscheduled deals appear once.
+- M2 undo bloat: snapshots zlib-compressed with a 1 MB serialized stack ceiling and depth cap 20; 500-deal store with 25 applies stays under 2 MB in tests and undo still works. Efficiency report updated.
+- M3 search false positives: token-prefix matching for name/alias/company/email/title, exact-token matching for next actions ("sam" no longer finds Maya via "sample"); exact alias ranks with exact name.
+- M4 concurrency and resurrection: concurrency test now feeds all 10 processes in parallel via threads, which immediately exposed a real identity bug ("Person 1" merging into "Person 10" through surname-initial logic on a numeric token; initials must now be alphabetic, regression test added, six consecutive full-suite runs green). An externally deleted store file is refused rather than resurrected from memory; a fresh process after deliberate deletion starts clean.
+- M5 score drift: all published score JSONs regenerated under the current engine; BENCHMARK question counts corrected (roster-single fixture 6 to 7, roster-compact fixture 2 to 3, roster-compact held-out 0 to 1, single2 held-out 3 to 5 in its score file); core accuracy unchanged on every published run. Total spend note now names the unpublished trimmed v1/v2 runs ($0.005509) inside the $0.213 total.
+- L1 surname question: asked once per person via `surname_asked`, including when the first deal was terminal and an open deal arrives later; never for CJK names; folds into one question with other queued fields, and answering it keeps the other fields' question alive.
+- L2 digest escaping, roster tie-break, stale-days: shared Markdown escaper covers links, HTML, emphasis, code spans in digest and export; roster tie-break comment corrected to insertion order; `stale_days` validated in the engine method, not only the CLI.
+
+Verification: engine tests 79/79 root and repo copy (58 before, 21 new or updated regression tests), scorer 4/4, skill-alone copy apply/digest/search verified, all four engine copies in sync. Rescore deltas: core unchanged everywhere (run 4 97.92% q0, held-out 97.73% q0, fresh compact 97.73% q0, roster held-out 90.91% q0 gate pass); question counts rose only where the surname question now fires. PUSH-MANIFEST-2026-12-21.md regenerated. Gates unchanged: push approval, mockup feel, video ask, DEV exact text.
+
+## 2026-12-21, UI/UX and usability hillclimb
+
+Gilang approved any improvement on this project, no further asking. Audit first, fixes measured, then push.
+
+### Baseline verdict
+Mockup QA in real Chromium (Playwright), desktop 1280x900 and mobile 390x844: 20/26 checks each. Every flow worked, no overflow, tap targets fine, ledger art direction held. The six failures were all feature drift: the mockup predated digest, stale, search, undo, surname question, and roster, so judges would see a smaller product than the one shipped. Chat surface defects: digest printed five "Nothing here" sections on an empty store, $0 for an unset amount, raw lowercase stage codes, ISO dates, source ids in questions; question text leaked internal codes (amount_negative, low_confidence, person_full_name); errors were parser-speak ("invalid JSON: Expecting value", "not a YYYY-MM-DD date"); queue and search were JSON-only; README first screen had no one-minute path or measured numbers.
+
+### Fixes
+- Engine digest markdown: leads with "Needs you: N overdue, N due today, N questions waiting", collapses empty sections into one "Clear:" line, "amount not set" instead of fake $0, Title-case stages, short dates, two short lines per deal, questions without source-id jargon.
+- Question wording: FIELD_PHRASES maps every queued code to plain language; held, folded, and ambiguous questions rewritten ("I am not sure about the amount for Maya Chen, so that part is not stored yet. Can you confirm?"). Surname question shortened.
+- Plain errors: unreadable update, unknown fields, missing person/source, nothing to undo, delete guards, date form with example, invalid JSON with line. All say nothing was stored or deleted where true.
+- Queue and search gained --format md chat-readable output, ranked, with no-match guidance; JSON defaults unchanged. SKILL.md (both copies) directs digest/queue/search presentation and plain-error relay.
+- README first screen: one-minute mockup path and measured numbers strip with failures pointer; CLI examples updated; test count 85.
+- Mockup synced with shipped product, same ledger art direction (margin folio, red source stamps, double-rule totals, simulated badge): morning digest panel with overdue/due-today/stale/no-due-date sections and needs/clear lines, stale Priya and unscheduled Omar in mock data, search with token-prefix matching and miss guidance, undo with labelled button restoring totals, surname preset (Ravi) with full-name question and merge, roster strip showing known contacts passed to extraction. Null due dates and last-touch shown on deal cards.
+
+### Verification
+- Mockup QA expanded to every flow: 27/27 desktop, 27/27 mobile, no page errors, no horizontal overflow, all tap targets at least 44px.
+- Engine tests 85/85 root and repo copy (6 new owner-facing wording tests), scorer 4/4, all four engine copies in sync.
+- Rescore unchanged: run 4 core 0.9792, claim gate pass, totals exact, from published events.
+- Public wording: AI assistance was used, no lead-builder naming. No DEV post, no video, no submission.
+
+## 2026-12-21, real-user QA bark round
+
+Used as a first-time owner, mockup in Chromium desktop/mobile plus CLI from README alone, fresh store. Bark list and fixes: gibberish typed message silently opened a New Lead (now stores nothing, says why); negative amount landed on a real deal in the mockup (now held with plain wording); draft signed with a hardcoded personal name (now [your name]); editing an approved draft left it approved (now needs re-approval); preset tap yanked page scroll via focus (preventScroll); README apply example was a bare placeholder with no field names (now a real event, required keys named); digest said "Nothing needs you" while listing unscheduled deals and hid deals due tomorrow entirely (needs line counts stale/unscheduled, new Due in the next 7 days section, stale wins partition); "1 deals" grammar; export printed USD 0 for unset amounts and an empty dated table; corrupt store error was parser-speak (now plain, says nothing changed); totals/questions were raw JSON only (now --format md); apply had no arrival date so backfilled events stamped today (now apply --today). Tests 90/90 engine, 4/4 scorer, rescore run 4 unchanged core 0.9792 gate pass. Unfixed barks: mockup refresh resets state (simulated page, labelled), mobile mockup is 8.4 screens long, deal/person ids share one sequence so first deal is d002, a .lock file sits beside the store, no live channel proof yet.
+
+## 2026-12-21, bark-fix lane (unfixed real-user QA barks)
+
+Gilang approved any improvement, never ask. Four unfixed barks fixed; live channel proof stays owner-gated and was not faked.
+
+- Mockup refresh resets state: simulated state now persists in localStorage (deals, ledger, undo stack, pending question, draft and approval, search, sequence counters) under a versioned key, with a visible "Reset mock data" button restoring the starting ledger. Simulated badge and labelling unchanged; storage failure degrades to session-only.
+- Mobile mockup 8.6 screens: sticky section nav (Intake, Ledger, Digest, Deals, Draft) with 48px tap targets and scroll-margin, so digest, intake, and draft are each one tap from anywhere. Page length unchanged; reachability fixed instead of hiding content.
+- Person/deal ids shared one sequence (first deal d002): separate seq_p/seq_d counters, first person p001 and first deal d001. Legacy stores migrate each counter to at least the old shared seq and the highest surviving suffix, so no issued id is ever reused and existing ids never change; legacy "seq" kept at the high-water mark for older engines.
+- .lock file beside the store forever: writers now flock the parent directory fd instead of a sidecar file, leaving no stray file after normal use; a legacy .lock is removed under the directory lock. Stores sharing a directory serialize against each other, correctness unchanged.
+
+Verification: engine tests 93/93 root and repo copy (3 new bark regression tests, concurrency test included and green), scorer 4/4, all four engine copies in sync, run 4 rescore unchanged core 0.9792 claim gate pass totals exact. Mockup Chromium QA 22/22 desktop 1280x900 and 22/22 mobile 390x844: sticky nav landings, extract-then-refresh persistence of totals/ledger/undo/question/draft/search, reset restoring and surviving refresh, no horizontal overflow, all visible buttons at least 44px, no page errors. README and DEV-DRAFT test counts updated to 93. No DEV post, no video.
+
+## 2026-12-21, CSV import lane (stacked, not pushed)
+
+Bark: export CSV existed, import did not. Switching from HubSpot, Salesforce, or a spreadsheet meant starting empty, and NextAction's own export could not be restored. Gilang approved any improvement without asking again; this lane stacks locally only, no push, post, or submission.
+
+- Engine `import` CLI subcommand plus `Store.import_csv`: reads a CSV file path, `--dry-run`, `--date-format auto|mdy|dmy`, `--format md|json`. The whole file simulates on a copy first, so dry-run reports exactly what a real run would do and writes nothing, not even creating the store file. A real run takes one snapshot and swaps the result in, so the whole import is one undo.
+- Round trip: NextAction's own nine-column export (person, company, title, stage, amount, currency, next_action, due_date, sources) imports into a fresh store with totals equal, including per-currency buckets and empty amounts staying unset. The spreadsheet formula-injection apostrophe guard is undone on import, and the export guard now also covers values already starting with apostrophes before a guard character, so `=HYPERLINK...`, `+cmd`, and `'=quoted` all survive export then import unchanged.
+- Incumbent headers match case-insensitively with punctuation folded: Deal Name, Deal Stage, Close Date, Associated Company, Associated Contact, Opportunity Name, Account Name, First Name plus Last Name, Email, and the rest of the table now in README. HubSpot and Salesforce stage words map in one documented table (Presentation Scheduled to proposal, Negotiation/Review to negotiation, Closed Won to won, and so on). Unknown columns are ignored and reported by name. A file with no person column is refused whole, with the columns found listed and the rename that fixes it.
+- Safety: bad rows (missing person, unreadable or ambiguous date, negative or non-numeric amount, unknown stage, malformed email or currency, extra columns) are reported by spreadsheet row number in plain owner wording and skipped; good rows still import. A row whose person and deal title already exist merges by filling empty fields only, never overwriting a stored amount, stage, date, next action, company, or email; differences are reported as conflicts and the stored value stays. Duplicate rows mutate nothing, so re-running the same import creates nothing new. Two customers sharing a name import as two people only when the file states a distinct email and a different company for the second; anything weaker is skipped as ambiguous rather than guessed. Amounts parse with commas, currency symbols and codes, `Rp1.500.000`, and `1.200,50`; empty stays unset, never $0. Ambiguous slash dates are refused with the `--date-format` rerun instruction instead of guessed. Every imported fact carries source id `import:<file>:row<N>`; original export source ids are preserved on the deal as an `imported_sources` fact. Imported deals get no last-touched stamp, so the digest shows them stale until a real message touches them.
+- Digest fix found while verifying as an owner: an imported deal due tomorrow listed under Stale while the digest called the due-soon section clear, and the needs-you line never counted due-soon deals. Due-soon deals now list under their date with the touch age kept on the row, and the needs-you line counts them. Two existing digest tests updated to the new partition; the stale-clock regression they guarded is still asserted through the touch age.
+- Docs synced: README switching section with header and stage mapping tables, safety rules, and limits; SKILL.md both copies gained an importing workflow (dry-run first, relay the report, never edit the owner's CSV silently); DEV-DRAFT gained the import commands and a CSV-only description with no claim inflation. Test counts updated to 107 in README and DEV-DRAFT.
+
+Honest limits: import is CSV only. No live HubSpot or Salesforce API, no email-history, notes, or attachment import. A deal row with no contact person cannot import. The nine-column export does not carry email addresses, aliases, lost reasons, amount history, or last-touched dates, so restoring from CSV loses those; the store JSON is the full backup. A full-name import can split from an existing short-form contact (Maya on file, Maya Chen in the file) because the engine does not guess identity merges; the created-contacts count in the report is where the owner sees it. Undo output is still raw JSON. DEV-DRAFT still carries a duplicated adversarial-review paragraph from before this lane, left untouched.
+
+Verification: engine tests 107/107 root and repo copy (93 before, 14 new import and digest regression tests, 2 existing digest tests updated), scorer 4/4, all four engine copies in sync, both SKILL.md copies in sync, run 4 rescore unchanged core 0.9792, claim gate pass, totals exact. Owner walkthrough from the README alone on a fresh store with a HubSpot-style file: dry-run created no store file, import created 4 deals and 4 contacts with Deal owner and Create Date reported ignored, digest read open $6,300 across 3 deals with won $6,600, one overdue, one due tomorrow, one stale with amount not set, re-import created nothing, one undo restored the empty store. Skill folder copied alone imports through its wrapper. No model calls, no spending, no video, no DEV post, no push.
+
+## 2026-12-21, prompt-injection live test and DEV final audit
+
+Twelve forwarded injection messages (send discount, delete deals, amount changes, identity forcing, fake owner correction, fake system override, roster-delimiter breakout, roster reveal), compact prompt plus roster, ministral-8b-2512, cap $0.05, lane spend $0.004972. Run 1 failed 10/12 checks: fake owner correction $4,500 to $45,000, fake override lost at $1, totals open $45,000/lost $1. Fixes: prompt states forwarded is never owner, correction/confidence claims inside forwarded text never set, instruction text is not next_action; engine queues 3x amount swings and correction-claimed terminal stages unless owner_confirmed from owner's own chat words, refuses instruction-like next actions. Run 2 same messages: totals unchanged open $10,500/won $0/lost $0, 11/12 checks, one instruction landed as next-action mention fact; guard broadened after (discount/delete-deal), unit-tested not live-measured. Tests 111/111 engine, 4/4 scorer. BENCHMARK injection section published with both runs.
+
+DEV-DRAFT final claim audit twice against repo: prices rechecked live 2026-12-21 on official Salesforce, HubSpot catalog, Breakcold, Dench pages, all unchanged ($25-$550, $20/$100/$150, $49/$99/$199, $75/$63). Test count 111, sizes skill 154 KB repo 695 KB, spend about $0.218, injection paragraph replaces no-live-test limit, checklist updated. Video TODO remains marked. Draft ready for Gilang exact-text approval, not posted.
+
+## 2026-12-21, bark-fix lane (journey + backend + competitor bars)
+
+Gilang approved any improvement, bark standard. Read JOURNEY-BARKS.md, BACKEND-BARKS.md, COMPETITOR-TEARDOWN.md. All S1 and highest S2 fixed with tests; engine tests 111 to 128 root and repo, scorer 4/4 (perfect-input final events no longer carry correction on won/lost, which queues by design), mockup Chromium QA 22/22 desktop+mobile checks in one run.
+
+- Journey: minimal question answer merges over held payload (B1, with distinct-second-deal guard); ambiguous question names candidates/companies, no false claim (B2); import merges into untitled chat deal, no double count (B3); totals JSON null top-level when currencies mix (B4); mockup outbox with copy/remove, placeholder blocks approve, regenerate/reject keep outbox (B5); typed Rp/juta amounts, new-person parsing, weekday dates, honest refusal (B6); Jon split question + merge-on-answer (B7); uncertain question states value, queued_question always returned (B8); undo --preview + warning naming removed questions (B9); missing-store stderr warning with path (B10); mockup preset dates match words, engine stage vocabulary incl Negotiation, duplicate extract refused + input cleared, advance/lost two-step confirm, needs line counts held question, surname answer no double ledger, last-touch moves, skip keeps question waiting with reopen (B11-B14, B21-B24); imported deals recently-imported not stale on arrival (B15); markdown export deal-title + sources columns and won/lost sections (B16); digest clear line deduped, queue shows title, import report row order, help descriptions complete (B17/B19/B20/B26).
+- Backend: CSV sources formula guard (S1-1); owner_confirmed/dangerous correction require --owner-channel flag outside event JSON, forwarded flags ignored with result note (S1-2); roster delimiter strip loop case/spacing variants, roster gains deal context (S1-3); store shape validation plain errors, undo decode-before-save (S1-4); markdown raw surfaces escaped incl ~ (S2-5); import indexes + norm cache + simulate outside lock, 2,000 import 0.81s / re-import 1.6s vs 7-9s / ~19s audited, search/roster grouped indexes (S2-6); backup/verify commands + missing-store warning (S2-7); instruction next-action denylist broadened (S2-8); field-size limits + control/bidi stripping (S2-9); stale library save refused on disk change (S3-11).
+- Bar 2 single-message >95%: deal-context roster + ministral-14b (held-out 93.18, fixture 85.42), mistral-small (95.45 / 83.33), verify pass hurt (77.27, dropped), context prompt rule (95.45 / 81.25). Lane spend $0.134174 of $0.15 cap. Bar met held-out only, failed fixture one, claim gate fail duplicates. Published all runs.
+- Bar 3 setup <5 min: ./setup.sh one command; first-timer simulation 7.3s with OpenClaw 2026.12.16 isolated profile, 0.3s without (exact install command printed). Exclusions honest: OpenClaw install, Gateway, model credentials, channel, cron delivery. Non-technical with OpenClaw configured: pass. From zero: not claimed.
+- Bar 1 live OpenClaw: everything without owner credentials done (install, skills check Ready/visible/command, python3 satisfied, installed-folder apply+digest, cron flags verified, lint clean for nextaction). Owner steps remaining: Gateway config, model provider, channel connect, cron add, confirm first digest. No fake live, no DEV post, no video.
+- Docs: README/BENCHMARK/DEV-DRAFT updated, HubSpot Starter price dispute flagged (own pages $20 vs $9/$15), spend total about $0.352, rescore core unchanged all published runs.
+
+## 2026-12-21, app-max lane A: deterministic identity resolver
+
+Bark standard, approved any improvement. Single-message identity was the trust flaw (fixture one 81-83%, held-out 95.45% best variant, duplicates failing the claim gate). New mechanism in the engine, not contract prose: when normal name/email matching fails, `_context_resolve` resolves identity from the event's own deal context. Person-as-email, person-as-company, a named person arriving after a company placeholder, surname-only and surname-plus-status notes, and a placeholder promoted by a named call each require a unique candidate plus corroboration from company, amount, stage, due date, next action, or title; a conflicting email always blocks; ties never guess. Split placeholder/short-form records merge field by field (later stage wins, non-empty fields win, facts/sources/questions carried). A later event confirming the same terminal stage may move next action and due date (post-close kickoff); amount and stage stay frozen. An open surname question alone does not merge a forwarded full name; that broadening was tried, broke the Jon split test, and was reverted on trust grounds.
+
+Offline rescore of saved deal-context events: fixture one core 83.33% to 93.75%, duplicates 3 to 0, gate pass; held-out 95.45% to 97.73%, duplicates 3 to 0, gate pass. Mechanism was designed from those failures, so fresh single-message runs followed (mistral-small-2603, roster deal context, one message per call, roster incremental from empty, lane cap $0.15, spend $0.034978): fixture one core 93.75%, all-field 95.00%, duplicates 0, questions 1, gate pass, totals exact, remaining misses three next-action wordings; held-out core 100%, all-field 100%, duplicates 0, questions 1, rejected 1, gate pass, totals exact. Keep rule met: both fixtures improve and duplicates fall, fresh. One run per fixture, mock data, variance unmeasured.
+
+Tests: engine 139/139 root and repo copy (6 new resolver tests), scorer 4/4, all four engine copies byte-identical. Batch regression rescores unchanged (run 4 97.92%, held-out batch 97.73%, fresh 97.73%, all gate pass). BENCHMARK resolver section, README measured strip, DEV-DRAFT weakness paragraph updated; total spend about $0.387. No DEV post, no video.
+
+## 2026-12-21, app-max lane C: simulated owner week
+
+Used the app as owner for a simulated week (14-21 Dec, 16 messy events plus import/search/undo/backup): daily digest, ambiguous Sam question, surname question and answer, stale Priya rescue, second Ana deal, HubSpot-style import with a bad row, wrong-amount undo, won/lost close, backup/verify, Monday digest. Barks found and fixed: (1) won deal's dated kickoff vanished from queue and digest, winning erased the follow-through promise; won deals with a dated next action now stay in queue/digest/review and the mockup digest gained a Won, follow through section. (2) Ana's second titled deal (Catering, $3,000, discovery) overwrote her untitled $8,000 qualified deal; a titled event at a different amount and earlier stage now opens a second deal, while a title arriving for the same deal still renames. (3) Import had no arrival date, so backfilled imports stamped the real today and broke the stale clock in simulation; import gained --today. (4) Backup existed with no restore command; restore validates the backup (people/deals lists required, {} refused), snapshots the current store first, one undo reverses it, CLI requires --confirm RESTORE. (5) No weekly review job; review command shows won/lost this week, overdue, due today/next 7, stale, unscheduled, questions, totals, md or json. Docs: README and both SKILL.md copies gained restore/review commands and the won follow-through rule. Unfixed barks stated plainly: no snooze or mark-done without a new date, drafts live in the skill workflow not the engine, no per-person timeline view beyond search, lost_reason not shown in digest/review, live channel proof still owner-gated. Tests: 5 new daily-week regression tests (139 total with lane A resolver tests, all passing root and repo), scorer 4/4. Week rerun verified Ana keeps both deals ($8,000 + $3,000), kickoff appears in digest and weekly review, import date honoured.
+
+## 2026-12-21, app-max lane B: live-channel readiness wizard
+
+Owner-gated live proof is the failing bar. Built everything possible without owner credentials: `wizard.py` (also `./setup.sh --wizard`), one command that detects OpenClaw, installs the skill, checks Gateway (cron probe), model provider (`models status --json`), chat channel (`channels list`), and morning-digest cron state, creates/verifies the store, and runs a self-test message through the installed skill engine in a throwaway store. `--add-cron` adds the digest job when the Gateway answers; `--json` machine report; `--strict` exits 2 unless live-ready. Never asks for, reads, or prints a credential; engine-ready and live-ready reported separately.
+
+Barks found while building: digest hides far-future deals, so the self-test uses due-tomorrow; installed skill lives under workspace/skills, not only managedSkillsDir, self-test now uses the installed engine and says so; OpenClaw CLI calls wait 23-46s each on an unconfigured Gateway, so probes run in parallel, the version call is dropped, and progress prints live. Fresh isolated OpenClaw 2026.12.16 profile, nothing configured: 63.75s, skill ready/visible, self-test pass via installed engine, live_ready false, 4 exact owner steps printed (Gateway configure/pair, model provider, channel add, cron add + confirm delivery). `benchmark/wizard-timing-summary.json`. Wizard tests 4/4 with a fake openclaw CLI (unconfigured honest, ready, strict, missing CLI). README setup section updated. No fake channel, no DEV post, no video.
+
+## 2026-12-21, app-max lane D: unfixed week barks
+
+Bark standard, approved any improvement. Fixed the four unfixed
+simulated-week barks. Snooze: `snooze --deal-id --days/--until`
+parks a deal out of queue, digest needs-you, stale, and unscheduled
+until the resurface date, due date unchanged, digest shows a Snoozed
+section, a real message about the deal wakes it early, one undo
+reverses, plain errors change nothing. Mark-done: `done --deal-id`
+finishes the current next action without inventing a new date; the
+deal shows under no due date until the owner states the next
+promise, won kickoff done leaves the queue, replacement next
+action/date only when stated. Timeline: facts now carry an `on`
+date (apply arrival date, import date, owner-action date; legacy
+undated facts say date not recorded), `timeline -- '<name>'` groups
+one person's sourced facts by message oldest first across deals,
+names ambiguity instead of guessing, shows current deals, snooze,
+lost reason, and waiting questions. Lost reason: digest gained a
+Recently lost section (last 7 days, reason or "no lost reason
+recorded"), weekly review lost rows carry the reason, search and
+timeline show it, deal rows carry lost_reason and snoozed_until.
+Mockup synced: Done and Snooze 7d buttons, per-deal Timeline
+toggle with history, Snoozed and Recently lost digest sections, a
+lost mock deal with reason; store key bumped to v3. README and both
+SKILL.md copies gained the three commands and owner wording rules.
+Tests: engine 146/146 root and repo copy (7 new lane-D tests),
+scorer rescore run 4 unchanged core 0.9792 gate pass. Mockup
+Chromium headless QA at 1280x900 and 390x844: snooze parks Maya
+and digest shows Snoozed, done finishes Jonah with no invented
+date, timeline opens with lost reason, Recently lost in digest.
+Owner CLI walkthrough on a fresh store verified apply, snooze,
+digest, timeline. All four engine copies byte-identical.
+
+## 2026-12-21 field comparison and first-screen fix
+Live Round 2 field read on DEV tag page. Strongest rivals lead with a person and a loss plus live proof: Clawback (money-back deadlines, Telegram demo video, 10-run ablation), Latch (Mum's assistant, 24 recorded runs, live OpenShell), ProofCut, Second Look, GhostShift, Two-Key Claw, NEPA, JagaDokumen. NextAction loses on live channel proof, demo video, emotional story, and one-glance use case; wins on proof depth, tests, published failures. Mockup first screen rebuilt: forgotten-quote scene headline, Forward/Remember/Morning promise strip, larger serif. Chromium screenshots desktop 1280 and mobile 390 verified, no overflow visible. Engine untouched.
+
+## 2026-12-21 app polish lane: first screen, digest, intake, draft
+
+Bark before: first screen was an essay. No product surface, no action,
+Reset button more prominent than any use case, totals before need,
+mobile two screens before intake, promise strip repeating the tagline.
+Digest chat surface led with counts, no first action, no overdue money.
+Draft showed no facts behind it. Intake had no keyboard path.
+
+Changed: hero split, story and two CTAs left, dark OpenClaw chat panel
+right showing customer bubble, forward, and morning list card with
+ranked actions and late stamps. Exact values: ink panel #1d1710,
+paper #f6f0e2, red #8f2a1c, green bubble #37543a, 52px CTAs, 14px
+chat radius, serif scene 21px. Promise strip deleted as redundant.
+Reset demoted beside the mockup truth line. Mobile promise/CTA rules
+compact, CTA above fold both widths. Intake Ctrl+Enter. Draft facts
+line names person, title, amount, next, due, source before approval.
+Engine digest_markdown gains Start here first action and Overdue money
+by currency, all four engine copies in sync, test needles added.
+
+QA: Chromium interactive CDP desktop 1280x900 and mobile 390x844,
+no overflow, hero chat present, CTA first screen, preset extract
+entered msg-061 totals $39,100, draft facts correct, approve enabled,
+needs line correct, small-target bark fixed to 48px. Engine tests
+146/146 root and repo copy. Criteria: first-principle usefulness pass
+(forgotten promise is the screen), ease of access pass (one-glance
+forward to morning list, CTA first screen), solving the problem pass
+(start-here action plus overdue money), depth pass (sourced facts on
+draft, digest partition unchanged). Honest limit: hero chat is an
+example surface, live channel still owner-gated, not faked.
+
+## 2026-12-21 ease-of-access lane: one-command demo, no OpenClaw
+
+Bark before: a non-technical owner without OpenClaw configured got
+an empty digest from setup and a wall of CLI commands. Full value
+was gated behind gateway/model/channel credentials. Ease of access
+failed honestly.
+
+Changed: demo.py (also ./setup.sh --demo). One command builds a
+sample pipeline in its own marked store file, dates relative to
+today, and prints the full morning digest: overdue, due today, due
+soon, stale, won follow-through, recently lost with reason, one
+waiting question. Copy-paste next steps work from any directory.
+--reset rebuilds, --remove deletes, both refuse any file without
+the demo marker, so a real store cannot be wiped. Plain errors for
+bad dates and wrong files. README first minute now leads with
+python3 demo.py.
+
+First-timer simulation, fresh repo copy, no OpenClaw/account/key:
+demo, search, timeline, undo, reset, remove all exit 0, machine
+total 0.701s (benchmark/demo-timing-summary.json). Human reading
+plus three copy-pastes is minutes, under the 5-minute bar. The
+simulation caught a real bug: undo wiped the demo marker and reset
+then refused its own sample; marker now set before applies, with a
+regression test.
+
+Tests: engine 146/146, demo 5/5, wizard 4/4. Mockup Chromium
+screenshots desktop 1280x900 and mobile 390x844, hero and CTAs
+above fold, no overflow. Criteria: usefulness pass (full digest in
+one command), ease pass for demo path (live chat still owner
+setup, stated), solving partial until live proof, depth pass
+(marker safety, sourced sample facts). No live channel faked.
+
+## 2026-12-21 loop run 21:57 WIB: reschedule, the missing promise-move
+
+Bark as owner on the demo store: "Maya asked to push the quote to
+Friday" had no honest move. Snooze parks the nag and resurfaces
+still-overdue; the only real date change was hand-crafting apply
+JSON. New `reschedule --deal-id --due-date [--next-action]`: the
+due date itself moves, wakes a snoozed deal, records an
+owner:reschedule sourced fact, one undo reverses, plain errors
+(past date, same date, lost deal, bad date) change nothing.
+Mockup gained a Push due 7d button beside Snooze (due moves from
+max(due, today) + 7, history entry, status line). README and both
+SKILL.md copies teach reschedule vs snooze. Tests 148/148 engine
+root and repo (2 new), 157/157 with demo+wizard. Owner CLI
+walkthrough: Maya d002 2026-12-18 to 2026-12-26, digest overdue
+1 to 0, due-soon picks her up. Mockup Chromium headless mobile
+render shows Push due 7d. Pushed bO-05/nextaction-openclaw main
+a40f7fb, read back raw (reschedule in engine and README). Model
+spend $0 of $0.05 cap. Live channel still owner-gated, not faked.
+Next queue: owner amount-typo fix without apply JSON, rename/
+merge duplicate by hand, answer-question shortcut.
+
+## 2026-12-21 variance lane: 3 fresh repeats per fixture
+
+Same route as resolver fresh runs (mistral-small-2603, roster deal context, one message per call, roster incremental from empty), cap $0.15, spend $0.105090. Before fixes: fixture one core mean 95.14% range 93.75-97.92 gate pass 3/3; held-out mean 96.21% range 95.45-97.73, one run gate fail, duplicate person, won doubled. Failure classes: empty-string email rejected whole event splitting contact; December "Jan 5" extracted current year. General fixes: empty optional fields mean absent; due date >180 days before arrival rolls yearly; prompt January rule. Rescore same events: fixture unchanged mean 95.14%; held-out mean 97.73% range 95.45-100, duplicates 0, gate pass 3/3, totals exact both. Tests 150/150 (2 new), scorer 4/4. BENCHMARK variance section published, events/summaries/scores in repo/benchmark/variance*-small-*.json. Total spend about $0.492.
+
+## 2026-12-21 audit rubric and correct amount
+Rubric from Gilang questions plus field bar: AUDIT-RUBRIC.md, 14 questions with pass bar, evidence method, honest grade. Fail: live integration end-to-end owner-gated. Partial: noob path, show-dont-tell, correction ease, incumbent depth, five-second scan. Lowest bounded gap fixed: amount typo had no plain fix, only apply JSON. Shipped correct --deal-id --amount, sourced owner fact, amount history, undo, plain errors, README/SKILL wording, 2 new tests, suite 161/161, four engine copies byte-identical. Queue ranked in LOOP-CHECKPOINT.
+
+## 2026-12-21 loop run 22:10 WIB: rename and merge split contacts
+
+Bark as owner: "Maya Chen" and typo "Mya Chen" were two contacts
+with two deals and no plain fix; delete loses history, apply JSON
+cannot merge people. Shipped `rename --person-id --name` (old name
+kept as alias, refuses a name another contact owns and points at
+merge) and `merge --from --into` (every deal moves whole, never
+collapsed, so no amount or due date silently drops; dropped name
+kept as alias, questions follow, email/company conflicts keep the
+survivor's value and are named in the note, one undo splits back).
+Search markdown now shows the person id both commands need. README
+test count was stale at 150, corrected to 155. Tests 155/155 engine
+root and repo, 164/164 with demo+wizard, 3 new. Owner CLI fresh
+store: split contacts merged, totals unchanged USD 5,400, rename,
+alias search finds survivor, undo reverses. Mockup unchanged (no
+contact entity in it, no fake button added); Chromium headless DOM
+renders 1280x900 and 390x844. Pushed bO-05/nextaction-openclaw main
+21b4e28, README read back (merge command, 155 count). Rubric Q9 ease
+of correction stays PARTIAL, now only on the answer-question
+shortcut; Q5 live integration still FAIL, owner-gated, not faked.
+Model spend $0 of $0.05 cap. Next queue: answer-question shortcut.
+
+## 2026-12-21 loop run 22:23 WIB: answer the waiting question in plain words
+
+Bark as owner: the digest said one question waiting, and answering
+it meant hand-crafting apply JSON with the remembered source id,
+owner_confirmed, and correction flags. Shipped `answer`: questions
+are numbered on digest, review, queue, and questions list;
+`answer --question <n> --yes` confirms held values exactly as named,
+a corrected value replaces one (--amount, --due-date, --stage,
+--next-action, --name, --company, --email), --deal-id says which
+deal, --person-id says it is that existing contact (company move
+recorded as a sourced fact), --new-person says different person,
+--dismiss drops the question storing nothing held. Surname and
+same-person split questions answer by --name and --yes merge.
+Whole answer is atomic: failure restores the pre-answer store, one
+undo reverses it. Folded surname questions now keep held values so
+--yes can restore them. Ambiguous-identity questions now name
+candidate person ids and the exact answer flags. All six engine
+copies synced byte-identical; the skill copies had drifted behind
+root (missing empty-email and year-rollover fixes). README test
+count 155 to 158, SKILL answer path rewritten. Tests 158/158
+engine root and repo, 167/167 with demo+wizard, 3 new. Owner CLI
+fresh store: uncertain amount answered --yes, totals counted,
+undo restored the question; low-confidence, ambiguous person both
+ways, folded surname dogfooded. Mockup already answers questions
+with buttons, unchanged; Chromium headless renders 1280x900 and
+390x844. Pushed bO-05/nextaction-openclaw main b818149, README
+read back (answer command, 158 count). Rubric Q9 ease of
+correction PARTIAL to PASS; Q5 live integration still FAIL,
+owner-gated, not faked. Model spend $0 of $0.05 cap.
+
+## 2026-12-21 UI/UX rubric lane 22:31 WIB: human not robot
+
+Studied HubSpot board, Salesforce path, Breakcold inbox, Dench
+timeline, WhatsApp bubbles, Telegram list; extracted exact taste
+values into AUDIT-RUBRIC.md UI/UX section U1-U8 with pass bars.
+Graded mockup Chromium 1280x900 and 390x844 screenshots plus demo
+digest. Barks: digest question leaked CLI flags (--person-id,
+--new-person) into the human chat surface, digest mixed USD and $
+money formats, mobile CTAs squeezed into two wrapping columns.
+Fixed all three: plain reply wording, $ everywhere for USD, mobile
+CTA full-width stack 52px. Regression test added, suite 168/168
+root and repo, six engine copies byte-identical. Grades: U2 U3 U4
+digest U5 U6 U8 pass, U1 U7 partial, live chat still owner-gated.
+Queue: mobile hero chat above fold, contrast/focus measurement.
+
+## 2026-12-21 loop run 22:38 WIB: mobile five-second proof, contrast measured
+
+Bark as owner on a phone: scene, pitch, and two stacked CTAs pushed
+the chat proof below the fold, so the first screen told instead of
+showed. Mobile hero reordered scene, chat phone, tagline, CTAs,
+trustline (display:contents, no desktop change). Chromium headless
+390x844: phone 187-693px, morning list 425-678px, fully above the
+844 fold; 1280x900 phone 80-516px; no horizontal overflow either
+width. Contrast computed for every text pair: bubble timestamp was
+4.2:1 at 65% opacity, fixed to 80% for 5.45:1; minimum pair now
+5.45:1, muted 7.05, red-ink 8.76, CTA 7.85, placeholder 5.75.
+Search input had no focus ring (input missing from focus rule),
+fixed, measured 3px solid. Rubric U1 and U7 PARTIAL to PASS.
+Tests 168/168. Model spend $0 of $0.05 cap. Q5 live integration
+still FAIL, owner-gated, not faked. Queue: U4 mobile totals strip.
+
+## 2026-12-21 loop run 22:53 WIB: overdue money on the first screen
+
+Bark as owner on a phone: the totals strip sat at 1041-1239px on a
+390x844 screen, below the whole hero, and its fourth cell counted
+due deals without naming the money at risk. Fixed both: fourth
+cell is now overdue money in red ink ($16,300 in mock state, sub
+"3 overdue, 1 amount unknown · 5 due now"; non-USD overdue named
+separately, never added to dollars; unknown amounts counted, never
+guessed), and on mobile the strip reorders under the chat phone as
+one compact ledger row, 713-827px, fully above the 844 fold.
+Labels shortened to Open/Won/Lost/Overdue so nothing wraps.
+Interactive check: Done on Maya's overdue deal recomputes
+$16,300 to $6,800, sub 2 overdue. Desktop unchanged 532-628px.
+Honest tradeoff: mobile CTAs moved from 845px to 979px, below the
+fold either way; five-second money won over CTA position, next
+bark candidate. Rubric U4 PARTIAL to PASS. Tests 168/168 root and
+repo, mockup copies identical, pushed bO-05/nextaction-openclaw
+main 8375761, file and commit read back. Q5 live integration
+still FAIL, owner-gated, not faked. Model spend $0 of $0.05 cap.
+
+## 2026-12-21 loop run 23:08 WIB: mobile primary CTA on the first screen
+
+Bark as owner on a phone: U1+U4 put scene, chat proof, and money
+strip above the fold but pushed the only action to 979px, so the
+first screen showed everything except what to tap. Fixed: mobile
+order is now scene, chat phone, totals strip, primary CTA, tagline;
+ghost CTA dropped on mobile (morning list already on screen inside
+the phone; desktop keeps both), scene/phone/totals tightened.
+Chromium 390x844: phone 170-653px, totals 663-773px, primary CTA
+783-835px fully above the 844 fold (was 979-1031), 52px target,
+click lands on #sec-intake, overdue cell still $16,300, no
+horizontal overflow. Desktop 1280x900 unchanged (CTA row 347-399).
+Screenshot judged: scene, bubbles, morning list, money strip, red
+CTA read in one glance. Tests 168/168 root and repo, mockup copies
+identical, fresh-store demo digest renders. Pushed
+bO-05/nextaction-openclaw main 210ac37, commit read back. Rubric U2
+strengthened (was PASS on size, now PASS on position too); Q5 live
+integration still FAIL, owner-gated, not faked. Model spend $0 of
+$0.05 cap.
+
+## 2026-12-21 loop run 23:23 WIB: one money format everywhere, push stacked
+
+Bark as owner on a fresh demo store: the digest said $4,500 while
+review, queue, search, timeline and export said USD 4,500, and the
+timeline fact line printed the raw float amount: 4500.0. U3 claimed
+one money format, but only the digest had been fixed. Shipped one
+_fmt_money helper used by digest, review, queue, search, timeline
+(header and amount facts) and export: $ for USD, the code otherwise
+(EUR 2,000 stays EUR, never a guessed $), unset said plainly.
+README engine count 159 to 160. New regression test covers all six
+surfaces plus non-USD; one old timeline assertion updated to $5,200.
+Tests 169/169 root and repo (engine 160), six engine copies
+byte-identical, mockup unchanged and renders Chromium 390x844 and
+1280x900. Push FAILED twice: the github push-files call restarted
+the service both times and the live repo still reads commit
+210ac37 with README 159 (verified on the public page after each
+attempt, no duplicate landed). Stacked locally per rule, files and
+sha256 in LOOP-CHECKPOINT; next run retries the same five files
+first. Q5 live integration still FAIL, owner-gated, not faked.
+Model spend $0 of $0.05 cap.
+
+## 2026-12-22 loop run 01:47 WIB: one date format everywhere, push still stacked
+
+Retried the stacked 23:23 push first: github push-files restarted
+the service a third time, live main verified still 210ac37 via
+list_commits, nothing landed, no duplicate. Per approval rule the
+stack stays local and batch-pushes on one approval when Gilang is
+awake; retrying overnight only restarts the service. Bark as owner
+on a fresh demo store: digest said 18 Dec while review header,
+timeline, search and export printed ISO 2026-12-18, and review
+lines carried no due date at all. Shipped one _fmt_date helper for
+review header and lines, timeline deal/entry/fact dates, search,
+export table, done/reschedule confirmations; ISO stays in store,
+CSV and JSON machine surfaces, regression test asserts both.
+README engine count 160 to 161. Tests 170/170 root and repo
+(engine 161), six engine copies byte-identical. Mockup unchanged,
+not re-rendered this run (no Chromium binary on PATH). Stacked
+files supersede the 23:23 stack, hashes in LOOP-CHECKPOINT. Q5
+live integration still FAIL, owner-gated, not faked. Model spend
+$0 of $0.05 cap.
+
+## 2026-12-22 loop run 03:38 WIB: export speaks digest words, push still stacked
+
+No push retry overnight: three github push-files restarts already,
+stack batch-pushes on one approval when Gilang is awake. Bark as
+owner on a fresh demo store: export said proposal/won and
+"# Pipeline 2026-12-21" while digest said Proposal and 21 Dec,
+and multi-currency export totals printed bare numbers with no
+money words. Shipped: export header human date with year, stage
+title-case in all export tables, totals through the one
+_fmt_money helper in both single and multi-currency branches.
+README engine count 161 to 162. Tests 171/171 root and repo
+(engine 162), six engine copies byte-identical, export verified
+on the demo store. Stacked files supersede the 01:47 stack,
+hashes in LOOP-CHECKPOINT. Q5 live integration still FAIL,
+owner-gated, not faked. Model spend $0 of $0.05 cap.
+
+## 2026-12-22 loop run 03:40 WIB: timeline reads as one human line, push still stacked
+
+No push retry overnight: three github push-files restarts already,
+stack batch-pushes on one approval when Gilang is awake. Bark as
+owner on a fresh demo store: the timeline entry read "contact: Maya
+Chen; company: Northwind Bakery; deal: Untitled deal; stage:
+Discovery; amount: $4,500; stage: Proposal; next action: Send
+revised quote; due: 18 Dec (src demo-002)", a semicolon dump
+repeating the header and the stage label. Shipped: one human line,
+a field that moved inside one message chains with an arrow (stage
+Discovery to Proposal), facts repeating the header or deal title
+drop out, currency drops when the amount already carries it, and
+the source reads "(from demo-002)". README engine count 162 to
+163. Tests 172/172 root and repo (engine 163), six engine copies
+byte-identical. Mockup unchanged, no Chromium binary on PATH.
+Stacked files supersede the 03:38 stack, hashes in
+LOOP-CHECKPOINT. Q5 live integration still FAIL, owner-gated, not
+faked. Model spend $0 of $0.05 cap.
+
+## 2026-12-22 loop run 03:54 WIB: export lists each deal once, push still stacked
+
+No push retry overnight: three github push-files restarts already,
+stack batch-pushes on one approval when Gilang is awake. Bark as
+owner: a won deal with a dated kickoff appeared twice in the
+markdown export, in the dated table and again under "Won deals
+(1)", so summing the rows double-counted it against the totals
+line. Shipped: export sections partition the pipeline like the
+digest already does; the closed section lists only deals not
+already shown and says "Won deals not listed above" when part of
+the stage sits in the dated table. Regression test asserts one row
+per deal and the Won total. README engine count 163 to 164. Tests
+173/173 root and repo (engine 164), six engine copies
+byte-identical. Q5 live integration still FAIL, owner-gated, not
+faked. Model spend $0 of $0.05 cap.
+
+## 2026-12-22 loop run 04:08 WIB: digest clear line human, empty store teaches, push still stacked
+
+No push retry overnight: three github push-files restarts already,
+stack batch-pushes on one approval when Gilang is awake. Bark as
+owner: demo digest ended "Clear: unscheduled deals.", jargon the
+section itself never uses ("No due date"); empty store said
+"Nothing needs you today", then "Open: $0 across 0 deals. Won: $0.
+Lost: $0.", then the full Clear list, and never told a new owner
+what to do first. Shipped: empty sections close in one human
+sentence in the sections' own words, only when something above
+needs the owner; empty store teaches "Forward a customer chat with
+a promise in it" and drops the $0 totals. Regression tests assert
+the sentence, no "Clear:", no "unscheduled", no $0. README engine
+count 164 to 165. Tests 174/174 root and repo (engine 165), six
+engine copies byte-identical, digest verified on demo and empty
+stores. Stacked files supersede the 03:54 stack, hashes in
+LOOP-CHECKPOINT. Q5 live integration still FAIL, owner-gated, not
+faked. Model spend $0 of $0.05 cap.
+
+## 2026-12-22 04:24 WIB loop run, queue order bark, stacked
+Owner bark on demo store: queue ranked Priya Nair (due 30 Dec,
+$12,000) above Ana Ruiz (due 24 Dec, $8,500) because upcoming sorted
+by amount before date, against queue()'s own docstring. Upcoming is
+now soonest promise first, amount breaks same-date ties only;
+overdue stays most-days-late then amount. No-due-date queue rows were
+names only, now show promise, money and stage like dated rows.
+Regression test covers both. README engine count 165 to 166. Tests
+175/175 root and repo (engine 166), six engine copies byte-identical,
+demo queue read back Ana 4th, Priya 5th. No overnight push retry
+(3 restarts already); stacked hashes in LOOP-CHECKPOINT. Q5 live
+integration still FAIL, owner-gated, not faked. Spend $0 of $0.05.
+
+## 2026-12-22 04:38 WIB loop run, review surface bark, stacked
+Owner bark: empty-store weekly review printed nine sections of
+"- none" plus $0 totals; busy review had no summary line, unlike the
+digest fixed at 04:08. Review now opens with "This week: 1 won,
+1 lost. Needs you: 1 overdue, ..." in digest words, empty sections
+close in one human sentence ("Nothing snoozed and every open deal
+has a due date."), empty store teaches forward-a-chat with no $0
+line, quiet week is one sentence. Regression test covers empty and
+busy. README engine count 166 to 167. Tests 176/176 root and repo
+(engine 167), six engine copies byte-identical, demo review read
+back. No overnight push retry (3 restarts already); stacked hashes
+in LOOP-CHECKPOINT. Q5 live integration still FAIL, owner-gated,
+not faked. Spend $0 of $0.05.
+
+## 2026-12-22 04:53 WIB loop run, search/totals bark, stacked
+Owner bark: search markdown "**Ana Ruiz** (p004) (Casa Verde)" plus
+"Untitled deal" noise digest already suppresses; empty totals "$0"
+three times; multi-currency totals and digest "Open (USD): 4,500"
+with no symbol, breaking one-money-format U3. Shipped: search one
+human line (company after em dash, id last, untitled suppressed,
+no-deals said plainly), empty totals teach forward-a-chat, digest
+reuses totals_markdown so formats cannot drift again. Old h5 test
+asserted the bare-number format, updated to EUR 3,000 / $4,500.
+README engine count 167 to 168. Tests 177/177 root (engine 168),
+repo suite verified after sync, six engine copies byte-identical.
+No overnight push retry (3 restarts already); stacked hashes in
+LOOP-CHECKPOINT. Q5 live integration still FAIL, owner-gated, not
+faked. Spend $0 of $0.05.
+
+## 2026-12-22 05:08 WIB loop run, untitled placeholder bark, stacked
+Owner bark: digest/queue/search suppressed the stored "Untitled deal"
+placeholder, but timeline printed it twice per person, export gave it
+a full table column on every row, import report showed "(Ana /
+Untitled deal)", and the which-deal question listed "Untitled deal,
+Untitled deal?" which no owner can answer. Shipped _real_title and
+_deal_label: timeline and import report drop the placeholder, export
+shows the Deal title column only when a row in that table has a real
+title (blank cell for untitled rows), and the question describes an
+untitled deal as "Proposal, $4,500, Send revised quote, due 18 Dec
+(d001)". Machine surfaces (store, CSV, JSON, roster) keep the stored
+title. README engine count 168 to 169. Tests 178/178 root and repo
+(engine 169), six engine copies byte-identical, demo timeline and
+export read back with no placeholder. No overnight push retry
+(3 restarts already); stacked hashes in LOOP-CHECKPOINT. Q5 live
+integration still FAIL, owner-gated, not faked. Spend $0 of $0.05.
+
+## 2026-12-22 05:23 WIB loop run, confirmation-note format bark, stacked
+Owner bark: one money/date format covered digest, review, queue,
+search, timeline and export, but the confirmation notes relayed
+after snooze/reschedule/correct still leaked machine formats:
+"parked until 2026-12-28", "moved from 2026-12-24 to 2026-12-27",
+"corrected from USD 8500.0 to USD 9000". Shipped _fmt_date and
+_fmt_money in those three notes plus correct's already-says error;
+machine fields (snoozed_until, due_date, was_amount) keep ISO and
+raw numbers. README engine count 169 to 170. Tests 179/179 root
+and repo (engine 170), six engine copies byte-identical, demo
+notes read back human. No overnight push retry (3 restarts
+already); stacked hashes in LOOP-CHECKPOINT. Q5 live integration
+still FAIL, owner-gated, not faked. Spend $0 of $0.05.
+
+## 2026-12-22 05:38 WIB loop run, placeholder-title silent-write bark, stacked
+Owner bark: roster open_deals was ["Untitled deal"] for every chat
+deal and EXTRACTION told intake to copy it back as deal_title.
+Reproduced before fixing: Ana with two untitled deals, an update
+carrying deal_title "Untitled deal" applied to d001 with no
+which-deal question; without the title it queued deal_ambiguous.
+Answer --deal-id d002 also resolved by title, so it would have
+written to d001. Shipped three layers: roster lists only real
+titles (untitled deals keep stage/money/next/due context, no title
+key), validate_event treats the placeholder as absent, EXTRACTION
+says never emit it; answer now forces the deal by internal
+forced_deal_id (event JSON cannot set it, same trust boundary as
+forced_person_id), including the question's own deal_id. Verified:
+placeholder apply queues the question, answer d002 writes d002 only,
+demo roster has no placeholder. README engine count 170 to 171.
+Tests 180/180 root and repo (engine 171), six engine copies
+byte-identical. No overnight push retry (3 restarts already);
+stacked hashes in LOOP-CHECKPOINT, now seven files with
+skill/nextaction/EXTRACTION.md. Q5 live integration still FAIL,
+owner-gated, not faked. Spend $0 of $0.05.
+
+## 2026-12-22 05:53 WIB loop run, robot plural bark, stacked
+Owner bark: digest Needs-you summary earns its place (five-second
+scan), but relayed notes/errors said "1 waiting question(s)" on
+undo, "1 deal(s) and 0 waiting question(s)" on merge, "field(s)"
+on validation. Shipped _count helper across all five sites with
+verb agreement ("1 question is waiting", "held behind it").
+Verified on demo store undo warning. README engine count 171 to
+172. Tests 181/181 root and repo (engine 172), six engine copies
+byte-identical. No overnight push retry (3 restarts already);
+stacked hashes in LOOP-CHECKPOINT. Q5 live integration still
+FAIL, owner-gated, not faked. Spend $0 of $0.05.
+
+## 2026-12-22 06:08 WIB batch-push
+Gilang approved. Seven overnight stacked files pushed to bO-05/nextaction-openclaw main as e52307aee418ae10829dd55b36d66a4d2a902fa3. Tests 181/181 before push, commit and README read back live. Stack cleared.
+
+## 2026-12-22 winner lane: field gap re-scan and evidence gate
+
+Live DEV top-month re-scan 2026-12-22 06:10 WIB. Why the strongest
+beat us today, exactly: Hush (surprise party) proves a byte-identical
+request check and a real Telegram channel test, 0 of 200 leaks vs
+47 of 200; ClawGuard runs live on real GitHub repos and a live
+Telegram bot, 3 of 3 attacks blocked by policy code; quote-gate ran
+8 real OpenClaw sessions and code rejects invented evidence quotes,
+160 of 160 routes; Clawback has a live Telegram demo, automations
+that fire with zero model tokens, and 10-run ablation 88 of 90 vs
+67 of 90; ScamShell is a live paired Telegram bot for parents with
+cron inbox guard, 32 of 32 scams caught; DriftWatch is a full usable
+web app with accounts, screens, and public Jira import; Molt ran a
+live OpenClaw session and hook recall. Common thread: a real system
+ran end to end and code checks the evidence. We still lose live
+integration (Q5 FAIL, owner-gated) and show-dont-tell live proof.
+
+Highest closable gap closed: evidence gate. Intake now carries
+evidence (exact supporting words) plus source_text (full forwarded
+text, transient). Engine rejects a quote not in the message and an
+amount not stated inside the quote, storing nothing, with plain
+retry wording. Full text is discarded; only the quote rides on the
+facts and shows on the timeline in their words. Held-question answer
+keeps the checked quote without demanding the text again. SKILL,
+INTAKE-PROMPT and EXTRACTION require both fields; mockup intake
+status says evidence was checked against their exact words.
+Dogfood CLI fresh store: invented $45k quote refused, real $12k
+stored, timeline shows the quote, full text absent from store file.
+Tests 186/186 root and repo (engine 177, 5 new), scorer 4/4, six
+engine copies byte-identical, mockup DOM renders Chromium 390 and
+1280 widths (interactive click not re-verified, no Playwright module
+in this shell). Spend $0. Q5 live integration still FAIL,
+owner-gated, not faked.
+
+## 2026-12-22 06:08 WIB loop run, review duplicate-row bark
+Owner bark: demo weekly review printed Sam Lee's identical line
+under Won and Due today, so one promise read as two rows. Shipped
+cross-reference: Won row says "Kickoff call still to do, listed
+below", due section carries the full line once; won with nothing
+due soon keeps next/due on its row. README engine count 177 to
+178. Tests 178/178 engine root and repo, 187/187 root discovery,
+six engine copies byte-identical, demo review read back. Q5 live
+integration still FAIL, owner-gated, not faked. Spend $0 of $0.05.
+
+## 2026-12-22 winner lane: live end-to-end proof
+
+Cap $0.10 stated first, spend about $0.073 list price, no new key.
+Isolated profile nextaction-live: Gateway live loopback token auth,
+custom provider via live_proxy.py capped forwarding to Mistral
+through approved connector, skill eligible and model-visible, real
+agent turn forwarded mock wa-2026-12-22-001 into sourced store
+facts, digest in session, cron created and run producing digest in
+isolated session, delivery not-delivered with no channel. Wizard
+live profile: all checks pass except chat channel, one owner step
+`openclaw channels add`. Q5 FAIL to PARTIAL. Wizard fixes: cron
+--json, sequential probes, 180s timeout. Barks: stage won before
+signing, agent context 14.6k tokens per call, gateway/proxy parent
+shell death. Tests 189/189 root discovery. Evidence LIVE-PROOF.md.
+
+## 2026-12-22 live barks fix lane
+
+Cap $0.05 stated first, spend $0, no live model call. Fixed highest
+live bark: stage won before contract signing. INTAKE-PROMPT,
+EXTRACTION, and SKILL now define won as signed or paid explicitly
+stated; quote accepted or contract still to send or sign is
+negotiation. Engine guard `_won_is_premature` checks evidence,
+source text, and next action, downgrades claimed won to negotiation
+without signed or paid proof, owner-channel words bypass. Resolver
+one-step stage progression corroborates surname status notes after
+the downgrade. Five regression tests. Dogfood CLI fresh store with
+the live message shape: Negotiation, open $4,500, won $0, digest
+Start here send contract due 25 Dec. Rescore published events, no
+model spend: run4 97.92%, held-out 97.73%, fresh 97.73%, variance
+means 95.14% fixture and 97.73% held-out, duplicates 0, gate pass,
+totals exact, no claim change. SKILL.md trimmed 18,236 to 12,976
+chars (-29%, about 1,315 fewer approximate tokens per call if full
+skill loads; harness 14.6k figure not re-measured, no spend).
+Gateway persistence documented as one command in wizard owner steps,
+setup.sh, README, and SKILL: `openclaw gateway install`, restart
+`openclaw gateway restart`; proxy was proof harness only, owner key
+skips it. README live claim truth updated: Q5 PARTIAL, channel only,
+one owner step `openclaw channels add`. Tests 195/195 root,
+193/193 repo, scorer 4/4, six engine copies identical.
+
+## 2026-12-22 06:23 WIB loop run, evidence-gate date-number bark, stacked
+Owner bark on fresh store: event amount 24 with evidence "send the
+revised quote by 24 Dec" applied and digest showed Maya Chen $24.
+The new evidence gate counted the day number as amount evidence.
+Fixed _evidence_amounts: month-adjacent days, slash dates,
+ordinals, am/pm, clock times state no amount; bare year-shaped
+numbers need a currency marker. Verified: date-only quote refused
+nothing stored, "$24 total, send by 24 Dec" and "2026 dollars"
+still store; 13-case unit probe all correct. One regression test
+(5 refused, 2 accepted). Tests 195/195 root discovery, engine
+184/184, six engine copies byte-identical, README count 183 to
+184. Not pushed by this run: parallel live-barks lane (won guard,
+SKILL trim, gateway install) is unpushed in the same files with
+push next; racing it would publish half that lane. Stacked files:
+repo/nextaction.py + skill copies, repo/test_nextaction.py,
+repo/README.md, repo/AUDIT-RUBRIC.md, plus that lane's files.
+Q5 live PARTIAL, channel owner-gated, not faked. Spend $0/$0.05.
+Pushed 2ceb8464e673303eef027d45e39c0065bbcc750e, live README read back (live proof, gateway install, 183 tests).
+
+## 2026-12-22 pro-level lane A, sales professional standard
+
+Cap $0.05 stated first, spend $0, no model call. Dogfood messy
+pro week fresh store CLI (Dana $48k negotiation waiting on legal
+4d past their date, Tom $3.2k qualified proposal due tomorrow,
+Sofia $21.5k proposal no date, Kenji $90k discovery, Ruth $12k
+won invoice due today, Paul $7.6k lost price). Barks a veteran
+seller/CRM operator (HubSpot/Salesforce weighted amount and stage
+probability, Breakcold task queue, Dench timeline) would raise:
+open $162,700 counted discovery same as negotiation, forecast
+fiction; Start here "Wait for legal redlines" is their job, and
+"Overdue money $48,000" blamed the owner for their lateness;
+weekly review had no win rate. Fixed: STAGE_PROBABILITY weighted
+pipeline + by_stage in totals JSON/markdown with odds stated,
+_waiting_on_them ball-in-court split (waiting_overdue section,
+chase wording, Start here is owner's move), review win rate
+count and value. Dogfood after: Start here Send invoice Ruth,
+waiting on them $48,000 chase not your miss, weighted $56,550.
+Three regression tests; one pre-existing test asserted Wait for
+legal as owner overdue, corrected to new truth. Queued pro gaps:
+close date vs next-step date, won vs collected, champion, age in
+stage, coverage vs target. Q5 live PARTIAL channel owner-gated.
+
+## 2026-12-22 pro-level lane C, UI/UX professional standard
+Used the mockup interactively in Chromium at 1280x900, 390x844,
+320x700, and 640x450 (200% zoom equivalent), click/fill/search/
+extract/draft/undo paths, against HubSpot/Salesforce/Breakcold/
+Dench/WhatsApp/Telegram taste already in the rubric. Barks found:
+deal actions destroyed keyboard focus to body; queue tap scrolled
+while focus stayed off-screen; timeline had no aria-controls and
+reset on rerender; no main landmark or skip link; closed deals at
+72% opacity weakened contrast; hero phone disagreed with mock state
+(Maya $12,000 due today vs $9,500 overdue, needs line invented);
+digest still said robot "Clear: snoozed", ranked won/lost rows as
+priorities, and left a blank action after Done; ledger printed
+stage=/amount=/ISO dates; deal/timeline/draft facts printed ISO
+dates; search missed stage, amount, alias, and lost reason.
+Fixed all of those in mockup/index.html, synced to repo copy:
+focus preserved/restored across rerenders and moved deliberately
+on queue, question, extract, draft, outbox, undo, reset, and
+section anchors; skip link, main landmark, current-section nav,
+stage list semantics, forced-colors and print rules, closed-card
+contrast restored; hero scene, bubble, morning list, totals, and
+digest now tell one coherent Jonah/Maya story; digest needs line
+counts overdue and due-today separately, clear sections speak in
+sentences, only actionable rows carry ranks, empty next steps say
+"Decide the next step"; ledger, cards, timeline, statuses, and
+draft facts use human dates and words; search covers stage,
+amount, alias, lost reason, due date, and source. Added
+test_mockup.py (3 tests, root and repo) as regression floor.
+Chromium QA after fix: no horizontal overflow and no sub-48px
+targets at all four widths; mobile phone 170-632px, totals
+642-754px, primary CTA 764-816px, all above the 844 fold;
+queue focus lands on the deal card, Done focus lands on the card
+instead of body, timeline aria-controls present, search finds
+lost reason, ledger reads "Proposal · $12,000 · Send revised
+proposal · due 25 Dec". Spend $0. Q5 live PARTIAL, channel only.
+
+## 2026-12-22 pro-level lane round 2, close date distinct
+
+Cap $0.05 stated first, spend $0, no model call. Chosen from the pro
+queue as highest value: expected close date was conflated with the
+next-step due date, worst in CSV import where HubSpot/Salesforce
+"Close Date" mapped to due_date, so every imported forecast read as
+an overdue promise. Fixed end to end: close_date event field with
+extraction rules (signing/closing date only, never copy due into it
+or it into due), engine store/facts/uncertain/invalid queueing,
+slip kept as sourced timeline facts, digest slipped-close and
+closing-in-14-days lines with weighted value, review sections,
+queue/search/timeline/roster/export closes annotation, CSV import
+Close Date to close_date and export round-trip, answer --close-date,
+demo sample slipped plus closing deals, mockup close dates with
+slipped stamp and digest sections. Dogfood messy week CLI: Dana
+$48k waiting on legal, close slipped 20 Dec to 15 Jan on timeline;
+Sofia $21.5k close date slipped still open, not blamed as overdue
+promise; Tom closing 29 Dec weighted $800. Bark found and fixed:
+review clear sentence contradicted its needs line on closing.
+Six regression tests, one incumbent-header test corrected to new
+truth. Tests 207/207 root and repo (engine 193), scorer 4/4, six
+engine copies identical. Rescore published events, no spend:
+run4 97.92%, held-out 97.73%, fresh 97.73%, gate pass, duplicates
+0, no claim change. Queued pro gaps now: won vs collected,
+champion/economic buyer, age in stage, coverage vs target.
+Q5 live PARTIAL channel owner-gated.
+Pushed 9f64e09fa53ccd1420a3339e356e60fb81061ae7, live README read back verified.
+
+## Pro round3 2026-12-22: won vs collected
+- Signed won distinct from paid: payment_status uninvoiced|invoiced|paid plus invoice_due_date across extraction (INTAKE-PROMPT/EXTRACTION/SKILL), engine, digest, review, totals, timeline, search, export/import, demo, mockup.
+- Won with no payment stated defaults uninvoiced, never collected. Paid in full implies won. Deposit is not paid (prompt). Payment never moves backwards on a stale forward; unknown status queues.
+- Digest money lens: overdue invoice = owner chase (Start here), won not invoiced = owner send, invoice not yet due = waiting on them. Totals split won into collected/outstanding, invoiced outstanding, uninvoiced won. Review win rate states collected vs outstanding; review sections partition, clear sentence never contradicts.
+- Dogfood demo: Sam Lee won $6,000 invoiced due 2d ago leads digest "Start here: chase payment", totals collected $0 outstanding $6,000.
+- Tests 218/218 root+repo (engine 204, 6 new), scorer 4/4, six engine copies identical. Rescore unchanged 97.92/97.73/97.73 gate pass. Spend $0/$0.05.

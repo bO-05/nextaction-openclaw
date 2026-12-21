@@ -1,0 +1,160 @@
+# NextAction app loop checkpoint
+
+Started 2026-12-21 21:56 WIB by Gilang order: loop like ChronoLove and Purple Star, usable by human, iterate code and UI/UX, use app like user, recursive self improvement and hillclimb, no nudging needed.
+
+Criteria: first-principle usefulness, ease of access, solving problem, depth of work.
+State at start: tests 146/146, single-message fresh 93.75% fixture one and 100% held-out, demo one-command, wizard to live-ready, live channel owner-gated.
+Queue: variance runs in flight, then highest bark from owner use each run.
+Timeout count: 0.
+Next resume: read BUILD-LOG tail, use app as owner, pick one gap, fix, test, push, report meaningful only.
+
+Run start 2026-12-21 21:57 WIB. Last verified: tests 146/146, demo digest live on fresh store. Picked gap: no reschedule (owner promise-move) command; snooze misrepresents a pushed date. Model spend cap $0.05, planned $0. Timeout count: 0.
+Run 21:57 WIB done: reschedule command + mockup Push due 7d, tests 148/148, pushed a40f7fb, read back. Spend $0. Timeout count: 0.
+Next resume: bark as owner again; queue = amount-typo fix, manual merge/rename, answer-question shortcut. Pick highest value, fix, test, push.
+
+Audit rubric run 2026-12-21 22:03 WIB: AUDIT-RUBRIC.md written, 14 questions graded. Pass: real problem narrow, delivers shipped scope, accuracy variance, trust, daily usefulness, safety, recovery, cost honesty. Partial: noob end-to-end, show-dont-tell, ease of correction, depth vs incumbents, five-second scan. Fail: live integration end-to-end, owner-gated.
+Queue ranked: 1 live integration proof owner-gated, 2 live show proof blocked by 1 plus video gate, 3 manual merge/rename, 4 answer-question shortcut, 5 real seller week evidence, 6 second-seat/email scope stated loss do not chase.
+Fixed this run: correct amount command, tests 161/161.
+Next resume: manual merge/rename or answer-question shortcut, bark as owner, fix, test, push.
+
+Run start 2026-12-21 22:10 WIB. Last step: correct amount, tests 161/161. Picked: manual merge/rename (rubric Q9 ease of correction, queue #3; Q5 live fail owner-gated). Model cap $0.05, planned $0. Timeouts: 0.
+Run 22:10 WIB done: rename+merge commands, search shows person id, README count 150->155, tests 164/164 (155 engine), pushed 21b4e28, read back. Spend $0. Timeouts: 0.
+Next resume: answer-question shortcut (rubric Q9 last piece, queue #4), bark as owner, fix, test, push. Live integration Q5 FAIL owner-gated.
+
+Run start 2026-12-21 22:23 WIB. Last step: rename/merge, tests 164/164, pushed 21b4e28. Picked: answer-question shortcut (rubric Q9 last piece, queue #4; Q5 live FAIL owner-gated). Model cap $0.05, planned $0. Timeouts: 0.
+Run 22:23 WIB done: answer command (numbered questions, --yes/corrected/--name/--deal-id/--person-id/--new-person/--dismiss, atomic, one undo), folded surname keeps held values, six engine copies synced (skill copies had drifted), tests 167/167 (158 engine), pushed b818149, README read back. Rubric Q9 PARTIAL to PASS; Q5 live FAIL owner-gated. Spend $0. Timeouts: 0.
+Next resume: bark as owner again; queue = real seller week evidence (needs a real seller, cannot fake), show-dont-tell live proof blocked owner/video gate, five-second story. Pick highest bounded app gap.
+
+UI/UX lane 2026-12-21 22:31 WIB: AUDIT-RUBRIC U1-U8 added from
+famous-app taste values. Fixed digest robot wording, money format,
+mobile CTA stack. Tests 168/168. Next queue: U1 mobile hero chat
+above fold, U7 contrast/focus measure, live integration owner gate.
+
+Run start 2026-12-21 22:38 WIB. Last: UI lane tests 168/168. Picked U1 mobile hero chat above fold + U7 contrast/focus measure (lowest partials; Q5 live FAIL owner-gated). Cap $0.05 planned $0. Timeouts: 0.
+Run 22:38 WIB done: mobile hero reordered scene/chat/pitch/CTAs, phone 187-693px and morning list 425-678px fully above 844 fold (390x844 Chromium), bubble timestamp contrast 4.2->5.45:1, search input focus ring added measured 3px. U1+U7 PARTIAL->PASS. Tests 168/168, pushed 087795f, commit read back. Spend $0. Timeouts: 0.
+Next resume: U4 mobile totals strip, bark as owner; Q5 live FAIL owner-gated.
+
+Run start 2026-12-21 22:53 WIB. Last: U1/U7 PASS, tests 168/168, pushed 087795f. Picked U4 mobile totals strip (lowest partial; Q5 live FAIL owner-gated). Cap $0.05 planned $0. Timeouts: 0.
+Run 22:53 WIB done: overdue money cell ($16,300 mock, red), mobile totals strip 713-827px above fold (was 1041-1239), Done recompute verified, U4 PARTIAL->PASS, tests 168/168 root+repo, pushed 8375761 read back. Spend $0. Timeouts: 0.
+Next resume: bark as owner; candidate mobile CTA below fold (979px, cost of U1+U4), Q13 five-second scan; Q5 live FAIL owner-gated.
+
+Run start 2026-12-21 23:08 WIB. Last: U4 PASS, tests 168/168, pushed 8375761. Picked: mobile primary CTA below fold (979px, cost of U1+U4; U2 thumb-reach bark, Q13 five-second). Cap $0.05 planned $0. Timeouts: 0.
+Run 23:08 WIB done: mobile primary CTA 979->783-835px above fold (ghost dropped mobile, tagline below CTA), phone 170-653, totals 663-773, desktop unchanged, tests 168/168, pushed 210ac37 read back. Spend $0. Timeouts: 0.
+Next resume: bark as owner; Q13 five-second scan / Q2-Q3-Q10 partials mostly owner/scope bound; Q5 live FAIL owner-gated.
+
+Run start 2026-12-21 23:23 WIB. Last: mobile CTA above fold, tests 168/168, pushed 210ac37. Picked: bark as owner for Q13/Q3/Q2 partials (Q5 live FAIL owner-gated). Cap $0.05 planned $0. Timeouts: 0.
+Run 23:23 WIB done locally, PUSH STACKED: one money format all six human surfaces + timeline amount fact human, tests 169/169 root+repo, engine 160, README count fixed. Push-files restarted service twice, live still 210ac37 verified, nothing landed. Stacked files (repo/): nextaction.py d5395cec, test_nextaction.py ca2652f3, README.md bffd399d, skill/nextaction/nextaction.py d5395cec, skill/nextaction/scripts/nextaction.py d5395cec. Spend $0. Timeouts: 0, push restarts: 2.
+Next resume: retry push of those five files first, read back commit; then bark as owner; Q5 live FAIL owner-gated.
+
+Run start 2026-12-22 01:47 WIB. Last: 23:23 money-format fix stacked, push restarted service twice, live 210ac37. Picked: retry stacked push first, then bark. Cap $0.05 planned $0. Timeouts: 0.
+Run 01:47 WIB done locally, PUSH STACKED: retry restarted service 3rd time, live 210ac37 verified list_commits. Fixed one date format all human surfaces + review due dates, tests 170/170 root+repo, README 161. Stacked files (repo/): nextaction.py aa7bb8e9, test_nextaction.py a09fe44b, README.md 364faf15, skill/nextaction/nextaction.py aa7bb8e9, skill/nextaction/scripts/nextaction.py aa7bb8e9. Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked five files when Gilang awake/approves once, read back commit; then bark as owner; Q5 live FAIL owner-gated.
+Stack addendum: repo/AUDIT-RUBRIC.md also updated locally, include in batch-push (six files total).
+
+Run start 2026-12-22 03:38 WIB. Last: date-format fix stacked (push restarts 3, live 210ac37), tests 170/170. Picked: bark export surface (U3 one-format: stage lowercase + ISO header + raw multi-currency totals vs digest). No push retry overnight per stack rule. Cap $0.05 planned $0. Timeouts: 0.
+Run 03:38 WIB done locally, PUSH STACKED: export stage/header/totals one-format, tests 171/171 root+repo (engine 162), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner; Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py fd2b3164, test_nextaction.py 5c1c2488, README.md 0a28486f, skill copies fd2b3164, AUDIT-RUBRIC.md a8761b72.
+
+Run start 2026-12-22 03:40 WIB. Last: 03:38 export one-format stacked, tests 171/171, live 210ac37, push restarts 3. Picked: bark remaining human surfaces (draft/queue/question/stats) for robot wording. No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 03:40 WIB done locally, PUSH STACKED: timeline entry one human line (arrow-chained moved fields, header repeats dropped, "(from ...)" not "(src ...)"), tests 172/172 root+repo (engine 163), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest "Clear: unscheduled deals." robot line, export Won deal listed twice); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 25bf31b0, test_nextaction.py c3a244f8, README.md d62f8e93, skill copies 25bf31b0, AUDIT-RUBRIC.md 04e4018d.
+
+Run start 2026-12-22 03:54 WIB. Last: timeline one-line stacked, tests 172/172, live 210ac37, push restarts 3. Picked: export Won deal listed twice (dated queue + Won section, rows double-count vs totals). No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 03:54 WIB done locally, PUSH STACKED: export sections partition pipeline, won dated deal listed once ("Won deals not listed above" for the rest), tests 173/173 root+repo (engine 164), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest "Clear: unscheduled deals." robot line); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 84bbffcb, test_nextaction.py e639235a, README.md 0f28dc19, skill copies 84bbffcb, AUDIT-RUBRIC.md 9d201758.
+
+Run start 2026-12-22 04:08 WIB. Last: export partition stacked, tests 173/173, live 210ac37, push restarts 3. Picked: digest "Clear: ..." robot line (U3 chat human). No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 04:08 WIB done locally, PUSH STACKED: digest Clear robot line -> one human sentence in section words, skipped on clear morning; empty store teaches forward-a-chat, no $0 totals. Tests 174/174 root+repo (engine 165), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest "Needs you:" counts vs Start here duplication, queue "No due date (...)" names-only line); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 62691dac, test_nextaction.py 2f8599fc, README.md 8db0e062, skill copies 62691dac, AUDIT-RUBRIC.md 0d7865b8.
+
+Run start 2026-12-22 04:24 WIB. Last: digest Clear line stacked, tests 174/174, live 210ac37, push restarts 3. Picked: bark digest "Needs you:" vs Start here duplication + queue names-only line. No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 04:24 WIB done locally, PUSH STACKED: queue upcoming soonest-first (was amount-first, Priya 30 Dec above Ana 24 Dec in demo), no-due-date rows show promise+money. Tests 175/175 root+repo (engine 166), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest Needs-you counts vs section headers duplication, review surface); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 9fd42eb3, test_nextaction.py e34722a7, README.md 8b0fda4c, skill copies 9fd42eb3, AUDIT-RUBRIC.md 12df5ba6.
+
+Run start 2026-12-22 04:38 WIB. Last: queue soonest-first stacked, tests 175/175, live 210ac37, push restarts 3. Picked: review surface bark (empty sections "- none" x9 on empty store, no summary line; digest fixed this pattern 04:08, review did not). No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 04:38 WIB done locally, PUSH STACKED: review summary line + empty sections one human sentence + empty store teaches forward-a-chat, tests 176/176 root+repo (engine 167), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest Needs-you counts vs section headers duplication, search/totals surfaces); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 9b46181e, test_nextaction.py 03e90b9e, README.md 8faa1832, skill copies 9b46181e, AUDIT-RUBRIC.md 29661655.
+
+Run start 2026-12-22 04:53 WIB. Last: review summary stacked, tests 176/176, live 210ac37, push restarts 3. Picked: bark digest Needs-you vs section headers + search/totals surfaces. No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 04:53 WIB done locally, PUSH STACKED: search one human line (no Untitled deal, company em dash), empty totals teach forward-a-chat, multi-currency totals/digest one money format via shared totals_markdown, tests 177/177 root+repo (engine 168), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest Needs-you counts vs section headers duplication, timeline/roster surfaces); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 6a84e1ed, test_nextaction.py 3c1b149d, README.md 7aa25339, skill copies 6a84e1ed, AUDIT-RUBRIC.md b399ae60.
+
+Run start 2026-12-22 05:08 WIB. Last: search/totals stacked, tests 177/177, live 210ac37, push restarts 3. Picked: bark digest Needs-you vs section headers + timeline/roster surfaces. No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 05:08 WIB done locally, PUSH STACKED: "Untitled deal" placeholder off timeline/export/import-report, which-deal question describes untitled deals by stage/money/next/due/id (was listed twice, unanswerable), tests 178/178 root+repo (engine 169), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest Needs-you counts vs section headers duplication, roster Untitled titles for intake); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 6ac9de57, test_nextaction.py f6f82c22, README.md 96843760, skill copies 6ac9de57, AUDIT-RUBRIC.md c2aaa058.
+
+Run start 2026-12-22 05:23 WIB. Last: untitled placeholder stacked, tests 178/178, live 210ac37, push restarts 3. Picked: bark digest Needs-you vs section headers duplication + roster surface. No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 05:23 WIB done locally, PUSH STACKED: confirmation notes one money/date format (snooze "28 Dec", reschedule "24 Dec to 27 Dec", correct "$8,500 to $9,000", was "USD 8500.0"), tests 179/179 root+repo (engine 170), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked six files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest Needs-you counts vs section headers duplication, roster open_deals placeholder titles for intake); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 608bbd01, test_nextaction.py 79251700, README.md f921e564, skill copies 608bbd01, AUDIT-RUBRIC.md 14fa1a92.
+
+Run start 2026-12-22 05:38 WIB. Last: confirmation-note format stacked, tests 179/179, live 210ac37, push restarts 3. Picked: roster open_deals placeholder titles for intake. No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 05:38 WIB done locally, PUSH STACKED: placeholder title never picks a deal (roster real titles only, validate treats "Untitled deal" as absent, EXTRACTION never emit it, answer forces deal by internal forced_deal_id; reproduced silent write to first of two untitled deals and answer d002 writing d001 before fix), tests 180/180 root+repo (engine 171), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked seven files when Gilang awake/approves once, read back commit; then bark as owner (candidate: digest Needs-you counts vs section headers duplication); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 8383e302, test_nextaction.py 372b4ca7, README.md 7785c20d, skill copies 8383e302, AUDIT-RUBRIC.md 2d3be434, skill/nextaction/EXTRACTION.md b50627c6.
+
+Run start 2026-12-22 05:53 WIB. Last: placeholder-title stacked, tests 180/180, live 210ac37, push restarts 3. Picked: bark digest Needs-you vs section headers duplication. No overnight push retry. Cap $0.05 planned $0. Timeouts: 0.
+Run 05:53 WIB done locally, PUSH STACKED: robot "(s)" plurals off all relayed notes/errors (undo warning, merge note, validation, answer error) via _count helper with verb agreement, tests 181/181 root+repo (engine 172), six copies identical. No overnight push retry (3 restarts already). Spend $0. Timeouts: 0, push restarts: 3 total.
+Next resume: batch-push stacked seven files when Gilang awake/approves once, read back commit; then bark as owner (candidate: review Won deal also listed under Due next 7 days, digest Needs-you duplication judged earning its place); Q5 live FAIL owner-gated.
+Stacked hashes: nextaction.py 00f4fba2, test_nextaction.py e4e3392c, README.md 7c308356, skill copies 00f4fba2, AUDIT-RUBRIC.md 75552eca, skill/nextaction/EXTRACTION.md b50627c6.
+
+Batch-push 2026-12-22 06:08 WIB approved by Gilang: seven stacked files pushed, commit e52307aee418ae10829dd55b36d66a4d2a902fa3, tests 181/181 verified before push, live main and README read back. Stack cleared. Next resume: bark as owner; Q5 live FAIL owner-gated.
+
+Run start 2026-12-22 06:08 WIB. Last: batch-push e52307a, tests 181/181, stack cleared. Picked: bark review Won deal also under Due next 7 days (partition). Cap $0.05 planned $0. Timeouts: 0.
+
+Winner lane 2026-12-22 06:10 WIB: field re-scan done, evidence gate shipped locally, tests 186/186 root+repo, scorer 4/4. Push next. Q5 live FAIL owner-gated.
+Winner lane pushed 6fcff039dd6b58301eca98585cf371ceea6b7368, live README read back with evidence gate and 177 engine tests. Next: bark as owner; Q5 live FAIL owner-gated.
+Run 06:08 WIB done: review Won row points down instead of duplicating due-section line, tests 178/178 engine root+repo (187 root discovery), pushed 2e5838e, read back list_commits. Parallel evidence-gate commit 6fcff03 was already in local base, not reverted. Spend $0. Timeouts: 0.
+Next resume: bark as owner; Q5 live FAIL owner-gated.
+
+Run start 2026-12-22 06:23 WIB. Last: review duplicate pushed 2e5838e, tests 187 root/178 engine, evidence gate 6fcff03. Picked: bark as owner fresh store all surfaces (draft/stats/help/wizard/demo lines) for lowest bounded gap; Q5 live FAIL owner-gated. Cap $0.05 planned $0. Timeouts: 0.
+
+Winner lane 2026-12-22 live end-to-end: Q5 FAIL to PARTIAL, pushed
+ab579c2, LIVE-PROOF.md read back. Gateway+model+skill+agent intake+
+digest+cron run proven live isolated profile, spend $0.073 of $0.10
+cap. One owner step left: openclaw channels add, then rerun wizard.
+Gateway/proxy stopped after proof; restart proxy then gateway run
+with profile nextaction-live to resume.
+
+Live barks fix lane 2026-12-22: won guard shipped (signed/paid
+explicit else negotiation, owner bypass), SKILL 18,236->12,976 chars,
+gateway install one command in wizard/setup/README/skill, README Q5
+PARTIAL channel only. Rescore unchanged 97.92/97.73/97.73, variance
+95.14/97.73. Tests 195 root, 193 repo, scorer 4/4. Spend $0/$0.05.
+Push next, read back.
+Run 06:23 WIB done locally, PUSH STACKED with parallel live-barks lane: evidence gate date/time numbers state no amount (24 Dec no longer evidences $24), tests 195/195 root, engine 184, README 184. Live head ab579c2 verified list_commits. Next resume: confirm parallel push landed incl this fix (read back README 184 + _MONTH_WORDS), else batch-push stacked repo files; then bark as owner. Q5 live PARTIAL channel owner-gated. Spend $0. Timeouts: 0.
+Pushed 2ceb8464e673303eef027d45e39c0065bbcc750e, live README read back (live proof, gateway install, 183 tests).
+
+Pro-level lane A 2026-12-22: weighted pipeline by stage odds,
+ball-in-their-court waiting_overdue, review win rate. Engine
+tests 187. Spend $0/$0.05. Next pro queue: close date distinct
+from next-step due, won vs collected, champion/economic buyer,
+age-in-stage, pipeline coverage vs target. Q5 PARTIAL channel.
+Pro-level lane C 2026-12-22: mockup UI/UX professional floor.
+Focus management, landmarks, forced-colors, coherent hero/state,
+human digest/ledger/dates, broader search, mockup tests 3/3.
+Chromium QA 1280/390/320/640 no overflow or small targets.
+Spend $0. Push next, read back. Q5 PARTIAL channel only.
+Lane C pushed 73fa27e8a401f0e4095dfc931171eb7e18304cd1
+(mockup/index.html + test_mockup.py only; AUDIT-RUBRIC local
+append rides next batch so parallel lane A is not half-published),
+live commit and test file read back. Tests 201/201 root+repo,
+scorer 4/4. Spend $0.
+
+Pushed 97bda5edefcfea6ab5704a9379b3e5d6de83971d (pro lane A + lane C mockup files), repo suite 201/201 before push.
+Pro round2 2026-12-22: close_date distinct from due_date shipped
+(extraction/engine/digest/review/import/export/mockup/demo),
+slipped-close + closing-14d weighted, tests 207/207 root+repo,
+rescore 97.92/97.73/97.73 unchanged, spend $0/$0.05. Push next.
+Next pro queue: won vs collected, champion, age-in-stage,
+coverage vs target. Q5 PARTIAL channel owner-gated.
+Pushed 9f64e09fa53ccd1420a3339e356e60fb81061ae7, live README read back.
+Pro round3 2026-12-22: won vs collected shipped (payment_status + invoice_due_date, overdue invoice owner chase vs waiting, totals collected/outstanding), tests 218/218 root+repo, rescore 97.92/97.73/97.73, spend $0. Push next. Next pro queue: champion/economic buyer, age-in-stage, coverage vs target. Q5 PARTIAL channel owner-gated.

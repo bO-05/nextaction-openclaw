@@ -58,7 +58,9 @@ def sample_events(today):
         ({"source_msg_id": "demo-005", "person": "Sam Lee",
           "company": "Lee Fitness", "amount": 6000,
           "stage": "won", "next_action": "Kickoff call",
-          "due_date": _day(today, 1)}, 1),            # won follow-through
+          "due_date": _day(today, 1),
+          "payment_status": "invoiced",
+          "invoice_due_date": _day(today, -2)}, 1),  # won, invoice overdue
         ({"source_msg_id": "demo-006", "person": "Sam Ortiz",
           "company": "Ortiz Auto", "amount": 3000,
           "stage": "lost", "lost_reason": "Chose a cheaper vendor",

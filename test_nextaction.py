@@ -3268,3 +3268,197 @@ class TestCloseDateDistinct(unittest.TestCase):
              "close_date": "next Friday"}, today="2026-12-22")
         self.assertIn("close_date_invalid", r["queued"])
         self.assertIsNone(s.data["deals"][0].get("close_date"))
+
+
+class TestConditionalAmountAndWonStaleNext(unittest.TestCase):
+    """Live lived-week barks 2026-12-22: hedged budget silently
+    replaced a confirmed amount; signed-and-paid deal still said
+    Start here: send contract."""
+
+    def _jon(self):
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "j1", "person": "Jon Park",
+             "company": "Harbor Fitness", "amount": 12000,
+             "stage": "qualified", "next_action": "send proposal",
+             "due_date": "2026-12-24",
+             "evidence": "Budget is $12,000 for the booking system.",
+             "source_text": "Budget is $12,000 for the booking system."},
+            today="2026-12-22")
+        return s
+
+    def test_conditional_amount_change_queues_not_stores(self):
+        s = self._jon()
+        text = ("Actually the budget might stretch to $15,000, not "
+                "sure yet, I need to check with my partner first.")
+        r = s.apply_event(
+            {"source_msg_id": "j2", "person": "Jon Park",
+             "amount": 15000, "evidence": text, "source_text": text},
+            today="2026-12-23")
+        self.assertIn("amount_conditional_change", r["queued"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 12000)
+        self.assertIn("$15,000", r["queued_question"])
+        r = s.answer(1, yes=True, today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 15000)
+
+    def test_certain_amount_change_stores(self):
+        s = self._jon()
+        text = "Budget is now $15,000, partner approved it."
+        r = s.apply_event(
+            {"source_msg_id": "j3", "person": "Jon Park",
+             "amount": 15000, "evidence": text, "source_text": text},
+            today="2026-12-23")
+        self.assertNotIn("amount_conditional_change", r["queued"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 15000)
+
+    def test_first_conditional_budget_stores_as_estimate(self):
+        s = Store()
+        text = "Budget might be around $8,000 for this."
+        s.apply_event(
+            {"source_msg_id": "j4", "person": "Ana Ruiz",
+             "amount": 8000, "evidence": text, "source_text": text},
+            today="2026-12-22")
+        self.assertEqual(s.data["deals"][0]["amount"], 8000)
+
+    def test_won_without_followthrough_clears_stale_promise(self):
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "m1", "person": "Maya Chen",
+             "amount": 4800, "stage": "negotiation",
+             "next_action": "send contract",
+             "due_date": "2026-12-25"}, today="2026-12-22")
+        text = "We signed the contract today and paid $4,800 in full."
+        s.apply_event(
+            {"source_msg_id": "m2", "person": "Maya Chen",
+             "amount": 4800, "stage": "won",
+             "evidence": text, "source_text": text},
+            today="2026-12-27")
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "won")
+        self.assertIsNone(deal["next_action"])
+        self.assertIsNone(deal["due_date"])
+        self.assertNotIn("send contract",
+                         s.digest_markdown("2026-12-28"))
+
+    def test_won_with_kickoff_keeps_followthrough(self):
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "m3", "person": "Maya Chen",
+             "amount": 4800, "stage": "negotiation",
+             "next_action": "send contract",
+             "due_date": "2026-12-25"}, today="2026-12-22")
+        text = "Signed and paid $4,800. Kickoff call next."
+        s.apply_event(
+            {"source_msg_id": "m4", "person": "Maya Chen",
+             "amount": 4800, "stage": "won",
+             "next_action": "Schedule kickoff",
+             "due_date": "2026-12-30",
+             "evidence": text, "source_text": text},
+            today="2026-12-27")
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["next_action"], "Schedule kickoff")
+        self.assertEqual(deal["due_date"], "2026-12-30")
+
+
+class WonVsCollectedTests(unittest.TestCase):
+    def signed(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "p1", "person": "Maya Chen",
+                       "amount": 6000, "stage": "won",
+                       "payment_status": "uninvoiced"},
+                      today="2026-12-22")
+        return s
+
+    def test_signed_won_is_uninvoiced_not_collected(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "p0", "person": "Ana Ruiz",
+                       "amount": 5000, "stage": "won"},
+                      today="2026-12-22")
+        self.assertEqual(s.data["deals"][0]["payment_status"],
+                         "uninvoiced")
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"], t["outstanding"],
+                          t["uninvoiced_won"]), (5000, 0, 5000, 5000))
+        md = s.digest_markdown("2026-12-23")
+        self.assertIn("Won, not invoiced yet", md)
+        self.assertIn("send invoice", md)
+
+    def test_invoice_overdue_is_owner_chase_waiting_is_theirs(self):
+        s = self.signed()
+        s.apply_event({"source_msg_id": "p2", "person": "Maya Chen",
+                       "payment_status": "invoiced",
+                       "invoice_due_date": "2026-12-20"},
+                      today="2026-12-22")
+        d = s.digest("2026-12-23")
+        self.assertEqual(len(d["overdue_invoices"]), 1)
+        self.assertEqual(d["overdue_invoices"][0]
+                         ["invoice_days_overdue"], 3)
+        self.assertIn("Start here: chase payment",
+                      s.digest_markdown("2026-12-23"))
+        s2 = self.signed()
+        s2.apply_event({"source_msg_id": "p2", "person": "Maya Chen",
+                        "payment_status": "invoiced",
+                        "invoice_due_date": "2026-12-30"},
+                       today="2026-12-22")
+        d2 = s2.digest("2026-12-23")
+        self.assertEqual(len(d2["invoices_waiting"]), 1)
+        self.assertEqual(d2["overdue_invoices"], [])
+        self.assertIn("waiting on them", s2.digest_markdown("2026-12-23"))
+
+    def test_paid_implies_won_and_collects(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "p1", "person": "Jonah Park",
+                       "amount": 4000, "stage": "negotiation"},
+                      today="2026-12-22")
+        s.apply_event({"source_msg_id": "p2", "person": "Jonah Park",
+                       "payment_status": "paid"}, today="2026-12-23")
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["payment_status"]),
+                         ("won", "paid"))
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]), (4000, 0))
+        self.assertEqual(s.digest("2026-12-24")["overdue_invoices"], [])
+
+    def test_payment_never_moves_backward_on_stale_forward(self):
+        s = self.signed()
+        s.apply_event({"source_msg_id": "p2", "person": "Maya Chen",
+                       "payment_status": "paid"}, today="2026-12-23")
+        r = s.apply_event({"source_msg_id": "p3", "person": "Maya Chen",
+                           "payment_status": "invoiced",
+                           "invoice_due_date": "2026-12-30"},
+                          today="2026-12-24")
+        self.assertIn("payment_backward", r["queued"])
+        self.assertEqual(s.data["deals"][0]["payment_status"], "paid")
+
+    def test_unknown_payment_status_queues(self):
+        s = self.signed()
+        r = s.apply_event({"source_msg_id": "p9", "person": "Maya Chen",
+                           "payment_status": "pending"},
+                          today="2026-12-23")
+        self.assertIn("payment_status_unknown", r["queued"])
+        self.assertEqual(s.data["deals"][0]["payment_status"],
+                         "uninvoiced")
+
+    def test_review_timeline_export_import_round_trip(self):
+        s = self.signed()
+        s.apply_event({"source_msg_id": "p2", "person": "Maya Chen",
+                       "payment_status": "invoiced",
+                       "invoice_due_date": "2026-12-20"},
+                      today="2026-12-22")
+        self.assertIn("invoices overdue, chase payment",
+                      s.review_markdown("2026-12-23"))
+        self.assertIn("outstanding", s.review_markdown("2026-12-23"))
+        tl = s.timeline_markdown("Maya Chen")
+        self.assertIn("payment", tl)
+        self.assertIn("invoice due", tl)
+        csv_text = s.export_csv()
+        self.assertIn("payment_status", csv_text.splitlines()[0])
+        s2 = Store()
+        report = s2.import_csv(csv_text, today="2026-12-23")
+        self.assertTrue(report["ok"], report)
+        deal = s2.data["deals"][0]
+        self.assertEqual((deal["payment_status"],
+                          deal["invoice_due_date"]),
+                         ("invoiced", "2026-12-20"))
+        self.assertEqual(s2.totals()["invoiced_outstanding"], 6000)
