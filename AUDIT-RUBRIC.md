@@ -30,8 +30,9 @@ in a bounded path, stated plainly. Fail means not true today.
 3. Show, do not tell? Bar: first screen shows forward to morning list
    before any feature claim. Evidence: hero chat panel, digest Start
    here plus overdue money, screenshot judged at mobile width. Grade:
-   PARTIAL. Simulated hero labelled; no live channel or video proof yet,
-   rivals Clawback and Latch show live systems.
+   PARTIAL. Simulated hero labelled; live system proof exists
+   upstream of the channel (LIVE-PROOF.md), no live channel or
+   video proof yet, rivals Clawback and Latch show live systems.
 4. Delivers what it promised? Bar: every promise in README maps to a
    command and a test. Evidence: 161 tests, digest sections, undo,
    import, backup/restore, snooze/done/reschedule/correct. Grade: PASS
@@ -91,8 +92,9 @@ in a bounded path, stated plainly. Fail means not true today.
 
 ## Ranked gaps into loop queue
 
-1. Live integration proof, FAIL, owner-gated. Wizard rerun loop ready;
-   needs Gilang gateway, model, channel, cron confirm. Never fake.
+1. Live integration proof, PARTIAL, channel only. Needs Gilang
+   `openclaw channels add`, wizard rerun, first digest arrival
+   confirm. Never fake.
 2. Show-dont-tell live proof, PARTIAL, blocked by gap 1 plus video gate.
 3. Manual merge/rename duplicate by hand, FIXED 2026-12-21 22:10 run.
 4. Answer-question shortcut in plain words, FIXED 2026-12-21 22:23 run.
@@ -321,3 +323,13 @@ Won and Due today. Won row now points down ("Kickoff call still to
 do, listed below"); due section carries the full promise once.
 Won with nothing due soon keeps next/due on its row. Tests 178/178
 engine (187 root discovery), pushed after batch-push e52307a.
+
+Fixed 2026-12-22 live barks fix lane: won-before-signing guard in
+extraction prompt, contract, skill, and engine (signed or paid
+explicit, else negotiation; owner words bypass), 5 regression tests,
+published rescore unchanged. SKILL.md load path 18,236 to 12,976
+chars, about 1,315 fewer approximate tokens per call. Gateway
+persistence one command in wizard, setup, README, skill:
+`openclaw gateway install`, restart with `openclaw gateway restart`.
+README live claim updated to Q5 PARTIAL channel only. Tests 195/195
+root, 193/193 repo, scorer 4/4. Spend $0 of $0.05 cap.

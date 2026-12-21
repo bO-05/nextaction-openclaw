@@ -2981,6 +2981,34 @@ class EvidenceGateTests(unittest.TestCase):
                       r["error"])
         self.assertEqual(s.data["deals"], [])
 
+    def test_date_and_time_numbers_state_no_amount(self):
+        # Bark 2026-12-22: "send the quote by 24 Dec" stored a $24
+        # deal, the date number passing as amount evidence. A day,
+        # a year, and a call time are not money; a real amount in
+        # the same sentence still counts.
+        refused = [(24, "send the revised quote by 24 Dec"),
+                   (24, "send the revised quote by Dec 24"),
+                   (2026, "start in 2026, quote to follow"),
+                   (3, "call at 3pm about the quote"),
+                   (24, "quote due 24/12")]
+        for amount, quote in refused:
+            s = Store()
+            r = s.apply_event(
+                {"source_msg_id": "e6", "person": "Maya Chen",
+                 "amount": amount, "evidence": quote,
+                 "source_text": quote}, today="2026-12-22")
+            self.assertFalse(r["ok"], (amount, quote, r))
+            self.assertEqual(s.data["deals"], [])
+        for amount, quote in [(24, "$24 total, send by 24 Dec"),
+                              (2026, "budget is 2026 dollars")]:
+            s = Store()
+            r = s.apply_event(
+                {"source_msg_id": "e7", "person": "Maya Chen",
+                 "amount": amount, "evidence": quote,
+                 "source_text": quote}, today="2026-12-22")
+            self.assertTrue(r["ok"], (amount, quote, r))
+            self.assertEqual(s.totals()["open_pipeline"], amount)
+
     def test_quote_without_message_text_is_refused(self):
         s = Store()
         r = s.apply_event(
@@ -3009,3 +3037,52 @@ class EvidenceGateTests(unittest.TestCase):
         self.assertEqual(s.totals()["open_pipeline"], 12000)
         self.assertIn("budget is now $12k",
                       s.timeline_markdown("Maya Chen"))
+
+
+class WonGuardTests(unittest.TestCase):
+    # Live bark 2026-12-22: quote accepted, contract not signed,
+    # extraction called it won. Won needs signed or paid explicit.
+    def _apply(self, text, next_action, owner=False):
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "w1", "person": "Maya Chen",
+             "company": "Northwind Bakery", "amount": 4500,
+             "stage": "won", "next_action": next_action,
+             "due_date": "2026-12-25", "evidence": text,
+             "source_text": text}, today="2026-12-22",
+            owner_channel=owner)
+        self.assertTrue(r["ok"], r)
+        return s.data["deals"][0]["stage"], s.totals()
+
+    def test_accepted_quote_contract_to_send_is_negotiation(self):
+        stage, totals = self._apply(
+            "Quote accepted for $4,500, please send the contract",
+            "Send contract")
+        self.assertEqual(stage, "negotiation")
+        self.assertEqual(totals["open_pipeline"], 4500)
+        self.assertEqual(totals["won"], 0)
+
+    def test_signed_contract_stays_won(self):
+        stage, totals = self._apply(
+            "Contract signed for $4,500, kickoff next",
+            "Schedule kickoff")
+        self.assertEqual(stage, "won")
+        self.assertEqual(totals["won"], 4500)
+
+    def test_paid_deposit_stays_won_even_sending_receipt(self):
+        stage, _ = self._apply(
+            "Deposit paid, $4,500 total, send the contract copy",
+            "Send contract copy")
+        self.assertEqual(stage, "won")
+
+    def test_not_signed_and_confirm_acceptance_not_won(self):
+        stage, _ = self._apply(
+            "Not signed yet, $4,500 agreed in principle",
+            "Confirm acceptance in writing")
+        self.assertEqual(stage, "negotiation")
+
+    def test_owner_words_can_mark_won(self):
+        stage, _ = self._apply(
+            "Mark Maya won at $4,500, I will send the contract",
+            "Send contract", owner=True)
+        self.assertEqual(stage, "won")

@@ -120,7 +120,7 @@ Optional, include only when stated:
   name queues "Which Sam is this about?" instead of guessing. A near-name
   with no shared email ("Leo Martin" vs "Leo Martins") stays separate until
   an alias is confirmed.
-- Stage: no backward move and no reopening won or lost without
+- Stage: won claimed while the evidence shows a contract still to send or sign, with no signed or paid stated, is stored as negotiation. No backward move and no reopening won or lost without
   `correction: true`. Lost clears next action and due date.
 - Dates: invalid dates queue a question; they are never repaired silently.
 - Amounts: negative amounts queue a question. Amount history is append-only.

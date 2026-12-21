@@ -60,7 +60,8 @@ if [ "$SKIP_OPENCLAW" = "1" ]; then
 elif command -v openclaw >/dev/null 2>&1; then
   echo "2. Installing the skill into OpenClaw..."
   if openclaw skills install ./skill/nextaction; then
-    echo "   Skill installed. Restart the Gateway to refresh skills if it asks."
+    echo "   Skill installed. Keep the Gateway alive as a service:"
+    echo "     openclaw gateway install   (once; restart: openclaw gateway restart)"
   else
     echo "   Skill install did not complete. The usual cause is an"
     echo "   unconfigured Gateway. Configure the Gateway, then run:"
@@ -109,7 +110,10 @@ echo "4. Morning digest cron (run once the Gateway is configured):"
 echo "   openclaw cron add --name nextaction-morning-digest --cron \"0 8 * * *\" \\"
 echo "     --tz ${IANA:-<your-iana-timezone>} --session isolated \\"
 echo "     --message \"Run the NextAction morning digest for today and present it.\""
-echo "   Confirm the first digest actually arrives in your chat."
+echo "   The Gateway must stay running for cron to fire. One command"
+ echo "   installs it as a persistent service: openclaw gateway install"
+ echo "   Restart after config changes: openclaw gateway restart"
+ echo "   Confirm the first digest actually arrives in your chat."
 echo
 echo "Done. Forward a message about a deal to your OpenClaw chat and ask"
 echo "for the queue. Backup any time with:"

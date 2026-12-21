@@ -16,7 +16,7 @@ python3 demo.py
 
 That builds a sample pipeline in its own file and prints the morning digest: overdue, due today, stale, won follow-through, recently lost, one waiting question. Copy-paste lines after the digest let you search, read a timeline, and undo. `python3 demo.py --reset` rebuilds the sample, `python3 demo.py --remove` deletes it, and both refuse to touch any file that is not the marked sample store. Or open [mockup/index.html](mockup/index.html) in a browser for the visual version. Simulated data either way, labelled. Nothing sends.
 
-**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. A deterministic identity resolver lane then reached 93.75% core on fixture one and 100% on the held-out fixture in fresh single-message runs, duplicate people zero and claim gate pass on both, one run per fixture on mock data. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 178 of 178, scorer tests 4 of 4.
+**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. A deterministic identity resolver lane then reached 93.75% core on fixture one and 100% on the held-out fixture in fresh single-message runs, duplicate people zero and claim gate pass on both, one run per fixture on mock data. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 183 of 183, scorer tests 4 of 4.
 
 ## Why
 
@@ -33,7 +33,7 @@ The model reads messy language and returns a JSON event. The event can carry the
 The deterministic engine owns the state decisions:
 
 - Identity merge by exact email, exact name or confirmed alias, first name plus surname initial, or a unique first name. Ambiguous names queue a question.
-- Stage rules. A deal cannot move backward or reopen after won or lost unless the event is marked as a correction.
+- Stage rules. Won needs signed or paid stated; a quote accepted with the contract still to send or sign is stored as negotiation. A deal cannot move backward or reopen after won or lost unless the event is marked as a correction.
 - Amount history. A changed budget is kept as history, not overwritten silently.
 - Due-date validation and overdue queue ranking.
 - Pipeline totals: open, won, lost.
@@ -67,7 +67,7 @@ You need OpenClaw, Python 3, and a model provider configured in OpenClaw. The en
 openclaw skills install ./skill/nextaction
 ```
 
-Then forward a message about a deal to your OpenClaw chat and ask for the queue. The skill load was tested on OpenClaw 2026.12.16 in an isolated profile, where it listed as ready, visible to the model, and available as a command, with its one required binary, `python3`, satisfied, and apply plus digest ran correctly from the installed skill folder. No gateway credentials were entered and no channel account was connected during that test, so live channel intake is still unproven.
+Then forward a message about a deal to your OpenClaw chat and ask for the queue. Live proof, 2026-12-22, isolated OpenClaw 2026.12.16 profile, mock customer data, no owner credential used: Gateway live on loopback, model provider through a capped local proxy, skill eligible and model-visible, a real agent turn forwarded a mock chat into sourced store facts, the digest presented in session, and the morning cron job created and run on demand producing the digest in its isolated session. Delivery was not-delivered because no chat channel is connected. That is the one remaining owner step: `openclaw channels add`, then rerun `python3 wizard.py` and confirm the first digest arrives in that chat. Intake from a real WhatsApp or Telegram account and delivery into it are unproven until then. Full evidence and the barks it found: [LIVE-PROOF.md](LIVE-PROOF.md).
 
 Schedule the morning queue with cron. Flags verified against OpenClaw 2026.12.16.
 
@@ -77,7 +77,7 @@ openclaw cron add --name nextaction-morning-digest --cron "0 8 * * *" \
   --message "Run the NextAction morning digest for today and present it."
 ```
 
-Cron runs via the Gateway, so the Gateway must be configured and running for the job to fire. Do not add `--no-deliver` to this job; that suppresses delivery of the queue. Confirm the delivery route and that the first run arrived.
+Cron runs via the Gateway, so the Gateway must be configured and stay running for the job to fire. A foreground Gateway dies with its terminal; install it as a persistent service with one command, `openclaw gateway install`, and restart it after config changes with `openclaw gateway restart`. Do not add `--no-deliver` to this job; that suppresses delivery of the queue. Confirm the delivery route and that the first run arrived.
 
 ## Switching from HubSpot, Salesforce, or a spreadsheet
 
@@ -161,7 +161,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 90.91% at $0.003690, batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 178 of 178 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 183 of 183 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a self-contained interactive mockup with simulated data, labelled as simulated on the page. Open it in a browser. No model runs in it and nothing on the page is a measured result.
 
@@ -171,7 +171,7 @@ Engine tests: 178 of 178 passing. Scorer tests: 4 of 4 passing. Eighteen of the 
 - Batch-of-10 accuracy leaks context: in run 4, 19 of 56 events carry a full person name the individual message does not contain, expanded from neighbouring messages in the batch. Single-message accuracy is measured in [BENCHMARK.md](BENCHMARK.md). It started at 79.17% and 79.55% core on the first two fixtures, reached 90.91% on the held-out fixture with roster intake and the full contract, and scored 87.50% and 88.64% with roster plus the compact prompt. Identity fragmentation was the main weakness; the deterministic context resolver in BENCHMARK.md now handles person-as-email, person-as-company, placeholder, and surname-only shapes with unique-candidate corroboration, measured fresh at 93.75% and 100% core with zero duplicates, one run per fixture.
 - Registered alias merges were 1 of 6 in the best run. The model used canonical names, so duplicates stayed at zero, but an unregistered short form in a later message can split a person into two records until the owner confirms the alias. The engine now queues a same-person question when a full name arrives after a short-form contact, and a yes answer merges the records, but the split still exists until answered.
 - The scorer judges next actions by token overlap. A correct paraphrase can lose points.
-- No live channel was connected during development. Intake was tested through the skill contract, the engine CLI, and the mockup, not through a real WhatsApp or Telegram account.
+- Live integration is partial, channel only. Gateway, model, skill, agent intake, digest, and cron run are proven live in an isolated profile with mock data ([LIVE-PROOF.md](LIVE-PROOF.md)); no real WhatsApp or Telegram account is connected, so channel intake and digest delivery into a real chat are unproven. The agent harness around extraction is also heavy, about 14.6k prompt tokens per model call in that run; the skill load path was trimmed after it, and the extraction itself stays cheap.
 - CSV import reads one file of deals. It does not connect to HubSpot or Salesforce, and it does not bring email history, notes, or attachments. A row with no person, or a person the engine cannot tell apart from another contact, is refused and reported instead of guessed.
 - One pipeline, one owner. No team permissions, no email sync, no reporting suite. That is the point, and it is also the boundary.
 

@@ -173,20 +173,30 @@ class Wizard:
         self._cron_rc = rc
         low = out.lower()
         if rc == 0:
-            return self.check("Gateway reachable", True,
-                              "cron list answered through the Gateway")
+            return self.check(
+                "Gateway reachable", True,
+                "cron list answered through the Gateway; keep it "
+                "alive as a service with one command, "
+                "openclaw gateway install, and restart it after "
+                "config changes with openclaw gateway restart")
         if "requires credentials" in low or "gateway.auth" in low:
             self.owner_step(
                 "Configure the Gateway and pair this device: "
-                "openclaw configure (choose Gateway), then rerun "
-                "python3 wizard.py")
+                "openclaw configure (choose Gateway), then install "
+                "it as a persistent service so it survives the "
+                "terminal closing: openclaw gateway install. "
+                "Restart after config changes: openclaw gateway "
+                "restart. Then rerun python3 wizard.py")
             return self.check(
                 "Gateway reachable", False,
                 "Gateway auth is not configured yet, so cron and "
                 "chat delivery cannot be verified from here")
         self.owner_step(
             "Start or configure the Gateway: openclaw configure, "
-            "then rerun python3 wizard.py")
+            "then openclaw gateway install so it runs as a "
+            "persistent service, not a foreground shell process. "
+            "Restart with openclaw gateway restart. Then rerun "
+            "python3 wizard.py")
         return self.check("Gateway reachable", False,
                           "cron list did not answer: "
                           + out.strip().splitlines()[0][:160]

@@ -69,3 +69,27 @@ agent-turn1.json, agent-turn2-digest.json, cron-add.txt,
 cron-runs2.txt, wizard-live2.json, proxy-usage*.jsonl, and the
 workspace store with sourced facts. Gateway token and config patch
 stay local and are never published.
+
+## Barks fixed after the live run, 2026-12-22
+
+- Won before signing: extraction prompt, contract, and skill now say
+  won only when signed or paid is explicitly stated; quote accepted
+  or contract still to send or sign is negotiation. Engine guard
+  enforces it from the evidence, source text, and next action, so a
+  claimed won with pending contract wording and no signed or paid
+  proof stores as negotiation. Owner's own words bypass. Dogfood of
+  the live message shape: Negotiation, open $4,500, won $0, digest
+  Start here send contract due 25 Dec. Published events rescored:
+  fixture one 97.92%, held-out 97.73%, fresh 97.73%, variance means
+  95.14% and 97.73%, duplicates 0, totals exact, no claim change.
+- Agent context: SKILL.md load path trimmed 18,236 to 12,976 chars,
+  about 1,315 fewer approximate tokens per call if the full skill
+  loads, same commands and safety rules. Intake prompt grew slightly
+  for the won rule. The 14.6k harness figure stands as measured;
+  no new live call was spent to re-measure it.
+- Persistence: wizard, setup, README, and skill now say one command,
+  `openclaw gateway install`, installs the Gateway as a persistent
+  service, `openclaw gateway restart` after config changes. The
+  local proxy was proof harness only; an owner with their own model
+  key skips it, and anyone running a local proxy must keep it in a
+  tracked background process or service the same way.

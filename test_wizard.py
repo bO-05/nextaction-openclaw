@@ -77,6 +77,8 @@ class WizardTests(unittest.TestCase):
         self.assertTrue(names["Skill ready in OpenClaw"])
         self.assertTrue(names["Self-test message"])
         self.assertFalse(names["Gateway reachable"])
+        self.assertIn("openclaw gateway install",
+                      " ".join(data["owner_steps"]))
         self.assertFalse(names["Model provider configured"])
         self.assertFalse(names["Chat channel connected"])
         self.assertFalse(names["Morning digest cron"])

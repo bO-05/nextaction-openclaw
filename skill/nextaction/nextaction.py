@@ -201,13 +201,48 @@ def _fold_quote(s):
     return " ".join(s.casefold().split()).strip('"')
 
 
+_MONTH_WORDS = ("january|february|march|april|may|june|july|august|"
+                "september|october|november|december|jan|feb|mar|apr|"
+                "jun|jul|aug|sep|sept|oct|nov|dec")
+
+
 def _evidence_amounts(text):
     """Numbers as a person writes them in chat: $4,500, 4.5k,
-    Rp2.000.000, 4,5 juta. Returns the values those tokens state."""
+    Rp2.000.000, 4,5 juta. Returns the values those tokens state.
+
+    Date and time numbers state no amount: "by 24 Dec" must not
+    evidence a $24 deal, "Dec 24, 2026" neither 24 nor 2026, a
+    3pm call not $3. A year-shaped number counts only with a
+    currency marker ($2026, 2026 dollars, 2,026)."""
     values = []
-    for raw, suffix in re.findall(
+    lowered = text.casefold()
+    for match in re.finditer(
             r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
-            r"\s*(k|m|juta|jt|ribu|rb)?\b", text.casefold()):
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", lowered):
+        raw, suffix = match.group(1), match.group(2)
+        if not suffix:
+            before = lowered[max(0, match.start(1) - 14):match.start(1)]
+            after = lowered[match.end(1):match.end(1) + 16]
+            if re.match(r"(?:st|nd|rd|th)\b", after) \
+                    or re.match(r"\s*(?:am|pm)\b", after) \
+                    or re.match(r":\d{2}\b", after) \
+                    or re.search(r"\d:$", before) \
+                    or re.match(r"/\d", after) \
+                    or re.search(r"\d/$", before) \
+                    or re.match(r"\s*(?:" + _MONTH_WORDS + r")\b",
+                                after) \
+                    or re.search(r"(?:" + _MONTH_WORDS + r")\s+$",
+                                 before):
+                continue
+            if re.fullmatch(r"\d{4}", raw) \
+                    and 1900 <= int(raw) <= 2099 \
+                    and not re.search(
+                        r"(?:\$|\u20ac|\u00a3|rp|usd|idr|eur)\s*$",
+                        before) \
+                    and not re.match(
+                        r"\s*(?:dollars?|usd|rupiah|idr|euros?|eur)\b",
+                        after):
+                continue
         if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw):
             value = float(re.sub(r"[.,]", "", raw))
         elif "," in raw or "." in raw:
@@ -222,7 +257,33 @@ def _evidence_amounts(text):
     return values
 
 
-def validate_event(ev, evidence_checked=False):
+def _won_is_premature(text):
+    """Live bark 2026-12-22: quote accepted, contract still to send,
+    extraction said won. Won needs signed or paid stated in the same
+    evidence. Pending contract/signing/acceptance wording without
+    that proof is negotiation, whatever stage extraction claimed."""
+    t = " " + _fold_quote(text or "") + " "
+    negated = re.search(
+        r"\b(not|n't|no|never|unsigned|awaiting|waiting|pending)\b"
+        r"[^.]{0,24}\b(sign|signed|signature|paid|payment)\b", t)
+    explicit = not negated and re.search(
+        r"\b(signed|countersigned|paid)\b|"
+        r"\b(payment|deposit|funds|invoice)\b[^.]{0,16}"
+        r"\b(received|cleared|paid)\b|"
+        r"\bsignature\b[^.]{0,16}\b(received|complete|done)\b", t)
+    if explicit:
+        return False
+    return bool(re.search(
+        r"\b(send|share|prepare|draft|review|return)\b[^.]{0,24}"
+        r"\b(contract|agreement)\b|"
+        r"\b(contract|agreement)\b[^.]{0,32}"
+        r"\b(to sign|signing|signature|redlines|review)\b|"
+        r"\b(sign|signing|signature)\b[^.]{0,20}"
+        r"\b(pending|needed|requested|next|by|before)\b|"
+        r"\bconfirm acceptance\b|\bclose (the )?deal\b", t))
+
+
+def validate_event(ev, evidence_checked=False, owner_channel=False):
     """Type-check before any mutation. Returns (cleaned, error).
 
     Evidence gate: intake passes the forwarded text transiently as
@@ -371,6 +432,12 @@ def validate_event(ev, evidence_checked=False):
                               "as written")
     if evidence is not None:
         out["evidence"] = evidence
+    if out.get("stage") == "won" and not owner_channel and _won_is_premature(
+            " ".join(x for x in (evidence, source_text,
+                                 out.get("next_action")) if x)):
+        # Accepted quote, contract still to send or sign: negotiation
+        # until signed or paid is stated. Owner's own words bypass.
+        out["stage"] = "negotiation"
     # source_text is transient proof for the gate, never stored.
     return out, None
 
@@ -921,6 +988,14 @@ class Store:
                         and d.get("amount") == context["amount"]:
                     score += 2
                 if context.get("stage") and d.get("stage") == context["stage"]:
+                    score += 1
+                elif (context.get("stage") in STAGES
+                      and d.get("stage") in STAGES
+                      and STAGES.index(context["stage"])
+                      == STAGES.index(d["stage"]) + 1):
+                    # One-step progression corroborates too: the won
+                    # guard stores accepted-quote as negotiation, so
+                    # a later "Asante WON" note must still resolve.
                     score += 1
                 if context.get("due_date") \
                         and d.get("due_date") == context["due_date"]:
@@ -1707,7 +1782,8 @@ class Store:
         correction (bool), confidence (0-1), uncertain_fields (list),
         currency. Uncertain identity fields and low-confidence events are
         held behind a question with their payload, never stored as fact."""
-        ev, error = validate_event(ev, evidence_checked=owner_channel)
+        ev, error = validate_event(ev, evidence_checked=owner_channel,
+                               owner_channel=owner_channel)
         if error:
             return {"ok": False, "error": error}
         # Trust boundary: owner_confirmed and a correction that
