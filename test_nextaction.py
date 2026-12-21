@@ -587,6 +587,7 @@ class TestDigestSearchUndo(unittest.TestCase):
                        "Overdue (1)", "Due today (1)",
                        "Due in the next 7 days (1)",
                        "no touch in 20d",
+                       "Start here:", "Overdue money: USD",
                        "Clear: stale deals, unscheduled deals, questions waiting"):
             self.assertIn(needle, md)
 

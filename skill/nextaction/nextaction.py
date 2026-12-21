@@ -2573,6 +2573,23 @@ class Store:
             lines.append("Needs you: " + ", ".join(bits) + ".")
         else:
             lines.append("Nothing needs you today.")
+        first = (d["overdue"] or d["due_today"] or d.get("due_soon")
+                 or d["stale"] or d["unscheduled"])
+        if first:
+            r = first[0]
+            lines.append(f"Start here: {esc(r['next_action']) or 'follow up'}"
+                         f" — {esc(r['person'])}"
+                         + (f" ({money(r)})" if r["amount"] is not None
+                            else "") + ".")
+        if d["overdue"]:
+            by_cur = {}
+            for r in d["overdue"]:
+                if r["amount"] is not None:
+                    by_cur[r["currency"]] = by_cur.get(r["currency"], 0) + r["amount"]
+            if by_cur:
+                lines.append("Overdue money: " + ", ".join(
+                    f"{cur} {amt:,.0f}" for cur, amt in
+                    sorted(by_cur.items())) + ".")
         if len(t["by_currency"]) > 1:
             for cur, b in sorted(t["by_currency"].items()):
                 lines.append(f"Open ({cur}): {b['open_pipeline']:,.0f}. "

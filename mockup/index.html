@@ -65,6 +65,42 @@
   .truth{margin-top:10px;font-size:14px;color:var(--muted);max-width:78ch}
   .truth strong{color:var(--ink)}
 
+
+  /* ---------- hero: story left, product surface right ---------- */
+  .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:28px;align-items:center;margin-top:8px}
+  .cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .cta{display:inline-flex;align-items:center;min-height:52px;padding:12px 22px;border:2px solid var(--ink);
+    border-radius:4px;font-weight:700;text-decoration:none}
+  .cta.primary{background:var(--red);border-color:var(--red);color:#fff7ea}
+  .cta.primary:hover{background:var(--red-ink)}
+  .cta.ghost{color:var(--ink);background:transparent}
+  .cta.ghost:hover{background:var(--paper-2)}
+  .trustline{font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:14px}
+  .phone{background:#1d1710;color:#f3ead6;border:2px solid var(--ink);border-radius:14px;
+    padding:16px;box-shadow:6px 8px 0 rgba(90,75,45,.35)}
+  .phone .ph-head{display:flex;justify-content:space-between;align-items:baseline;
+    font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#cbbd9d;
+    border-bottom:1px solid #4a3d28;padding-bottom:10px;margin-bottom:12px}
+  .bubble{max-width:88%;padding:10px 13px;border-radius:12px;font-size:15px;line-height:1.45;margin:0 0 10px}
+  .bubble.cust{background:#f6f0e2;color:var(--ink);border-bottom-left-radius:3px}
+  .bubble.me{background:#37543a;color:#eef3e4;margin-left:auto;border-bottom-right-radius:3px}
+  .bubble .when{display:block;font-family:var(--mono);font-size:11px;opacity:.65;margin-top:4px}
+  .digest-card{background:var(--card);color:var(--ink);border-radius:10px;padding:14px 16px;margin-top:12px}
+  .digest-card .dc-title{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--red-ink);font-weight:700}
+  .digest-card .dc-needs{font-family:var(--serif);font-size:19px;margin:6px 0 8px}
+  .digest-card ol{margin:0;padding-left:22px}
+  .digest-card li{margin:6px 0;font-size:15px}
+  .digest-card .late{color:var(--red-ink);font-weight:700;font-family:var(--mono);font-size:13px}
+  .digest-card .dc-foot{border-top:1px dashed var(--rule);margin-top:10px;padding-top:8px;font-size:13.5px;color:var(--muted)}
+  @media (max-width:860px){.hero{grid-template-columns:1fr;gap:18px}.scene{font-size:19px}}
+  @media (max-width:720px){
+    .promise{grid-template-columns:repeat(3,1fr)}
+    .promise div{border-top:none;border-left:1px solid var(--rule);padding:10px}
+    .promise div:first-child{border-left:none}
+    .promise .what{font-size:15px}.promise .why{display:none}
+    .cta{flex:1;justify-content:center}
+  }
+
   /* ---------- layout ---------- */
   .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:26px;align-items:start}
   .col{display:flex;flex-direction:column;gap:28px;min-width:0}
@@ -223,26 +259,39 @@
 
   <header class="top">
     <div class="brandrow">
-      <div>
-        <h1><span class="next">Next</span>Action</h1>
-        <p class="scene">Tuesday 9:40 pm, a customer approves the budget and asks for the revised quote by Thursday.
-          You reply "Sure" and close the chat. Thursday comes, <b>the quote never went out</b>.
-          The deal died from forgetting, not from a competitor.</p>
-        <p class="tagline">Forward that message to OpenClaw instead. It becomes a sourced deal record,
-          and every morning you get one list: who to follow up, what you promised, what is overdue.</p>
-      </div>
+      <h1><span class="next">Next</span>Action</h1>
       <span class="sim-badge">Simulated data</span>
-      <button class="btn secondary" id="resetBtn" type="button">Reset mock data</button>
+    </div>
+    <div class="hero">
+      <div>
+        <p class="scene">Tuesday 9:40 pm. "Budget approved, send the revised quote by Thursday."
+          You reply "Sure" and close the chat. Thursday comes, <b>the quote never went out</b>.</p>
+        <p class="tagline">Forward that message to OpenClaw instead. It becomes a sourced deal record,
+          and every morning one list tells you who to follow up, what you promised, and what is overdue.
+          Drafts wait for your approval. The agent never sends.</p>
+        <div class="cta-row">
+          <a class="cta primary" href="#sec-intake">Try forwarding a message</a>
+          <a class="cta ghost" href="#sec-digest">See the morning list</a>
+        </div>
+        <p class="trustline">No CRM form · one local file · every fact sourced · uncertainty asked, never guessed</p>
+      </div>
+      <div class="phone" aria-label="Example chat: a forwarded customer message becomes the morning list">
+        <div class="ph-head"><span>OpenClaw chat</span><span>example</span></div>
+        <p class="bubble cust">Budget approved, but can we move the call to Thursday?
+          Send the revised quote before then.<span class="when">Maya Chen · Tue 21:40</span></p>
+        <p class="bubble me">Forwarded to NextAction ✓<span class="when">you · Tue 21:41</span></p>
+        <div class="digest-card">
+          <div class="dc-title">Morning list · Thu 08:00</div>
+          <p class="dc-needs">Needs you: 1 overdue, 1 due today.</p>
+          <ol>
+            <li><strong>Send revised quote</strong> — Maya Chen, $12,000 <span class="late">due today</span></li>
+            <li><strong>Book demo call</strong> — Jonah Park, $6,800 <span class="late">3d overdue</span></li>
+          </ol>
+          <p class="dc-foot">Draft for Maya is ready below. You approve it, you send it.</p>
+        </div>
+      </div>
     </div>
 
-    <div class="promise" aria-label="How NextAction works">
-      <div><div class="step">1 · Forward</div><div class="what">The messy message, as it arrived</div>
-        <div class="why">No form, no fields, no CRM tab to keep current.</div></div>
-      <div><div class="step">2 · Remember</div><div class="what">One record, every fact sourced</div>
-        <div class="why">Uncertain names get one question. Nothing guessed, nothing silently merged.</div></div>
-      <div><div class="step">3 · Morning</div><div class="what">Who needs you today</div>
-        <div class="why">Overdue first, drafts ready for your approval. The agent never sends.</div></div>
-    </div>
     <div class="totals" aria-label="Pipeline totals, recomputed from the mock state">
       <div class="total"><div class="label">Open pipeline</div>
         <div class="value" id="tOpen">$0</div><div class="sub" id="tOpenSub"></div></div>
@@ -253,10 +302,9 @@
       <div class="total"><div class="label">Due now</div>
         <div class="value" id="tDue">0</div><div class="sub">overdue + today, 20 Dec 2026</div></div>
     </div>
-    <p class="truth"><strong>How to read this page:</strong> everything below is a mockup with invented people.
-      Totals, queue order and stage moves recompute live from the mock state, but no model ran here and
-      nothing on this page is a measured result. Your mock changes are saved in this browser only, so a
-      refresh keeps them; “Reset mock data” restores the starting ledger.</p>
+    <p class="truth"><strong>Mockup, invented people.</strong> Totals and queue recompute live from mock state;
+      no model ran here. Changes save in this browser only.
+      <button class="btn secondary" id="resetBtn" type="button" style="min-height:48px;padding:6px 12px">Reset mock data</button></p>
   </header>
 
   <nav class="sections" aria-label="Sections">
@@ -278,7 +326,7 @@
         <label for="msgInput" class="hint" style="display:block;margin-bottom:6px">Message to forward</label>
         <textarea id="msgInput" rows="3" placeholder="e.g. Ana said budget is $8,500 now, send the sample Thursday"></textarea>
         <div class="row">
-          <button class="btn" id="extractBtn" type="button">Extract → ledger</button>
+          <button class="btn" id="extractBtn" type="button">Extract → ledger</button><span class="hint" style="align-self:center;margin:0">Ctrl+Enter</span>
         </div>
         <p class="status" id="intakeStatus" role="status" aria-live="polite"></p>
         <div class="row">
@@ -333,6 +381,7 @@
         <div class="row" style="margin-top:0;margin-bottom:12px">
           <button class="btn secondary" id="genDraftBtn" type="button">Generate draft</button>
         </div>
+        <p class="hint" id="draftFacts" style="margin-bottom:8px"></p>
         <label for="draftText" class="hint" style="display:block;margin-bottom:6px">Draft text (editable)</label>
         <textarea id="draftText" placeholder="No draft yet. Pick a deal, then generate."></textarea>
         <div class="row">
@@ -1132,6 +1181,10 @@ function generateDraft(){
     ". Does that still work on your end, or has anything changed?\n\nThanks,\n[your name]";
   $("approveBtn").disabled = false;
   $("rejectBtn").disabled = false;
+  $("draftFacts").textContent = "Built from stored facts: " + d.person + ", " + d.title +
+    (d.amount !== null ? ", " + dealMoney(d) : ", amount not set") +
+    ", next: " + d.next + (d.due ? ", due " + d.due : ", no due date") +
+    " · source " + d.src + ".";
   $("draftState").innerHTML =
     "Draft ready for <strong>" + esc(d.person) + "</strong>. Edit freely — nothing has been sent.";
   $("draftText").focus();
@@ -1222,6 +1275,9 @@ if (pendingQuestion && $("questionBox").hidden)
 renderAll(null);
 $("resetBtn").addEventListener("click", resetMock);
 $("extractBtn").addEventListener("click", extract);
+$("msgInput").addEventListener("keydown", function(e){
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter"){ e.preventDefault(); extract(); }
+});
 $("msgInput").addEventListener("input", function(){ delete this.dataset.preset; });
 $("genDraftBtn").addEventListener("click", generateDraft);
 $("draftText").addEventListener("input", function(){
