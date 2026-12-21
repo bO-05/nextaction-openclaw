@@ -298,3 +298,13 @@ One _count helper now says "1 waiting question", "1 deal and 0
 waiting questions", "a field"/"fields", with verb agreement in
 the answer error ("1 question is waiting"). Tests 181/181
 (engine 172). Push restarts 3 total, live 210ac37.
+
+Fixed 2026-12-22 winner lane: field re-scan (Hush, ClawGuard,
+quote-gate, Clawback, ScamShell, DriftWatch, Molt) shows rivals beat
+us on live end-to-end proof and code-checked evidence. Closed the
+closable half: evidence gate at intake. Exact supporting quote is
+checked against the forwarded text, a claimed amount must be stated
+inside the quote, invented quote or amount stores nothing, full text
+discarded, quote shows on timeline. Q7 trust strengthened; Q3
+show-dont-tell and Q5 live integration unchanged, still owner-gated.
+Tests 186/186 (engine 177).

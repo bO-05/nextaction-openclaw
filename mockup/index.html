@@ -1129,7 +1129,7 @@ function extract(){
     logEvent(d, srcId, text, preset.note);
     d.lastTouch = TODAY;
     $("intakeStatus").textContent =
-      "Entered as " + srcId + ". " + d.person + "’s card and the totals updated.";
+      "Entered as " + srcId + ". Evidence checked against their exact words below. " + d.person + "’s card and the totals updated.";
     extractedTexts[text] = srcId;
     $("msgInput").value = ""; delete $("msgInput").dataset.preset;
     renderAll(d.id);

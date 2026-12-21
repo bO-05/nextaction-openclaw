@@ -28,10 +28,10 @@ OPEN_STAGES = STAGES[:4]
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
               "deal_title", "amount", "stage", "next_action", "due_date",
               "lost_reason", "correction", "confidence", "uncertain_fields",
-              "owner_confirmed",
+              "owner_confirmed", "evidence", "source_text",
               "currency"}
 UNCERTAIN_KEYS = EVENT_KEYS - {"source_msg_id", "correction", "confidence",
-                               "owner_confirmed",
+                               "owner_confirmed", "evidence", "source_text",
                                "uncertain_fields"}
 # Validation-queue names resolve when their base field is later confirmed.
 # Owner-facing wording for queued fields. Internal codes such as
@@ -193,8 +193,47 @@ def _has_cjk(s):
                or "\uac00" <= c <= "\ud7a3" for c in (s or ""))
 
 
-def validate_event(ev):
-    """Type-check before any mutation. Returns (cleaned, error)."""
+def _fold_quote(s):
+    """Fold only presentation, never words: case, curly quotes, and
+    whitespace runs. The evidence gate compares exact words."""
+    s = s.replace("\u2018", "'").replace("\u2019", "'")
+    s = s.replace("\u201c", '"').replace("\u201d", '"')
+    return " ".join(s.casefold().split()).strip('"')
+
+
+def _evidence_amounts(text):
+    """Numbers as a person writes them in chat: $4,500, 4.5k,
+    Rp2.000.000, 4,5 juta. Returns the values those tokens state."""
+    values = []
+    for raw, suffix in re.findall(
+            r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", text.casefold()):
+        if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw):
+            value = float(re.sub(r"[.,]", "", raw))
+        elif "," in raw or "." in raw:
+            value = float(raw.replace(",", "."))
+        else:
+            value = float(raw)
+        if suffix in ("k", "ribu", "rb"):
+            value *= 1000
+        elif suffix in ("m", "juta", "jt"):
+            value *= 1000000
+        values.append(value)
+    return values
+
+
+def validate_event(ev, evidence_checked=False):
+    """Type-check before any mutation. Returns (cleaned, error).
+
+    Evidence gate: intake passes the forwarded text transiently as
+    source_text plus evidence, the exact supporting words copied from
+    it. Code checks the quote is really in the message and, when an
+    amount is claimed, that the amount is stated in the quote. The
+    full text is never stored; only the short quote rides on the
+    facts. evidence_checked is internal, for the owner answer path
+    re-applying a held event whose quote was checked at intake;
+    event JSON cannot set it."""
+
     if not isinstance(ev, dict):
         return None, "that update was not readable as one event; nothing was stored"
     unknown = sorted(set(ev) - EVENT_KEYS)
@@ -287,6 +326,52 @@ def validate_event(ev):
     if ev.get("currency") is not None:
         cur = _clean_str(ev["currency"])
         out["currency"] = cur.upper() if cur else ev["currency"]
+    evidence = _clean_str(ev.get("evidence")) \
+        if ev.get("evidence") is not None else None
+    source_text = _clean_str(ev.get("source_text")) \
+        if ev.get("source_text") is not None else None
+    if ev.get("evidence") is not None and evidence is None:
+        return None, ("the evidence quote was empty, so nothing was "
+                      "stored; copy the exact supporting words from "
+                      "the message")
+    if evidence is not None and len(evidence) > 500:
+        return None, ("the evidence quote is longer than 500 characters, "
+                      "so nothing was stored; quote the one supporting "
+                      "sentence")
+    if source_text is not None and len(source_text) > 8000:
+        return None, ("the source text is longer than 8000 characters, "
+                      "so nothing was stored")
+    if evidence is not None and source_text is None \
+            and not evidence_checked:
+        return None, ("the evidence quote arrived without the message "
+                      "text to check it against, so nothing was stored; "
+                      "pass both, the full text is checked and never "
+                      "kept")
+    if source_text is not None and evidence is None:
+        return None, ("the message text arrived without an evidence "
+                      "quote, so nothing was stored; copy the exact "
+                      "supporting words from it")
+    if evidence is not None and source_text is not None:
+        if _fold_quote(evidence) not in _fold_quote(source_text):
+            return None, ("that evidence quote is not in the message, "
+                          "so nothing was stored; copy the words "
+                          "exactly, without paraphrasing")
+        amt = out.get("amount")
+        if amt is not None and not isinstance(amt, bool):
+            try:
+                amt = float(amt)
+            except (TypeError, ValueError):
+                amt = None
+            if amt is not None and math.isfinite(amt) and amt > 0 \
+                    and not any(abs(v - amt) < 0.01
+                                for v in _evidence_amounts(evidence)):
+                return None, ("the amount is not stated in the evidence "
+                              "quote, so nothing was stored; quote the "
+                              "sentence that states the amount, exactly "
+                              "as written")
+    if evidence is not None:
+        out["evidence"] = evidence
+    # source_text is transient proof for the gate, never stored.
     return out, None
 
 
@@ -1611,7 +1696,7 @@ class Store:
         correction (bool), confidence (0-1), uncertain_fields (list),
         currency. Uncertain identity fields and low-confidence events are
         held behind a question with their payload, never stored as fact."""
-        ev, error = validate_event(ev)
+        ev, error = validate_event(ev, evidence_checked=owner_channel)
         if error:
             return {"ok": False, "error": error}
         # Trust boundary: owner_confirmed and a correction that
@@ -1795,6 +1880,8 @@ class Store:
         def fact(field, value):
             entry = {"field": field, "value": value, "source_msg_id": src,
                      "on": today.isoformat()}
+            if ev.get("evidence"):
+                entry["evidence"] = ev["evidence"]
             if entry not in deal["facts"]:
                 deal["facts"].append(entry)
             if field not in applied:
@@ -2977,6 +3064,8 @@ class Store:
                 entries.append({
                     "on": on, "source_msg_id": src,
                     "deal_id": deal["id"], "title": deal["title"],
+                    "evidence": next((f["evidence"] for f in facts
+                                      if f.get("evidence")), None),
                     "facts": [{"field": f["field"],
                                "value": f.get("value")}
                               for f in facts]})
@@ -3075,6 +3164,8 @@ class Store:
             lines.append(f"- {when} · "
                          + (f"{esc(title)}: " if title else "")
                          + ", ".join(bits)
+                         + (f" — \u201c{esc(e['evidence'])}\u201d"
+                            if e.get("evidence") else "")
                          + f" (from {esc(e['source_msg_id'])})")
         if r["questions"]:
             lines.extend(["", "Questions waiting:"])

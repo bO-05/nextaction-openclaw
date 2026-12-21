@@ -2908,3 +2908,79 @@ class HumanCountTests(unittest.TestCase):
                       r["note"])
         for text in (preview["warning"], r["note"]):
             self.assertNotIn("(s)", text)
+
+
+class EvidenceGateTests(unittest.TestCase):
+    # Winner-lane field gap 2026-12-22: quote-gate and Clawback beat
+    # us because code checks their evidence. Our facts carried a
+    # source id but nothing proved the amount was in the message.
+    MSG = ("Maya C. just said budget is now $12k, up from $9.5k, "
+           "proposal Friday pls")
+
+    def test_real_quote_stores_and_timeline_shows_their_words(self):
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "e1", "person": "Maya Chen",
+             "amount": 12000, "stage": "proposal",
+             "evidence": "budget is now $12k",
+             "source_text": self.MSG}, today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.totals()["open_pipeline"], 12000)
+        tl = s.timeline_markdown("Maya Chen")
+        self.assertIn("\u201cbudget is now $12k\u201d", tl)
+        # The full forwarded text is proof for the gate, never kept.
+        self.assertNotIn("proposal Friday pls", json.dumps(s.data))
+
+    def test_invented_quote_stores_nothing(self):
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "e2", "person": "Maya Chen",
+             "amount": 12000,
+             "evidence": "budget approved at $12k by finance",
+             "source_text": self.MSG}, today="2026-12-22")
+        self.assertFalse(r["ok"])
+        self.assertIn("not in the message", r["error"])
+        self.assertEqual(s.data["people"], [])
+        self.assertEqual(s.totals()["open_pipeline"], 0)
+
+    def test_amount_absent_from_quote_stores_nothing(self):
+        # A real quote that does not state the claimed amount is
+        # how an invented number would slip past a quote-only gate.
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "e3", "person": "Maya Chen",
+             "amount": 45000, "evidence": "proposal Friday pls",
+             "source_text": self.MSG}, today="2026-12-22")
+        self.assertFalse(r["ok"])
+        self.assertIn("amount is not stated in the evidence quote",
+                      r["error"])
+        self.assertEqual(s.data["deals"], [])
+
+    def test_quote_without_message_text_is_refused(self):
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "e4", "person": "Maya Chen",
+             "amount": 12000, "evidence": "budget is now $12k"},
+            today="2026-12-22")
+        self.assertFalse(r["ok"])
+        self.assertIn("without the message text", r["error"])
+        self.assertEqual(s.data["people"], [])
+
+    def test_held_answer_keeps_checked_quote(self):
+        # Low confidence holds the event; the owner's answer
+        # re-applies it. The quote was checked at intake and the
+        # full text was never stored, so the answer must not demand
+        # the text again, and the quote must survive onto the facts.
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "e5", "person": "Maya Chen",
+             "amount": 12000, "confidence": 0.5,
+             "evidence": "budget is now $12k",
+             "source_text": self.MSG}, today="2026-12-22")
+        self.assertTrue(r["held"], r)
+        self.assertNotIn("proposal Friday pls", json.dumps(s.data))
+        r = s.answer(1, yes=True, today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.totals()["open_pipeline"], 12000)
+        self.assertIn("budget is now $12k",
+                      s.timeline_markdown("Maya Chen"))

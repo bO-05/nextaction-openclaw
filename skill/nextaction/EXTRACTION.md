@@ -103,6 +103,15 @@ Optional, include only when stated:
   are queued and not stored.
 - `currency` (string): three-letter code when the message states a
   currency other than USD. Amounts are never converted.
+- `evidence` (string, required at intake): the exact supporting words
+  copied from the message, the sentence that states the amount, date,
+  or stage. Never paraphrase. The engine checks the quote is really
+  in `source_text` and that a claimed amount is stated inside the
+  quote; an invented quote or amount stores nothing. The quote rides
+  on the stored facts and shows on the timeline in their words.
+- `source_text` (string, required at intake): the full forwarded
+  message exactly as received. Transient proof for the evidence gate;
+  the engine checks it and never stores it.
 
 ## Rules the engine enforces, so extraction does not have to
 

@@ -16,7 +16,7 @@ python3 demo.py
 
 That builds a sample pipeline in its own file and prints the morning digest: overdue, due today, stale, won follow-through, recently lost, one waiting question. Copy-paste lines after the digest let you search, read a timeline, and undo. `python3 demo.py --reset` rebuilds the sample, `python3 demo.py --remove` deletes it, and both refuse to touch any file that is not the marked sample store. Or open [mockup/index.html](mockup/index.html) in a browser for the visual version. Simulated data either way, labelled. Nothing sends.
 
-**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. A deterministic identity resolver lane then reached 93.75% core on fixture one and 100% on the held-out fixture in fresh single-message runs, duplicate people zero and claim gate pass on both, one run per fixture on mock data. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 172 of 172, scorer tests 4 of 4.
+**Measured, failures included:** three mock fixtures with ground truth written before extraction. Best batch core accuracy 97.92%, fresh-fixture compact prompt 97.73% at $0.001749, held-out single-message with roster intake 90.91% and claim gate pass, generic-prompt baseline 75%. A deterministic identity resolver lane then reached 93.75% core on fixture one and 100% on the held-out fixture in fresh single-message runs, duplicate people zero and claim gate pass on both, one run per fixture on mock data. Full tables, misses, and limits in [BENCHMARK.md](BENCHMARK.md). Engine tests 177 of 177, scorer tests 4 of 4.
 
 ## Why
 
@@ -37,7 +37,7 @@ The deterministic engine owns the state decisions:
 - Amount history. A changed budget is kept as history, not overwritten silently.
 - Due-date validation and overdue queue ranking.
 - Pipeline totals: open, won, lost.
-- Rejection of any event without a source message id.
+- Rejection of any event without a source message id, and an evidence gate at intake: the exact supporting words are checked against the forwarded text and a claimed amount must be stated inside the quote, so an invented quote or amount stores nothing; the full text is discarded, only the quote stays on the facts and shows on the timeline.
 - Uncertain or low-confidence fields queue one question and are not stored as fact. An uncertain person or a low-confidence event is held whole, with its payload, until the owner confirms.
 
 OpenClaw does the parts that need language and timing: chat intake, the extraction workflow in `SKILL.md`, persistent state in the workspace, the cron morning queue, and approval-gated drafting.
@@ -161,7 +161,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 90.91% at $0.003690, batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 172 of 172 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 177 of 177 passing. Scorer tests: 4 of 4 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a self-contained interactive mockup with simulated data, labelled as simulated on the page. Open it in a browser. No model runs in it and nothing on the page is a measured result.
 
