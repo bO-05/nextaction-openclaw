@@ -27,7 +27,9 @@ if args[:2] == ["skills", "check"]:
     raise SystemExit(0)
 if args[:2] == ["cron", "list"]:
     if mode == "ready":
-        print("nextaction-morning-digest 0 8 * * *"); raise SystemExit(0)
+        print(json.dumps({"jobs": [{"name":
+              "nextaction-morning-digest"}]}))
+        raise SystemExit(0)
     print("gateway cron.list requires credentials before opening "
           "a websocket\nFix: configure gateway.auth token/password")
     raise SystemExit(1)

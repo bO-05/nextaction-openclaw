@@ -38,10 +38,17 @@ in a bounded path, stated plainly. Fail means not true today.
    on shipped scope, live delivery excluded and stated.
 5. Integration end to end? Bar: message in real OpenClaw channel becomes
    stored fact, cron digest arrives, draft approved, owner sends.
-   Evidence: skill installs Ready in isolated OpenClaw 2026.12.16,
-   wizard self-test through installed engine, cron flags verified.
-   Grade: FAIL today. Gateway, model provider, channel, first digest
-   delivery are owner-gated and unproven. Never fake this.
+   Evidence: LIVE-PROOF.md, 2026-12-22. Isolated profile, Gateway live
+   on loopback, model provider via capped local proxy to Mistral,
+   skill eligible and model-visible, real agent turn forwarded mock
+   chat wa-2026-12-22-001 into sourced store facts, digest presented
+   in session, cron job created and run on demand producing the
+   digest in its isolated session. Wizard against the live profile:
+   every check passes except chat channel, one owner step left,
+   `openclaw channels add`. Grade: PARTIAL. Everything upstream of
+   the channel is proven live; intake from a real WhatsApp or
+   Telegram account and digest delivery into that chat remain
+   owner-gated and unproven. Never fake this.
 6. Accuracy a stranger can rerun? Bar: single-message core at least 90%
    mean across repeats, duplicates zero, totals exact, failures
    published. Evidence: variance 3 repeats, fixture one mean 95.14%,

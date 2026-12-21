@@ -166,7 +166,9 @@ class Wizard:
     def step_gateway(self):
         # Cron goes through the Gateway, so its answer doubles as a
         # Gateway probe that needs no credential from us.
-        rc, out = self.oc("cron", "list")
+        # --json: the human table truncates job names, which made a
+        # scheduled digest look missing in the live proof run.
+        rc, out = self.oc("cron", "list", "--json")
         self._cron_out = out
         self._cron_rc = rc
         low = out.lower()
@@ -371,33 +373,21 @@ class Wizard:
         gateway_ok = False
         if have_oc:
             self.step_install_skill()
-            # Skill check, Gateway, model, and channel probes are
-            # independent CLI calls and each waits on an
-            # unconfigured Gateway; run them together, report in
-            # a fixed order.
-            results = {}
-            def probe(name, fn):
-                self._local.checks = []
-                self._local.steps = []
+            # Probes run one at a time. Live proof 2026-12-22:
+            # four parallel OpenClaw CLI calls on a small machine
+            # starved each other past the timeout and reported a
+            # working Gateway, model, and skill as unreadable.
+            # Sequential calls took 5-32s each and told the truth.
+            gateway_ok = False
+            for name, fn in (("skill", self.step_skill_ready),
+                             ("gateway", self.step_gateway),
+                             ("model", self.step_model),
+                             ("channel", self.step_channel)):
                 ok = fn()
-                results[name] = (ok, self._local.checks,
-                                 self._local.steps)
+                if name == "gateway":
+                    gateway_ok = ok
                 if not self.args.json:
                     print(f"  checked {name}", file=sys.stderr)
-            threads = [threading.Thread(target=probe, args=(n, f))
-                       for n, f in (("skill", self.step_skill_ready),
-                                    ("gateway", self.step_gateway),
-                                    ("model", self.step_model),
-                                    ("channel", self.step_channel))]
-            for th in threads:
-                th.start()
-            for th in threads:
-                th.join()
-            for name in ("skill", "gateway", "model", "channel"):
-                _, checks, steps = results[name]
-                self.checks.extend(checks)
-                self.owner_steps.extend(steps)
-            gateway_ok = results["gateway"][0]
             self.step_cron(gateway_ok)
         else:
             for name in ("Skill installed", "Skill ready in OpenClaw",
@@ -478,8 +468,10 @@ def main(argv=None):
     ap.add_argument("--add-cron", action="store_true",
                     help="add the morning digest cron job when the "
                          "Gateway answers and it is missing")
-    ap.add_argument("--timeout", type=int, default=60,
-                    help="seconds to wait per OpenClaw command")
+    ap.add_argument("--timeout", type=int, default=180,
+                    help="seconds to wait per OpenClaw command "
+                         "(live proof: single CLI calls took "
+                         "27-32s on a small machine)")
     ap.add_argument("--json", action="store_true",
                     help="machine-readable report")
     ap.add_argument("--strict", action="store_true",
