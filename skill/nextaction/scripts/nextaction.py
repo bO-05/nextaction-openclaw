@@ -2620,7 +2620,8 @@ class Store:
 
     def _apply_event(self, ev, today=None, owner_channel=False,
                      forced_person_id=None, new_person=False,
-                     forced_deal_id=None, legacy_replay=False):
+                     forced_deal_id=None, legacy_replay=False,
+                     forced_new_deal=False):
         """Apply one extracted event. Required: source_msg_id, person.
         Optional: email, company, aliases (confirmed alternate names),
         deal_title, amount, stage, next_action, due_date, close_date
@@ -3090,7 +3091,14 @@ class Store:
                     "queued": ["alias_conflict"] if conflicts else [],
                     "relay": f"Stored: {person['name']}. Source {src}."}
         deal = None
-        if forced_deal_id:
+        if forced_new_deal:
+            # Owner answered a reopen question with "new deal":
+            # a renewal or repeat order opens its own deal for
+            # the same contact, so the closed record (won and
+            # collected, or lost with its reason) stays whole
+            # instead of being rewritten as open pipeline.
+            pass
+        elif forced_deal_id:
             # Owner named the deal by id (answer --deal-id). Title
             # matching cannot do this job: chat deals share the
             # "Untitled deal" placeholder, so the first one matched
@@ -3343,8 +3351,15 @@ class Store:
                     # states a kickoff keeps its next action and date.
                     deal["next_action"] = None
                     deal["due_date"] = None
-                elif deal.get("lost_reason"):
+                elif was_terminal:
+                    # A true reopen (owner confirmed) starts the
+                    # money story over: a paid/invoiced status
+                    # from the closed cycle must not ride onto
+                    # the open deal. A payment status stated in
+                    # this same event still applies below.
                     deal["lost_reason"] = None
+                    deal["payment_status"] = None
+                    deal["invoice_due_date"] = None
             else:
                 confirmed.add("stage")
                 if stage == "won" and not ev.get("next_action") \
@@ -3855,6 +3870,15 @@ class Store:
             for f in ("evidence", "source_text"):
                 if ev and ev.get(f):
                     held[f] = ev[f]
+        if "stage_reopen_terminal" in fields:
+            # A renewal answer opens a separate deal, which
+            # needs the title and account the update named.
+            for f in ("deal_title", "company"):
+                if ev and ev.get(f):
+                    held[f] = ev[f]
+            held.setdefault("deal_title", deal.get("title"))
+            if deal.get("company"):
+                held.setdefault("company", deal["company"])
         if extra:
             # Evidence rides along so the held amount/stage passes
             # the same evidence gate on answer and the timeline
@@ -3868,10 +3892,24 @@ class Store:
                       "kept unless you confirm."
                       if any(f.endswith("_stale_forward")
                              for f in fields) else "")
+        reopen_note = ""
+        if "stage_reopen_terminal" in fields:
+            closed = _fmt_money(deal["amount"],
+                                deal.get("currency")) \
+                if deal.get("amount") is not None else "no amount set"
+            reopen_note = (
+                f" The {deal.get('title') or 'existing'} deal is "
+                f"already {deal['stage']} ({closed}). Reply "
+                f"reopen to reopen that same deal, or new deal "
+                f"if this is a renewal or repeat order: a new "
+                f"deal opens separately and the {deal['stage']} "
+                f"record stays whole.")
         q = self._queue_question(
             f"I am not sure about {phrases} for {person['name']}, "
-            f"so that part is not stored yet.{stale_note} "
-            f"Can you confirm?",
+            f"so that part is not stored yet.{stale_note}"
+            f"{reopen_note} "
+            + ("Which is it?" if reopen_note
+               else "Can you confirm?"),
             src, fields=fields, person_id=person["id"],
             deal_id=deal["id"], held_values=held or None)
         return q["question"]
@@ -4460,7 +4498,7 @@ class Store:
                close_date=None, champion=None,
                economic_buyer=None,
                stage=None, next_action=None, today=None,
-               person_id=None, new_person=False):
+               person_id=None, new_person=False, new_deal=False):
         """Owner answers a waiting question in plain words, no
         hand-crafted apply JSON with a remembered source id.
         --yes confirms the held values exactly as the question
@@ -4473,13 +4511,13 @@ class Store:
             question, yes, dismiss, name, company, email, deal_id,
             deal_title, amount, due_date, stage, next_action, today,
             close_date, champion, economic_buyer,
-            person_id, new_person))
+            person_id, new_person, new_deal))
 
     def _answer(self, question, yes, dismiss, name, company, email,
                 deal_id, deal_title, amount, due_date, stage,
                 next_action, today, close_date=None,
                 champion=None, economic_buyer=None,
-                person_id=None, new_person=False):
+                person_id=None, new_person=False, new_deal=False):
         today = parse_date(today) if today else date.today()
         questions = self.data["questions"]
         if not questions:
@@ -4581,8 +4619,14 @@ class Store:
             _, err = self._person_or_error(person_id)
             if err:
                 return err
+        if new_deal and (yes or deal_id or new_person):
+            return {"ok": False, "error":
+                    "new deal opens a separate deal for the same "
+                    "contact; it cannot combine with --yes, "
+                    "--deal-id, or --new-person. Nothing was "
+                    "changed"}
         if dismiss and (yes or overrides or person_id
-                        or new_person or deal_id):
+                        or new_person or deal_id or new_deal):
             return {"ok": False, "error":
                     "dismiss means store nothing held behind the "
                     "question, so it cannot combine with --yes "
@@ -4594,7 +4638,7 @@ class Store:
         undo_before = len(self.data.get("undo_stack") or [])
         result = self._answer_inner(
             q, number, yes, dismiss, overrides, today,
-            person_id, new_person, deal_id)
+            person_id, new_person, deal_id, new_deal)
         if not result.get("ok"):
             self.data = backup
             if self.path:
@@ -4611,7 +4655,7 @@ class Store:
 
     def _answer_inner(self, q, number, yes, dismiss, overrides,
                       today, person_id=None, new_person=False,
-                      deal_id=None):
+                      deal_id=None, new_deal=False):
         fields = list(q.get("fields") or [])
         if dismiss:
             self._snapshot("dismiss question", today)
@@ -4621,6 +4665,25 @@ class Store:
                     "note": "question dismissed and nothing held "
                             "behind it was stored; undo brings "
                             "the question back"}
+        if new_deal:
+            if "stage_reopen_terminal" not in fields:
+                return {"ok": False, "error":
+                        "this question does not ask reopen or "
+                        "new deal, so a new deal cannot answer "
+                        "it; nothing was changed"}
+            person = self.person(q["person_id"]) \
+                if q.get("person_id") else None
+            result = self._answer_held(
+                q, person, overrides, yes, today,
+                q.get("person_id"), new_person, deal_id,
+                force_q_deal=False, forced_new_deal=True)
+            if result.get("ok"):
+                result["note"] = (
+                    "new deal opened separately, so the closed "
+                    "record stays whole and the renewal counts "
+                    "as its own pipeline; one undo reverses "
+                    "the whole answer")
+            return result
         if "deal_same" in fields:
             # Same deal (--yes, or naming that deal): the update
             # lands on the existing deal and the new contact is
@@ -4791,7 +4854,7 @@ class Store:
 
     def _answer_held(self, q, person, overrides, yes, today,
                      person_id=None, new_person=False, deal_id=None,
-                     force_q_deal=True):
+                     force_q_deal=True, forced_new_deal=False):
         """Store what was held behind the question, with the
         owner's corrections over it, through the same apply path
         a confirmed re-apply used, so every guard still runs."""
@@ -4809,7 +4872,8 @@ class Store:
                     "confirm; --dismiss clears it. Nothing was "
                     "changed"}
         if not yes and not overrides and not person_id \
-                and not new_person and not deal_id:
+                and not new_person and not deal_id \
+                and not forced_new_deal:
             return {"ok": False, "error":
                     "say --yes or give a corrected value; "
                     "nothing was changed"}
@@ -4828,7 +4892,8 @@ class Store:
             ev, today, owner_channel=True,
             forced_person_id=person_id, new_person=new_person,
             forced_deal_id=deal_id or
-            (q.get("deal_id") if force_q_deal else None))
+            (q.get("deal_id") if force_q_deal else None),
+            forced_new_deal=forced_new_deal)
         if not result.get("ok"):
             still = result.get("queued_question") or q["question"]
             return {"ok": False, "error":
@@ -7708,6 +7773,11 @@ def main(argv=None):
                     help="it is this existing contact (id is in the question)")
     an.add_argument("--new-person", action="store_true",
                     help="it is a different person, store as a new contact")
+    an.add_argument("--new-deal", action="store_true",
+                    help="reopen question only: this is a renewal "
+                         "or repeat order, open a separate deal "
+                         "for the same contact and keep the "
+                         "closed record whole")
     an.add_argument("--today", default=None)
     tg = sub.add_parser("target", help="set or show the sales target the open pipeline must cover")
     tg.add_argument("--amount", default=None,
@@ -7948,7 +8018,8 @@ def main(argv=None):
                 close_date=a.close_date, champion=a.champion,
                 economic_buyer=a.economic_buyer, stage=a.stage,
                 next_action=a.next_action, today=a.today,
-                person_id=a.person_id, new_person=a.new_person)
+                person_id=a.person_id, new_person=a.new_person,
+                new_deal=a.new_deal)
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "target":

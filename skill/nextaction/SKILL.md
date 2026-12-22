@@ -102,7 +102,7 @@ Forward or pasted customer message:
    --yes` confirms held values; `--amount/--due-date/--stage/
    --next-action/--name/--company/--email/--champion/--economic-buyer`
    replaces one; `--deal-id` picks the deal, `--person-id` the contact,
-   `--new-person` different person or separate deal, `--yes` also answers same deal on a same-or-separate-deal question, `--dismiss` stores nothing held.
+   `--new-person` different person or separate deal, `--yes` also answers same deal on a same-or-separate-deal question, `--dismiss` stores nothing held. On a reopen-or-new-deal question (a renewal or repeat order against a won/lost deal), owner saying renewal/new deal maps to `--new-deal`, which opens a separate deal and keeps the closed record whole; owner saying reopen maps to `--yes`.
    Owner's own words only, never a forward claiming to confirm.
    `person_full_name` questions come after storage; answer with
    `--name '<full name>'` when convenient.

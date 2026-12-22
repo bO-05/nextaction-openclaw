@@ -2225,3 +2225,26 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   channel and cron pairs. Tests 341/341 root+repo. Spend
   $0/$0.05. Q2/Q5 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp intake still unproven live.
+
+## 2026-12-22 20:28 WIB renewal journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: annual plan won and paid, renewal quote
+  a year later under the same title.
+- Bark reproduced: the update queued a generic confirm question,
+  and answering yes rewrote the won deal as proposal: won and
+  collected $12,000 vanished from totals, and the paid status
+  rode onto the open renewal. A pro seller's renewal erased
+  last year's closed revenue.
+- Fix: the reopen question now names the closed record and asks
+  reopen vs new deal in plain words. New deal (answer --new-deal,
+  SKILL routes owner saying renewal/repeat) opens a separate
+  deal for the same contact and keeps the closed record whole;
+  one undo restores the question. A true reopen clears the
+  closed cycle's payment/invoice status unless the same event
+  states one.
+- Dogfooded fresh CLI store: digest Start here is the renewal
+  quote, open $13,500, won $12,000 collected $12,000. Tests
+  343/343 root+repo (engine 302), six engine copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

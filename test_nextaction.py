@@ -5533,6 +5533,75 @@ class TestDraftPacket20261222(unittest.TestCase):
         self.assertEqual(s.data["questions"], [])
 
 
+    def test_won_deal_renewal_opens_new_deal_keeps_won(self):
+        # Annual plan won and paid, renewal quote a year later
+        # under the same title: the question must offer reopen
+        # vs new deal, and "new deal" must keep the won and
+        # collected record whole instead of rewriting it as
+        # open pipeline with a paid status riding along.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="won",
+                         amount=12000, payment_status="paid",
+                         evidence="contract signed, budget is "
+                                  "$12000, paid in full",
+                         source_text="contract signed, budget is "
+                                     "$12000, paid in full"),
+                      today="2026-01-02")
+        r = s.apply_event(ev(source_msg_id="m2", stage="proposal",
+                             amount=13500,
+                             next_action="Send renewal quote",
+                             due_date="2026-12-29",
+                             evidence="renewal budget is $13500",
+                             source_text="renewal budget is $13500"),
+                          today="2026-12-22")
+        self.assertIn("stage_reopen_terminal", r["queued"])
+        q = s.data["questions"][0]["question"]
+        self.assertIn("already won ($12,000)", q)
+        self.assertIn("Reply reopen", q)
+        self.assertIn("new deal", q)
+        a = s.answer(question=1, new_deal=True, today="2026-12-22")
+        self.assertTrue(a["ok"], a)
+        deals = {d["stage"]: d for d in s.data["deals"]}
+        self.assertEqual(set(deals), {"won", "proposal"})
+        self.assertEqual((deals["won"]["amount"],
+                          deals["won"]["payment_status"]),
+                         (12000, "paid"))
+        self.assertEqual((deals["proposal"]["amount"],
+                          deals["proposal"]["next_action"],
+                          deals["proposal"]["payment_status"]),
+                         (13500, "Send renewal quote", None))
+        t = s.totals()
+        self.assertEqual((t["open_pipeline"], t["won"],
+                          t["collected"]), (13500, 12000, 12000))
+        # One undo restores the answerable question.
+        self.assertTrue(s.undo()["ok"])
+        self.assertEqual(len(s.data["deals"]), 1)
+        self.assertEqual(len(s.data["questions"]), 1)
+
+    def test_true_reopen_clears_closed_cycle_payment(self):
+        # Owner confirms reopening the same won+paid deal: the
+        # paid status from the closed cycle must not ride onto
+        # the open deal.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="won",
+                         amount=12000, payment_status="paid",
+                         evidence="contract signed, budget is "
+                                  "$12000, paid in full",
+                         source_text="contract signed, budget is "
+                                     "$12000, paid in full"),
+                      today="2026-01-02")
+        s.apply_event(ev(source_msg_id="m2", stage="proposal",
+                         amount=13500,
+                         evidence="renewal budget is $13500",
+                         source_text="renewal budget is $13500"),
+                      today="2026-12-22")
+        a = s.answer(question=1, yes=True, today="2026-12-22")
+        self.assertTrue(a["ok"], a)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "proposal")
+        self.assertIsNone(deal["payment_status"])
+        self.assertIsNone(deal["invoice_due_date"])
+
     def test_champion_moves_company_opens_second_deal(self):
         # Champion leaves Acme mid-negotiation and starts the same
         # rollout at Beta: answering "same person" (--yes on the

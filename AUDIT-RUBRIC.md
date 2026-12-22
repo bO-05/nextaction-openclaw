@@ -667,3 +667,9 @@ grades unchanged PARTIAL Q2/Q3/Q10/Q13. Disabled/unpaired channel
 output and disabled cron job no longer read live-ready; observed
 state named with one exact owner step. Tests 341/341 root+repo.
 WhatsApp unproven.
+
+2026-12-22 20:28 WIB renewal lane: Q10/Q7 strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13. Renewal against a won+paid
+deal asks reopen vs new deal; new deal keeps won/collected
+whole, true reopen clears closed-cycle payment status.
+Tests 343/343 root+repo. WhatsApp unproven.
