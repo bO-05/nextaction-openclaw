@@ -806,3 +806,9 @@ correct, import; was digest Start here chasing a collected
 $6,000 invoice, draft packet with no paid guard). Kickoff next
 actions survive, legacy paid+chase stores hidden from digest.
 Tests 378/378 root+repo, engine 334, spend $0.
+2026-12-23 06:45 WIB: Q10/Q8 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. At 5,000
+imported deals the weekly review relay was 579KB, search markdown
+609KB, ambiguous timeline 108KB; all three now cap like digest and
+queue markdown (2.1KB, 2.4KB, 320 bytes) with true counts kept in
+headers and overflow lines. Tests 379/379 root, engine 335, spend $0.

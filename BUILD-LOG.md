@@ -2729,3 +2729,26 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   README count claim updated. Spend $0/$0.05. Q10/Q7 strengthened,
   grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live.
+
+## 2026-12-23 06:45 WIB chat surfaces stay chat-sized at pro scale (big lane Q10/Q8)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro-scale journey: 5,000-deal CSV import (1.3s), then the
+  owner asks weekly review, find a name, timeline of an ambiguous
+  name. Bark reproduced: digest relay capped at 2.9KB and queue
+  markdown at 2.2KB, but review relay was 579KB, search markdown
+  609KB, and the ambiguous timeline relay 108KB listing all 5,000
+  matches. A pro seller switching from HubSpot would blow the agent
+  context on the first weekly review.
+- Fix at the root, same cap pattern as digest/queue: review
+  sections show 8 rows with the true count in the header and an
+  "…and N more here" overflow line, review questions cap at 8,
+  search markdown caps at 20 matches, timeline ambiguity names 10
+  candidates plus the total count and how to narrow. JSON APIs
+  unchanged for machine callers.
+- Dogfooded on the same 5,000-deal store: review relay 579KB to
+  2.1KB, search markdown 609KB to 2.4KB, timeline relay 108KB to
+  320 bytes, headers still carry true counts (Overdue on you
+  (4000)). Tests 379/379 root, engine 335, six copies identical,
+  README count claim updated. Spend $0/$0.05. Q10/Q8 strengthened,
+  grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live.

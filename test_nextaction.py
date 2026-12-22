@@ -1378,6 +1378,30 @@ class TestOwnerFacingWording(unittest.TestCase):
         self.assertIn("No contact matches", s.search_markdown("zzz"))
         self.assertIn("Maya Chen", s.search_markdown("may"))
 
+    def test_chat_surfaces_stay_chat_sized_at_scale(self):
+        # Pro-scale bark: 5,000 imported deals made review relay
+        # 579KB, search markdown 609KB, and an ambiguous timeline
+        # 108KB, while digest/queue markdown already capped.
+        s = Store()
+        rows = ["person,company,stage,amount,next_action,due_date"]
+        rows += [f"Person {i},Co {i % 50},proposal,{1000 + i},"
+                 "Send quote,2026-12-20" for i in range(200)]
+        result = s.import_csv("\n".join(rows), today="2026-12-23")
+        self.assertTrue(result["ok"], result)
+        review = s.review_markdown("2026-12-23")
+        self.assertIn("## Overdue on you (200)", review)
+        self.assertIn("…and 192 more here", review)
+        self.assertLess(len(review), 6000)
+        search = s.search_markdown("Person")
+        self.assertIn("…and 180 more matches", search)
+        self.assertLess(len(search), 6000)
+        timeline = s.timeline("Person", today="2026-12-23")
+        self.assertEqual(timeline["candidate_count"], 200)
+        self.assertEqual(len(timeline["candidates"]), 10)
+        self.assertIn("200 contacts match", timeline["error"])
+        self.assertIn("190 more", timeline["error"])
+        self.assertLess(len(timeline["error"]), 600)
+
 
 class TestRealUserQA(unittest.TestCase):
     """Flaws found using the app as a first-time owner, 2026-12-21."""

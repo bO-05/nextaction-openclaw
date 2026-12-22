@@ -2672,12 +2672,26 @@ class Store:
                     bits.append("snoozed until "
                                 f"{_fmt_date(x['snoozed_until'])}")
                 return (" · " + " · ".join(bits)) if bits else ""
-            lines.extend(line(x, note(x)) for x in rows)
+            # Chat-sized at pro scale, same cap as the digest:
+            # the section header carries the true count and the
+            # overflow line names how many rows are not shown.
+            lines.extend(line(x, note(x)) for x in rows[:8])
+            if len(rows) > 8:
+                lines.append(
+                    f"- …and {len(rows) - 8} more here. "
+                    "Ask for a name or a stage to narrow "
+                    "the list.")
         if r["questions"]:
             lines.extend(["",
                           f"## Questions waiting ({len(r['questions'])})"])
             lines.extend(f"{i}. {esc(q['question'])}"
-                         for i, q in enumerate(r["questions"], 1))
+                         for i, q in enumerate(
+                             r["questions"][:8], 1))
+            if len(r["questions"]) > 8:
+                lines.append(
+                    f"…and {len(r['questions']) - 8} more "
+                    "questions waiting; answer these first "
+                    "and ask again.")
         else:
             clear.append("no questions waiting")
         if clear and shown:
@@ -5698,13 +5712,18 @@ class Store:
                     "candidates": [{"person": r["person"],
                                     "company": r["company"],
                                     "person_id": r["person_id"]}
-                                   for r in results],
-                    "error": "more than one contact matches; say "
+                                   for r in results[:10]],
+                    "candidate_count": len(results),
+                    "error": f"{len(results)} contacts match; say "
                              "which one: " + ", ".join(
                                  r["person"] + (
                                      f" ({r['company']})"
                                      if r["company"] else "")
-                                 for r in results)}
+                                 for r in results[:10])
+                             + (f", and {len(results) - 10} more; "
+                                "add a company or more of the name "
+                                "to narrow it"
+                                if len(results) > 10 else "")}
         person = self.person(chosen["person_id"])
         deals = [d for d in self.data["deals"]
                  if d["person_id"] == person["id"]]
@@ -7167,7 +7186,7 @@ class Store:
                     f"a name, a company, or a deal word. Nothing was "
                     f"changed.\n")
         lines = []
-        for r in results:
+        for r in results[:20]:
             lines.append(f"**{esc(r['person'])}**"
                          + (f" — {esc(r['company'])}" if r.get("company")
                             else "")
@@ -7203,6 +7222,11 @@ class Store:
                        if deal["stage"] == "lost"
                        and deal.get("lost_reason") else "")
                     + f" · {deal['deal_id']}")
+        if len(results) > 20:
+            lines.append(
+                f"…and {len(results) - 20} more matches. "
+                "Add a company or more of the name to "
+                "narrow the list.")
         return "\n".join(lines) + "\n"
 
     def search(self, query, today=None):
