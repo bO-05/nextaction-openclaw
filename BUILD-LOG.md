@@ -1604,3 +1604,15 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   test_negotiation_without_buyer_flagged_everywhere (now actually
   everywhere). Tests 302/302 root, six engine copies identical.
   Spend $0/$0.05. Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 11:18 WIB: totals read as of the given today
+- Owner bark on fresh demo store: digest --today 2027-02-15 quoted
+  "Pace: win about $7,700 a week" for a target that ended 31 Jan,
+  because totals_markdown dropped today and read the server date;
+  totals/verify CLI had no --today at all. Reproduced before fix.
+- Fixed: today threads through totals/totals_markdown/verify and
+  digest/review/export callers; totals and verify accept --today.
+  Past-target surfaces now say "target date passed 15d ago" with no
+  pace. Regression test covers totals/digest/review. Tests 303/303
+  root and repo, six engine copies identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

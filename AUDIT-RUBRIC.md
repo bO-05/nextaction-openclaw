@@ -457,3 +457,9 @@ tables no longer drop the flag or the lost reason, and champion/
 signs escape like every other surface. Q7 trust / Q8 daily
 usefulness strengthened, grades unchanged. Tests 302/302 root.
 Spend $0.
+
+Fixed 11:18 loop run 2026-12-22: coverage pace read the server
+date inside digest/review/totals, so a past target still quoted a
+weekly pace; today now threads through every totals surface and
+totals/verify accept --today. Q7 trust strengthened, grades
+unchanged. Tests 303/303 root+repo. Spend $0.

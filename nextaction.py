@@ -1820,7 +1820,7 @@ class Store:
                 "people": len(self.data["people"]),
                 "deals": len(self.data["deals"])}
 
-    def verify(self):
+    def verify(self, today=None):
         if not self.path or not os.path.exists(self.path):
             return {"ok": False, "error":
                     f"no store file at {self.path}; if your deals "
@@ -1831,7 +1831,7 @@ class Store:
                 "deals": len(self.data["deals"]),
                 "questions": len(self.data["questions"]),
                 "undo_depth": len(self.data.get("undo_stack") or []),
-                "totals": self.totals()}
+                "totals": self.totals(today)}
 
     def confirm_source(self, source_msg_id):
         """Verify-after-claim: is this message actually in the store?
@@ -2228,7 +2228,7 @@ class Store:
             else:
                 sentence = ", ".join(clear[:-1]) + ", and " + clear[-1]
             lines.extend(["", sentence[0].upper() + sentence[1:] + "."])
-        lines.extend(["", self.totals_markdown().strip()])
+        lines.extend(["", self.totals_markdown(today).strip()])
         return "\n".join(lines) + "\n"
 
     def apply_event(self, ev, today=None, owner_channel=False,
@@ -4583,7 +4583,7 @@ class Store:
         return {"ok": True, "coverage": self.coverage(today_d),
                 "note": self._coverage_line(today_d)}
 
-    def totals(self):
+    def totals(self, today=None):
         """Per-currency totals. The top-level open_pipeline/won/lost
         fields are only numbers when every deal shares one
         currency; with several currencies they are null and
@@ -4641,7 +4641,7 @@ class Store:
                     "uninvoiced_won": bucket["uninvoiced_won"],
                     "open_deals": open_deals, "currency": cur,
                     "mixed_currencies": False,
-                    "coverage": self.coverage(),
+                    "coverage": self.coverage(today),
                     "by_currency": by_currency}
         return {"open_pipeline": None, "weighted_pipeline": None,
                 "by_stage": {}, "won": None, "lost": None,
@@ -4649,16 +4649,16 @@ class Store:
                 "invoiced_outstanding": None, "uninvoiced_won": None,
                 "open_deals": open_deals, "currency": None,
                 "mixed_currencies": True,
-                "coverage": self.coverage(),
+                "coverage": self.coverage(today),
                 "by_currency": by_currency}
 
-    def totals_markdown(self):
+    def totals_markdown(self, today=None):
         if not self.data["deals"]:
-            line = self._coverage_line()
+            line = self._coverage_line(today)
             return ("No deals yet. Forward a customer chat with a "
                     "promise in it, and the totals will start here.\n"
                     + (line + "\n" if line else ""))
-        t = self.totals()
+        t = self.totals(today)
         if len(t["by_currency"]) > 1:
             lines = [f"Open ({cur}): "
                      f"{_fmt_money(b['open_pipeline'], cur)}. "
@@ -4673,7 +4673,7 @@ class Store:
                 for cur, b in sorted(t["by_currency"].items()))
             lines.append(f"Open deals: {t['open_deals']}. "
                          + _stage_odds_note())
-            cov = self._coverage_line()
+            cov = self._coverage_line(today)
             if cov:
                 lines.append(cov)
             return "\n".join(lines) + "\n"
@@ -4689,8 +4689,8 @@ class Store:
                 f"Weighted pipeline: {sym}"
                 f"{t['weighted_pipeline']:,.0f}. "
                 + _stage_odds_note() + "\n"
-                + ((self._coverage_line() + "\n")
-                   if self._coverage_line() else ""))
+                + ((self._coverage_line(today) + "\n")
+                   if self._coverage_line(today) else ""))
 
     def queue(self, today):
         """Ranked follow-ups: overdue first (most days, then amount),
@@ -5085,7 +5085,7 @@ class Store:
                 "recently_imported": recently_imported,
                 "snoozed": snoozed, "recently_lost": recently_lost,
                 "questions": self.data["questions"],
-                "totals": self.totals()}
+                "totals": self.totals(today)}
 
     def digest_markdown(self, today, stale_days=14):
         """Phone-first morning view. Leads with what needs the owner,
@@ -5275,7 +5275,7 @@ class Store:
                          "a promise in it, and tomorrow's list will "
                          "start here.")
         else:
-            lines.extend(self.totals_markdown().strip().split("\n"))
+            lines.extend(self.totals_markdown(today).strip().split("\n"))
         clear = []
         def section(title, rows, note, clear_label=None):
             if not rows:
@@ -6385,7 +6385,7 @@ class Store:
 
     def export_markdown(self, today):
         esc = _esc_md
-        t = self.totals()
+        t = self.totals(today)
         lines = [f"# Pipeline, {_fmt_date(today, year=True)}", ""]
         if len(t["by_currency"]) > 1:
             for cur, b in sorted(t["by_currency"].items()):
@@ -6591,6 +6591,8 @@ def main(argv=None):
                          "change nothing")
     to = sub.add_parser("totals", help="pipeline totals, per currency")
     to.add_argument("--format", choices=["json", "md"], default="json")
+    to.add_argument("--today", default=date.today().isoformat(),
+                    help="date coverage pace is read as of, YYYY-MM-DD")
     ro = sub.add_parser("roster", help="compact known-contacts list for intake")
     ro.add_argument("--limit", type=int, default=50)
     pr = sub.add_parser("prep", help="one-call intake prep: extraction "
@@ -6618,7 +6620,9 @@ def main(argv=None):
                          "defaults to today")
     bk = sub.add_parser("backup", help="copy the store to a timestamped backup file")
     bk.add_argument("--to", default=None, help="backup path (default: beside the store)")
-    sub.add_parser("verify", help="check the store file is a valid NextAction store and report counts")
+    vf = sub.add_parser("verify", help="check the store file is a valid NextAction store and report counts")
+    vf.add_argument("--today", default=date.today().isoformat(),
+                    help="date coverage pace is read as of, YYYY-MM-DD")
     cf = sub.add_parser("confirm", help="verify a message id is really in the store before saying stored")
     cf.add_argument("--source-msg-id", required=True,
                     help="the source_msg_id of the applied message")
@@ -6772,9 +6776,9 @@ def main(argv=None):
             return 0 if result.get("ok") else 1
         elif a.cmd == "totals":
             if a.format == "md":
-                sys.stdout.write(store.totals_markdown())
+                sys.stdout.write(store.totals_markdown(a.today))
             else:
-                print(_json_dumps(store.totals()))
+                print(_json_dumps(store.totals(a.today)))
         elif a.cmd == "roster":
             print(_json_dumps(store.roster(a.limit)))
         elif a.cmd == "prep":
@@ -6863,7 +6867,7 @@ def main(argv=None):
             return 0 if result.get("ok") else 1
         elif a.cmd in ("backup", "verify"):
             result = store.backup(a.to) if a.cmd == "backup" \
-                else store.verify()
+                else store.verify(a.today)
             print(_json_dumps(result, indent=1))
             return 0 if result.get("ok") else 1
         elif a.cmd == "snooze":

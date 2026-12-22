@@ -4093,6 +4093,25 @@ class TestPipelineCoverageTarget(unittest.TestCase):
         self.assertIn("no open deals yet to size that in deals",
                       r["note"])
 
+    def test_totals_read_as_of_the_given_today(self):
+        # Bark 2026-12-22: digest --today after the target date still
+        # quoted a weekly pace from the server date, and totals had
+        # no --today at all. Every surface reads as of its today.
+        s = self._store()
+        s.set_target(amount=40000, by="2027-01-31",
+                     today="2026-12-22")
+        c = s.totals("2027-02-15")["coverage"]
+        self.assertEqual(c["days_left"], -15)
+        self.assertIsNone(c["weekly_pace_needed"])
+        for surface in (s.totals_markdown("2027-02-15"),
+                        s.digest_markdown("2027-02-15"),
+                        s.review_markdown("2027-02-15")):
+            self.assertIn("target date passed 15d ago", surface)
+            self.assertNotIn("Pace: win about", surface)
+        self.assertEqual(
+            s.digest("2027-02-15")["totals"]["coverage"]["days_left"],
+            -15)
+
 
 class TestLiveEfficiencyRelayAndTimeline(unittest.TestCase):
     """2026-12-22 lived-week efficiency barks: relay line verbatim,
