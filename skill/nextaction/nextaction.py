@@ -2896,6 +2896,58 @@ class Store:
                 owner_correction=owner_correction, context=context)
         person_only = not storable and not ev.get("deal_title") \
             and not forced_deal_id
+        # Multi-threaded deal guard: a new contact at a known
+        # company forwarding about the same titled deal at the
+        # same amount is usually the champion/buyer pair on one
+        # deal, not a second deal. Creating it silently doubles
+        # the pipeline ($12,000 read as $24,000 in the 2026-12-22
+        # pro journey). Hold the whole update behind one plain
+        # question; a different amount, title, or company still
+        # opens its own deal without asking.
+        if resolved is None and not res_ambiguous and not new_person \
+                and not forced_person_id and not forced_deal_id \
+                and company and _real_title(ev.get("deal_title")) \
+                and ev.get("amount") is not None \
+                and "amount" not in uncertain:
+            for d in self.data["deals"]:
+                if d["stage"] in TERMINAL \
+                        or norm(d["title"]) != norm(ev["deal_title"]) \
+                        or d.get("amount") is None \
+                        or float(d["amount"]) != float(ev["amount"]) \
+                        or (d.get("currency") or "USD") != \
+                        (ev.get("currency") or "USD"):
+                    continue
+                owner = self.person(d["person_id"])
+                # A near-name variant of the owner (Leo Martin /
+                # Leo Martins) is an identity question the
+                # existing merge machinery owns, not a second
+                # stakeholder on the deal.
+                mine = norm(ev["person"]).split()
+                theirs = norm(owner["name"]).split() if owner else []
+                if mine and theirs and mine[0] == theirs[0] and \
+                        len(mine) > 1 and len(theirs) > 1 and \
+                        (mine[-1].startswith(theirs[-1]) or
+                         theirs[-1].startswith(mine[-1])):
+                    continue
+                acct = d.get("company") or \
+                    (owner or {}).get("company")
+                if not acct or norm(acct) != norm(company):
+                    continue
+                q = self._queue_question(
+                    f"Is {ev['person']}'s update about the same "
+                    f"{_real_title(d['title'])} deal as "
+                    f"{owner['name']}'s "
+                    f"({_fmt_money(d['amount'], d.get('currency'))} "
+                    f"at {acct}), or a separate deal? Nothing was "
+                    f"stored yet, so the pipeline is not counted "
+                    f"twice. Reply same deal, or separate deal, "
+                    f"and I will store the whole update.",
+                    src, fields=["deal_same"], deal_id=d["id"],
+                    event=ev)
+                self.save()
+                return {"ok": False, "held": True,
+                        "queued_question": q["question"],
+                        "queued": ["deal_same"]}
         if resolved is not None and not res_ambiguous and not person_only \
                 and not ev.get("deal_title") and not forced_deal_id:
             mine_pre = [d for d in self.data["deals"]
@@ -4458,6 +4510,68 @@ class Store:
                     "note": "question dismissed and nothing held "
                             "behind it was stored; undo brings "
                             "the question back"}
+        if "deal_same" in fields:
+            # Same deal (--yes, or naming that deal): the update
+            # lands on the existing deal and the new contact is
+            # kept as a contact at the company, so the buyer is
+            # not lost and the pipeline is not doubled. Separate
+            # deal (--new-person): the held update opens its own
+            # deal through the ordinary path.
+            if new_person and not yes and not deal_id:
+                # Separate deal: the question's deal must not be
+                # forced onto the new contact by _answer_held,
+                # and must stay on the question so undo restores
+                # an answerable question.
+                return self._answer_held(
+                    q, None, overrides, yes, today, person_id,
+                    new_person, deal_id, force_q_deal=False)
+            if not yes and deal_id != q.get("deal_id"):
+                return {"ok": False, "error":
+                        "this question asks whether this is the "
+                        "same deal or a separate one; answer "
+                        "--yes for the same deal, --new-person "
+                        "for a separate deal, or --dismiss to "
+                        "store nothing. Nothing was changed"}
+            deal, err = self._deal_or_error(q.get("deal_id"))
+            if err:
+                return err
+            owner = self.person(deal["person_id"])
+            held = dict(q.get("event") or {})
+            held.update(overrides)
+            contact = {"source_msg_id": q["source_msg_id"],
+                       "person": held["person"]}
+            for key in ("company", "email"):
+                if held.get(key):
+                    contact[key] = held[key]
+            kept = self._apply_event(contact, today,
+                                     owner_channel=True)
+            if not kept.get("ok"):
+                return kept
+            held["person"] = owner["name"]
+            held["source_msg_id"] = q["source_msg_id"]
+            held.pop("uncertain_fields", None)
+            held.pop("confidence", None)
+            held["owner_confirmed"] = True
+            held["correction"] = True
+            result = self._apply_event(
+                held, today, owner_channel=True,
+                forced_person_id=owner["id"],
+                forced_deal_id=deal["id"])
+            if not result.get("ok") or result.get("queued"):
+                return {"ok": False, "error":
+                        "that answer still does not settle it, "
+                        "so nothing new was stored. Still "
+                        "waiting: " + q["question"]}
+            if q in self.data["questions"]:
+                self.data["questions"].remove(q)
+            self.save()
+            return {"ok": True, "person": owner["name"],
+                    "applied": result.get("applied", []),
+                    "note": f"same deal confirmed: the update "
+                            f"landed on {owner['name']}'s deal, "
+                            f"the new contact is kept, the "
+                            f"pipeline is counted once, and one "
+                            f"undo reverses the whole answer"}
         if "person_split" in fields:
             if not yes:
                 return {"ok": False, "error":
@@ -4565,7 +4679,8 @@ class Store:
                                  person_id, new_person, deal_id)
 
     def _answer_held(self, q, person, overrides, yes, today,
-                     person_id=None, new_person=False, deal_id=None):
+                     person_id=None, new_person=False, deal_id=None,
+                     force_q_deal=True):
         """Store what was held behind the question, with the
         owner's corrections over it, through the same apply path
         a confirmed re-apply used, so every guard still runs."""
@@ -4601,7 +4716,8 @@ class Store:
         result = self._apply_event(
             ev, today, owner_channel=True,
             forced_person_id=person_id, new_person=new_person,
-            forced_deal_id=deal_id or q.get("deal_id"))
+            forced_deal_id=deal_id or
+            (q.get("deal_id") if force_q_deal else None))
         if not result.get("ok"):
             still = result.get("queued_question") or q["question"]
             return {"ok": False, "error":

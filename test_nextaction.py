@@ -5507,5 +5507,70 @@ class TestDraftPacket20261222(unittest.TestCase):
 
 
 
+
+class TestMultiThreadedDeal20261222(unittest.TestCase):
+    def _seed(self):
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", company="Acme",
+                         deal_title="Acme rollout", stage="proposal",
+                         amount=12000,
+                         next_action="Send revised proposal",
+                         due_date="2026-12-24"),
+                      today="2026-12-22")
+        return s
+
+    def _buyer(self, s, amount=12000):
+        return s.apply_event(
+            ev(source_msg_id="m2", person="Daniel Osei",
+               company="Acme", deal_title="Acme rollout",
+               stage="negotiation", amount=amount,
+               next_action="Send contract redlines",
+               due_date="2026-12-26"), today="2026-12-22")
+
+    def test_buyer_forward_holds_instead_of_doubling_pipeline(self):
+        # Pro journey 2026-12-22: champion Maya's $12,000 deal,
+        # then buyer Daniel forwards about the same deal; the
+        # engine silently opened a second deal and open pipeline
+        # read $24,000. Now it holds behind one plain question.
+        s = self._seed()
+        r = self._buyer(s)
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["queued"], ["deal_same"])
+        self.assertIn("same Acme rollout deal", r["queued_question"])
+        self.assertEqual(s.totals()["open_pipeline"], 12000)
+        self.assertEqual(s.totals()["open_deals"], 1)
+        a = s.answer(yes=True, today="2026-12-22")
+        self.assertTrue(a["ok"], a)
+        self.assertEqual(s.totals()["open_pipeline"], 12000)
+        self.assertEqual(s.totals()["open_deals"], 1)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "negotiation")
+        self.assertEqual(deal["next_action"],
+                         "Send contract redlines")
+        self.assertTrue(any(p["name"] == "Daniel Osei"
+                            for p in s.data["people"]))
+        self.assertEqual(s.data["questions"], [])
+
+    def test_separate_deal_answer_and_undo_restores_question(self):
+        s = self._seed()
+        self._buyer(s)
+        a = s.answer(new_person=True, today="2026-12-22")
+        self.assertTrue(a["ok"], a)
+        self.assertEqual(s.totals()["open_pipeline"], 24000)
+        self.assertEqual(s.totals()["open_deals"], 2)
+        s.undo()
+        self.assertEqual(len(s.data["questions"]), 1)
+        a2 = s.answer(yes=True, today="2026-12-22")
+        self.assertTrue(a2["ok"], a2)
+        self.assertEqual(s.totals()["open_pipeline"], 12000)
+
+    def test_different_amount_opens_own_deal_without_asking(self):
+        s = self._seed()
+        r = self._buyer(s, amount=9000)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.totals()["open_pipeline"], 21000)
+        self.assertEqual(s.data["questions"], [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

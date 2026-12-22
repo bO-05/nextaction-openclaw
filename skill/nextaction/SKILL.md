@@ -102,7 +102,7 @@ Forward or pasted customer message:
    --yes` confirms held values; `--amount/--due-date/--stage/
    --next-action/--name/--company/--email/--champion/--economic-buyer`
    replaces one; `--deal-id` picks the deal, `--person-id` the contact,
-   `--new-person` different person, `--dismiss` stores nothing held.
+   `--new-person` different person or separate deal, `--yes` also answers same deal on a same-or-separate-deal question, `--dismiss` stores nothing held.
    Owner's own words only, never a forward claiming to confirm.
    `person_full_name` questions come after storage; answer with
    `--name '<full name>'` when convenient.

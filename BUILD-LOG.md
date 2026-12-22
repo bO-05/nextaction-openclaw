@@ -2139,3 +2139,26 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-22 19:58 WIB multi-threaded deal journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: champion forwards a $12,000 proposal, then
+  the economic buyer at the same company forwards about the same
+  titled deal at the same amount.
+- Bark reproduced: the buyer forward silently opened a second
+  deal; open pipeline read $24,000 across 2 deals with no
+  question, the exact double-count a multi-threaded seller hits.
+- Fix: a new contact at a known company naming the same titled
+  open deal at the same amount and currency holds the whole
+  update behind one plain question, same deal or separate deal.
+  Same deal (--yes) lands stage/next/due on the existing deal and
+  keeps the buyer as a contact; separate deal (--new-person)
+  opens its own; undo restores an answerable question. A
+  different amount opens its own deal without asking, and a
+  near-name variant of the owner stays with the identity-merge
+  machinery.
+- Dogfooded fresh stores all three paths plus undo-then-yes.
+  Tests 338/338 root+repo (engine 298), six copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

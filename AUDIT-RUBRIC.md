@@ -642,3 +642,10 @@ account unsearchable); deals now carry their account and a
 restart at the new company opens a second deal. Tests 335/335
 root+repo, spend $0. Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp
 unproven.
+2026-12-22 19:58 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged. Multi-threaded deal: buyer forward about the same
+titled deal at the same amount held behind same-or-separate
+question instead of silently doubling pipeline $12,000 to
+$24,000; same deal lands on existing deal, buyer kept as
+contact. Tests 338/338 root+repo, spend $0. Lowest
+Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
