@@ -5773,5 +5773,35 @@ class TestMultiThreadedDeal20261222(unittest.TestCase):
         self.assertEqual(s.data["questions"], [])
 
 
+
+class TestMoneyCentsNeverRounded20261223(unittest.TestCase):
+    def test_digest_and_totals_show_cents_whole_stays_clean(self):
+        # Pro switch-in journey 2026-12-23: a HubSpot export row
+        # $12,500.50 imported exactly, then the digest read $12,500
+        # and weighted $6,250; every human money figure rounded
+        # cents away. Cents now show, whole amounts stay clean.
+        s = Store()
+        r = s.apply_event(ev(source_msg_id="c1", person="Jo Fox",
+                             company="Eta", deal_title="Eta rollout",
+                             stage="proposal", amount=12500.50,
+                             next_action="Send proposal",
+                             due_date="2026-12-23"),
+                          today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        r = s.apply_event(ev(source_msg_id="c2", person="Kim Ray",
+                             company="Kappa", deal_title="Kappa pilot",
+                             stage="proposal", amount=1000,
+                             next_action="Send pilot terms",
+                             due_date="2026-12-24"),
+                          today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        md = s.digest_markdown("2026-12-23")
+        self.assertIn("$12,500.50", md)
+        self.assertIn("Open: $13,500.50 across 2 deals", md)
+        self.assertIn("Weighted pipeline: $6,750.25", md)
+        self.assertIn("$1,000", md)
+        self.assertNotIn("$1,000.00", md)
+
 if __name__ == "__main__":
+
     unittest.main(verbosity=2)

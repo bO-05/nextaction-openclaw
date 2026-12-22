@@ -2286,3 +2286,23 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 01:24 WIB switch-in import cents journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro journey: HubSpot-style export imported into a fresh
+  store, then the morning digest a seller would trust.
+- Bark reproduced CLI fresh store: a $12,500.50 proposal imported
+  exactly (totals JSON 12500.5) but every human figure rounded
+  cents away; digest read $12,500 open and $6,250 weighted. A pro
+  checking an invoice against the digest sees money that does not
+  match the file they just imported.
+- Fix: one money-number formatter; whole amounts stay clean
+  ($12,500), cents show when they exist ($12,500.50, weighted
+  $6,250.25). All bypass formatting sites routed through it:
+  digest totals, overdue/waiting/closing sums, held-amount
+  questions, import sync/conflict lines.
+- Dogfooded exact journey: restored digest now reads $12,500.50.
+  Tests 346/346 root, six engine copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

@@ -248,7 +248,16 @@ def _fmt_money(amount, currency):
     if amount is None:
         return "amount not set"
     sym = "$" if currency == "USD" else (currency or "USD") + " "
-    return f"{sym}{amount:,.0f}"
+    return f"{sym}{_fmt_num(amount)}"
+
+
+def _fmt_num(amount):
+    """Money number without lying: whole amounts stay clean
+    ($12,500), cents are shown when they exist ($12,500.50),
+    never rounded away on a human surface."""
+    if float(amount) == int(float(amount)):
+        return f"{amount:,.0f}"
+    return f"{amount:,.2f}"
 
 
 def _count(n, word):
@@ -3820,7 +3829,7 @@ class Store:
             except (TypeError, ValueError):
                 return f"the amount ({value!r}, which did not read as a number)"
             cur = ev.get("currency") or (deal or {}).get("currency", "USD")
-            shown = f"${amt:,.0f}" if cur == "USD" else f"{cur} {amt:,.0f}"
+            shown = _fmt_money(amt, cur)
             return f"the amount ({shown})"
         if field == "due_date":
             return f"the due date ({value})"
@@ -5469,15 +5478,15 @@ class Store:
             return "\n".join(lines) + "\n"
         cur = next(iter(t["by_currency"]), "USD")
         sym = "$" if cur == "USD" else cur + " "
-        return (f"Open: {sym}{t['open_pipeline']:,.0f} across "
+        return (f"Open: {_fmt_money(t['open_pipeline'], cur)} across "
                 f"{t['open_deals']} deal"
                 + ("" if t['open_deals'] == 1 else "s")
-                + f". Won: {sym}{t['won']:,.0f} (collected "
-                f"{sym}{t['collected']:,.0f}, outstanding "
-                f"{sym}{t['outstanding']:,.0f}). "
-                f"Lost: {sym}{t['lost']:,.0f}.\n"
-                f"Weighted pipeline: {sym}"
-                f"{t['weighted_pipeline']:,.0f}. "
+                + f". Won: {_fmt_money(t['won'], cur)} (collected "
+                f"{_fmt_money(t['collected'], cur)}, outstanding "
+                f"{_fmt_money(t['outstanding'], cur)}). "
+                f"Lost: {_fmt_money(t['lost'], cur)}.\n"
+                f"Weighted pipeline: "
+                f"{_fmt_money(t['weighted_pipeline'], cur)}. "
                 + _stage_odds_note() + "\n"
                 + ((self._coverage_line(today) + "\n")
                    if self._coverage_line(today) else ""))
@@ -6039,7 +6048,7 @@ class Store:
                     by_cur[r["currency"]] = by_cur.get(r["currency"], 0) + r["amount"]
             if by_cur:
                 lines.append("Overdue on you: " + ", ".join(
-                    f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
+                    f"{_fmt_money(amt, cur)}"
                     for cur, amt in sorted(by_cur.items())) + ".")
         if d.get("waiting_overdue"):
             by_cur = {}
@@ -6050,7 +6059,7 @@ class Store:
             if by_cur:
                 lines.append(
                     "Waiting on them past their date: " + ", ".join(
-                        f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
+                        f"{_fmt_money(amt, cur)}"
                         for cur, amt in sorted(by_cur.items()))
                     + " (chase, not your miss).")
         if d.get("closing_soon") or d.get("slipped_close"):
@@ -6062,7 +6071,7 @@ class Store:
                             else r["amount"]
                         out[r["currency"]] = out.get(r["currency"], 0) + v
                 return ", ".join(
-                    f"{'$' if cur == 'USD' else cur + ' '}{amt:,.0f}"
+                    f"{_fmt_money(amt, cur)}"
                     for cur, amt in sorted(out.items()))
             if d.get("slipped_close"):
                 amt = _by_cur(d["slipped_close"])
@@ -7370,13 +7379,13 @@ class Store:
                                       "value": row["amount"],
                                       "source_msg_id": src})
                 updated.append(
-                    f"amount {old:,.0f} to {row['amount']:,.0f}")
+                    f"amount {_fmt_num(old)} to {_fmt_num(row['amount'])}")
                 if deal.get("currency", "USD") != row["currency"]:
                     set_field("currency", row["currency"])
             else:
                 conflicts.append(
-                    f"the amount on file is {deal['amount']:,.0f}, "
-                    f"the file says {row['amount']:,.0f}; the one "
+                    f"the amount on file is {_fmt_num(deal['amount'])}, "
+                    f"the file says {_fmt_num(row['amount'])}; the one "
                     f"on file stays")
         elif row["amount"] is not None and \
                 deal.get("currency", "USD") != row["currency"]:

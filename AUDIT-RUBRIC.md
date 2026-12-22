@@ -683,3 +683,9 @@ WhatsApp unproven.
 PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. A deal expected to
 close after the target date no longer counts as target cover;
 the excluded amount is named in the coverage line.
+
+2026-12-23 01:24 WIB: Q10/Q7 strengthened, grades unchanged
+PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Imported cents are
+no longer rounded away on human surfaces; $12,500.50 reads
+$12,500.50 in the digest, whole amounts stay clean.
+Tests 346/346 root, spend $0.
