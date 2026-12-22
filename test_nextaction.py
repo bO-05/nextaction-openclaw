@@ -5278,5 +5278,71 @@ class TestChatSurfaceCapsAtScale20261222(unittest.TestCase):
         self.assertEqual(len(s.digest("2026-12-22")["overdue"]), 60)
         self.assertEqual(len(s.queue("2026-12-22")), 60)
 
+class TestDraftPacket20261222(unittest.TestCase):
+    def test_packet_is_one_deal_grounded_and_records_sent(self):
+        # Pro journey bark 2026-12-22: REFERENCE told the agent to
+        # draft from the whole pipeline export (no evidence quotes,
+        # every deal in context) and record the sent follow-up as a
+        # person-only apply, which queued a which-deal question for
+        # a contact with two deals. The packet is one deal, sourced,
+        # and names the exact done recording for that deal.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", amount=4500,
+                         stage="proposal", deal_title="Bakery rollout",
+                         next_action="Send revised quote",
+                         due_date="2026-12-20",
+                         evidence="budget is $4,500",
+                         source_text="Maya: budget is $4,500"),
+                      today="2026-12-22")
+        r2 = s.apply_event(ev(source_msg_id="m2", amount=900,
+                              stage="qualified",
+                              deal_title="Catering trial",
+                              next_action="Send tasting menu",
+                              due_date="2026-12-21",
+                              evidence="tasting budget $900",
+                              source_text="Maya: tasting budget $900"),
+                           today="2026-12-22")
+        p = s.draft_packet(r2["deal_id"], today="2026-12-22")
+        self.assertTrue(p["ok"])
+        self.assertEqual(p["title"], "Catering trial")
+        self.assertEqual(p["amount_display"], "$900")
+        self.assertEqual(p["days_overdue"], 1)
+        self.assertIn("tasting budget $900", p["relay"])
+        self.assertNotIn("Bakery rollout", p["relay"])
+        self.assertNotIn("$4,500", p["relay"])
+        self.assertIn(f"done --deal-id {r2['deal_id']}", p["after_sent"])
+        self.assertTrue(any("Never send" in g for g in p["guards"]))
+        done = s.done(r2["deal_id"], today="2026-12-22",
+                      next_action="Waiting for Maya reply",
+                      due_date="2026-12-27")
+        self.assertTrue(done["ok"])
+        self.assertEqual(s.data["questions"], [])
+        d = s.digest("2026-12-22")
+        self.assertEqual([r["title"] for r in d["overdue"]],
+                         ["Bakery rollout"])
+
+    def test_packet_refuses_lost_unknown_and_unset_amount(self):
+        s = Store()
+        r = s.apply_event(ev(source_msg_id="m1", stage="lost",
+                             deal_title="Gone",
+                             next_action="Send quote",
+                             due_date="2026-12-20"),
+                          today="2026-12-22")
+        self.assertFalse(s.draft_packet(
+            r["deal_id"], today="2026-12-22")["ok"])
+        self.assertFalse(s.draft_packet(
+            "d999", today="2026-12-22")["ok"])
+        r2 = s.apply_event(ev(source_msg_id="m2", person="Tom Reed",
+                              company=None, deal_title="Intro",
+                              next_action="Send intro",
+                              due_date="2026-12-23"),
+                           today="2026-12-22")
+        p = s.draft_packet(r2["deal_id"], today="2026-12-22")
+        self.assertTrue(p["ok"])
+        self.assertEqual(p["amount_display"], "amount not set")
+        self.assertTrue(any("must not name a number" in g
+                            for g in p["guards"]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

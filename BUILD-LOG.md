@@ -2013,3 +2013,29 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   copies identical. Spend $0/$0.05. Q2/Q3 strengthened, grades
   unchanged PARTIAL; remaining lowest Q2/Q3/Q10/Q13, WhatsApp and
   draft-approve-send in channel unproven.
+
+## 2026-12-22 18:52 WIB draft-approve-sent journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: digest pick -> REFERENCE drafting steps
+  verbatim -> owner sent -> record -> digest, two-deal contact.
+- Barks reproduced: (1) REFERENCE said draft from the whole
+  pipeline export, which carries no evidence quotes and puts every
+  deal in context for one message; (2) recording the sent follow-up
+  as the person-only apply event REFERENCE prescribed queued a
+  which-deal question for a contact with two deals, asking the
+  owner what picking the item already answered, and contradicted
+  SKILL's done mapping. Also found skill/nextaction/nextaction.py
+  copies stale against the engine; all six copies now identical.
+- Fix: `draft --deal-id <id>` grounded packet (that deal's stage,
+  amount, next action owed with lateness, last sourced facts with
+  evidence quotes, no-invention guards incl. unset-amount and
+  waiting/snoozed warnings, approval gate, exact after-sent
+  `done --deal-id` recording). Lost/unknown deal refuses plainly.
+  REFERENCE/SKILL/README now route drafting through the packet.
+- Dogfooded clean store: packet for the catering deal carried only
+  its $900 fact and quote, owner-sent recording stored with no
+  question queued, digest moved it to waiting due 27 Dec.
+  Tests 330/330 root+repo (engine 290). Spend $0/$0.05.
+  Q10/Q5 strengthened, grades unchanged PARTIAL/PASS-Telegram;
+  remaining lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live.

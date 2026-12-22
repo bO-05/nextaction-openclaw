@@ -606,3 +606,11 @@ README. Apply example now carries evidence+source_text and stores
 verify JSON or "Done. Forward" without OpenClaw, demo target
 copy-paste keeps the 31 Jan deadline. Tests 328/328 root+repo.
 Q2/Q3 strengthened, grades unchanged PARTIAL; lowest Q2/Q3/Q10/Q13.
+
+2026-12-22 18:52 WIB: draft packet lane. Drafting routed through
+`draft --deal-id` grounded packet (one deal's sourced facts and
+evidence, approval gate, exact after-sent done recording) instead
+of whole-export drafting plus person-only apply that queued a
+which-deal question. Tests 330/330 root+repo, spend $0. Q10/Q5
+strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL,
+WhatsApp and in-channel draft-approve-send unproven.

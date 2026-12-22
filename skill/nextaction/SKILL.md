@@ -152,6 +152,9 @@ Never hand-crafted JSON, one call each, relay the result line:
   single-quoted, escape a quote as `'\''`).
 - park/snooze/not this week = `snooze --deal-id <id> --until <date>`
   (due date unchanged, a new message wakes it).
+- draft a follow-up for a picked item = `draft --deal-id <id>` packet
+  first (REFERENCE.md drafting steps), draft from its facts only,
+  owner approves and sends, then record with its `done` command.
 - done/sent/finished, no new promise = `done --deal-id <id>`, invent no
   date; `--next-action/--due-date` only if stated.
 - promise pushed = `reschedule`; amount typo =

@@ -3690,6 +3690,162 @@ class Store:
                 "next_action": next_action, "due_date": new_due,
                 "note": note}
 
+    def draft_packet(self, deal_id, today=None):
+        """Grounded packet for drafting one follow-up: this deal's
+        facts and evidence quotes only, never the whole pipeline
+        export. The agent drafts from these facts, the owner
+        approves and sends, and the packet names the exact done
+        command that records the sent follow-up against this deal,
+        so a person with two deals never queues a which-deal
+        question the owner already answered by picking the item.
+        Read-only; nothing is sent or stored."""
+        today_d = parse_date(today) if today else date.today()
+        deal, err = self._deal_or_error(deal_id)
+        if err:
+            return err
+        if deal["stage"] == "lost":
+            return {"ok": False, "error":
+                    "that deal is lost, so there is no follow-up "
+                    "to draft; nothing was changed"}
+        person = self.person(deal["person_id"])
+        row = self._deal_row(deal, today_d)
+        groups = {}
+        for fact in deal.get("facts", []):
+            key = (fact.get("on"), fact["source_msg_id"])
+            groups.setdefault(key, []).append(fact)
+        entries = []
+        for (on, src), facts in groups.items():
+            entries.append({
+                "on": on, "source_msg_id": src,
+                "evidence": next((f["evidence"] for f in facts
+                                  if f.get("evidence")), None),
+                "facts": [{"field": f["field"],
+                           "value": f.get("value")}
+                          for f in facts
+                          if f["field"] not in ("person", "company",
+                                                "deal_title")]})
+        entries.sort(key=lambda e: (e["on"] is not None,
+                                    e["on"] or ""))
+        first = person["name"].split()[0]
+        guards = [
+            "Draft only. Show the draft and the facts it rests on, "
+            "wait for explicit approval or edits, and let the owner "
+            "send it themselves. Never send, post, or place the "
+            "text anywhere.",
+            "Reference only the facts in this packet. Invent no "
+            "amount, date, discount, deadline, or promise that is "
+            "not listed here.",
+        ]
+        if deal["amount"] is None:
+            guards.append("No amount is on record for this deal, "
+                          "so the draft must not name a number.")
+        if row["waiting_on_them"]:
+            guards.append("This deal is already waiting on them, "
+                          "so the draft is a chase, not a first "
+                          "send; say so plainly, without blame.")
+        if deal.get("snoozed_until"):
+            guards.append(
+                f"The owner parked this deal until "
+                f"{_fmt_date(deal['snoozed_until'])}; drafting "
+                f"now overrides that park only if the owner "
+                f"asked for this draft.")
+        after_sent = (
+            f"done --deal-id {deal_id} --next-action "
+            f"'Waiting for {first} reply' "
+            f"--due-date <YYYY-MM-DD the owner states for the "
+            f"chase>; if the owner states no chase date, run "
+            f"done --deal-id {deal_id} alone and invent no date")
+        packet = {
+            "ok": True, "deal_id": deal_id,
+            "person": person["name"],
+            "person_id": person["id"],
+            "company": person.get("company"),
+            "title": _real_title(deal["title"]),
+            "stage": deal["stage"],
+            "amount": deal["amount"],
+            "currency": deal.get("currency", "USD"),
+            "amount_display": _fmt_money(
+                deal["amount"], deal.get("currency", "USD")),
+            "next_action": deal.get("next_action"),
+            "due_date": deal.get("due_date"),
+            "days_overdue": row.get("days_overdue"),
+            "waiting_on_them": row["waiting_on_them"],
+            "payment_status": deal.get("payment_status"),
+            "invoice_due_date": deal.get("invoice_due_date"),
+            "champion": deal.get("champion"),
+            "economic_buyer": deal.get("economic_buyer"),
+            "last_facts": entries[-3:],
+            "guards": guards,
+            "after_sent": after_sent,
+        }
+        packet["relay"] = self._draft_packet_markdown(packet)
+        return packet
+
+    def _draft_packet_markdown(self, p):
+        esc = _esc_md
+        lines = [f"# Draft packet: {esc(p['person'])}"
+                 + (f" ({esc(p['company'])})" if p["company"]
+                    else "")
+                 + (f" — {esc(p['title'])}" if p["title"] else "")
+                 + f" · {p['deal_id']}",
+                 "",
+                 "Agent only: draft from these facts, show the "
+                 "owner the draft plus the facts it rests on. "
+                 "Do not relay this whole packet.",
+                 "",
+                 f"- Stage: {p['stage'].title()} · "
+                 f"{p['amount_display']}"]
+        if p["next_action"]:
+            due = ""
+            if p["due_date"]:
+                late = p["days_overdue"]
+                due = (f" (was due {_fmt_date(p['due_date'])}, "
+                       f"{late}d late)" if late and late > 0 else
+                       f" (due {_fmt_date(p['due_date'])})")
+            lines.append(f"- Next action owed: "
+                         f"{esc(p['next_action'])}{due}")
+        if p["payment_status"]:
+            lines.append(f"- Payment: {p['payment_status']}"
+                         + (f", invoice due "
+                            f"{_fmt_date(p['invoice_due_date'])}"
+                            if p["invoice_due_date"] else ""))
+        for role in ("champion", "economic_buyer"):
+            if p[role]:
+                lines.append(f"- {role.replace('_', ' ').title()}: "
+                             f"{esc(p[role])}")
+        lines.extend(["", "Last sourced facts:"])
+        if not p["last_facts"]:
+            lines.append("- No sourced facts on record yet; the "
+                         "draft can only rest on the lines above.")
+        for e in p["last_facts"]:
+            when = (_fmt_date(e["on"]) if e["on"]
+                    else "date not recorded")
+            def _shown(f):
+                v = f["value"]
+                if f["field"] == "amount" and isinstance(
+                        v, (int, float)):
+                    v = _fmt_money(v, p["currency"])
+                elif f["field"] in ("due_date", "close_date",
+                                    "invoice_due_date") \
+                        and isinstance(v, str):
+                    v = _fmt_date(v)
+                elif f["field"] == "stage" and isinstance(v, str):
+                    v = v.title()
+                return f"{f['field'].replace('_', ' ')} {v}"
+            bits = ", ".join(
+                _shown(f) for f in e["facts"]
+                if f["value"] is not None)
+            lines.append(f"- {when}: {esc(bits)}"
+                         + (f" — “{esc(e['evidence'])}”"
+                            if e["evidence"] else "")
+                         + f" (from {esc(e['source_msg_id'])})")
+        lines.extend(["", "Rules:"])
+        lines.extend(f"- {g}" for g in p["guards"])
+        lines.extend(["", f"After the owner confirms it was sent, "
+                           f"record it against this deal: "
+                           f"`{p['after_sent']}`"])
+        return "\n".join(lines) + "\n"
+
     def reschedule(self, deal_id, due_date, today=None,
                    next_action=None):
         """Move a deal's promise to a new due date the owner
@@ -7089,6 +7245,11 @@ def main(argv=None):
     dn.add_argument("--due-date", default=None,
                     help="replacement due date, YYYY-MM-DD, only if stated")
     dn.add_argument("--today", default=None)
+    dr = sub.add_parser("draft", help="grounded packet for drafting one follow-up: this deal's sourced facts, evidence, approval gate, and the exact after-sent recording")
+    dr.add_argument("--deal-id", required=True)
+    dr.add_argument("--today", default=None)
+    dr.add_argument("--format", choices=["md", "json", "relay"],
+                    default="md")
     rc = sub.add_parser("reschedule", help="move a deal's due date to a new promise date (unlike snooze, the date itself moves)")
     rc.add_argument("--deal-id", required=True)
     rc.add_argument("--due-date", required=True,
@@ -7166,7 +7327,8 @@ def main(argv=None):
                     help="repeat the exact person/deal id to confirm deletion")
     a = ap.parse_args(argv)
     read_cmds = {"queue", "digest", "search", "totals", "roster", "prep",
-                 "questions", "export", "undo", "timeline", "confirm"}
+                 "questions", "export", "undo", "timeline", "confirm",
+                 "draft"}
     if a.cmd in read_cmds and not os.path.exists(
             os.path.realpath(a.store)):
         print(f"Note: no store file at "
@@ -7339,6 +7501,18 @@ def main(argv=None):
                                 due_date=a.due_date)
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
+        elif a.cmd == "draft":
+            result = store.draft_packet(a.deal_id, today=a.today)
+            if not result.get("ok"):
+                print(_json_dumps(result))
+                return 1
+            if a.format == "md":
+                sys.stdout.write(result["relay"])
+            elif a.format == "relay":
+                print(_json_dumps({"ok": True,
+                                   "relay": result["relay"]}))
+            else:
+                print(_json_dumps(result, indent=1))
         elif a.cmd == "reschedule":
             result = store.reschedule(a.deal_id, a.due_date,
                                       today=a.today,

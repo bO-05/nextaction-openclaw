@@ -27,16 +27,26 @@ instead of re-sending the whole intake history every morning.
 
 When the owner picks a queue item and asks for a draft:
 
-1. Pull the deal facts and their source message ids from the store export.
-2. Draft a short message that references the actual last fact: the quote
-   amount, the promised date, the open question. No generic check-in text.
+1. Get the grounded packet for that one deal, never the whole pipeline
+   export: `draft --deal-id <id> --today <YYYY-MM-DD>` (deal ids are on
+   search and timeline results). It carries this deal's stage, amount,
+   next action owed, last sourced facts with evidence quotes, and the
+   no-invention guards. A lost deal refuses; an unset amount means the
+   draft names no number.
+2. Draft a short message from the packet only, referencing the actual
+   last fact: the quote amount, the promised date, the open question.
+   No generic check-in text, and no amount, date, discount, or promise
+   the packet does not list.
 3. Show the draft to the owner with the facts it rests on. Wait for
    explicit approval or edits. Approval means the owner sends it
    themselves. There is no version where you send, post, paste, or place
    the text anywhere: not a channel, not an email draft, not a shared doc.
-4. After the owner confirms it was sent, apply a new event recording the
-   follow-up, sourced to the owner's confirmation message, with the new
-   next action and due date if the owner states them.
+4. After the owner confirms it was sent, record it with the exact
+   `done --deal-id <id>` command the packet names, adding the waiting
+   next action and chase date only if the owner states them. Never
+   record it as a person-only apply event: a contact with two deals
+   would queue a which-deal question the owner already answered by
+   picking the item.
 
 ## Importing an existing pipeline
 
