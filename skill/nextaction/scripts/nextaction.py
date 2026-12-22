@@ -2139,8 +2139,12 @@ class Store:
                 # sections list open-deal waits and not-yet-due
                 # invoices only. Their clear labels must not
                 # contradict the chase section in the same review.
+                # "Every won deal is invoiced or paid" reads the
+                # same way beside an overdue chase: invoiced is
+                # not collected, so that all-clear stays out too.
                 if r.get("overdue_invoices") and title in (
                         "Waiting on them, past their date",
+                        "Won, not invoiced yet",
                         "Invoices waiting on them"):
                     continue
                 if title == "Stuck in stage" \

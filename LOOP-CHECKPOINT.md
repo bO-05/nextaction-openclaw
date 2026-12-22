@@ -312,3 +312,8 @@ Pushed 36a88f812bf42ba71898f22aa54fffddcaa85fcf, live head read back. Spend $0/$
 Run start 2026-12-22 11:18 WIB. Last: risk flags pushed 36a88f8, tests 302. Claimed: bark as owner fresh surfaces for next lowest bounded gap (nextaction.py + test_nextaction.py + copies + logs if fix lands). Anti-duplicate: last claim 11:08 done, no open same-files claim. Cap $0.05 planned $0. Timeouts: 0.
 Run 11:18 WIB done locally: totals/digest/review/verify read coverage as of given today (past target no pace), tests 303/303 root+repo, six copies identical. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces (review clear line at future date vs overdue invoice spotted); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed 9f956de10ead2a66abdb9e39cc0352ddc38493bb, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 11:28 WIB. Last: totals-as-of-today pushed 9f956de, tests 303, live head verified list_commits. Claimed: review clear line at future date vs overdue invoice (next-resume; nextaction.py + test_nextaction.py + copies + BUILD-LOG/AUDIT/LOOP if fix lands). Anti-duplicate: last claim 11:18 done, no open same-files claim. Cap $0.05 planned $0. Timeouts: 0.
+Run 11:28 WIB done locally: review clear line no longer claims every won deal invoiced or paid beside an overdue invoice chase, tests 303/303 root+repo, six copies identical. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).

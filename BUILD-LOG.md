@@ -1616,3 +1616,16 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   pace. Regression test covers totals/digest/review. Tests 303/303
   root and repo, six engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 11:28 WIB: review clear line drops invoiced all-clear
+- Owner bark on fresh demo store (next-resume): review at
+  2027-02-15 listed Sam Lee's invoice overdue since 20 Dec, then
+  closed "every won deal is invoiced or paid" in the same page.
+  Reproduced at 22 Dec too; invoiced is not collected, so the
+  all-clear contradicted the chase section above it. The 10:40
+  fix suppressed the waiting labels but missed this one.
+- Fixed: overdue invoices also suppress the "Won, not invoiced
+  yet" clear label. Regression assertions added to
+  test_review_overdue_invoice_not_claimed_clear at both dates.
+  Tests 303/303 root and repo, six engine copies identical.
+  Spend $0/$0.05. Q5 PARTIAL channel owner-gated, never faked.

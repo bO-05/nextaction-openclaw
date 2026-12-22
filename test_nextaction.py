@@ -4213,6 +4213,13 @@ class TestDroidP2P3Lane3(unittest.TestCase):
         self.assertIn("## Invoices overdue, chase payment (1)", md)
         self.assertNotIn("no customer is past their date", md)
         self.assertNotIn("no invoice is waiting", md)
+        # 11:28 bark, same page at a future date: the clear line
+        # still said "every won deal is invoiced or paid" beside
+        # the overdue chase. Invoiced is not collected.
+        self.assertNotIn("every won deal is invoiced or paid", md)
+        md = s.review_markdown("2027-02-15")
+        self.assertIn("## Invoices overdue, chase payment (1)", md)
+        self.assertNotIn("every won deal is invoiced or paid", md)
 
     def test_delete_sweeps_orphan_questions(self):
         s = self._store()
