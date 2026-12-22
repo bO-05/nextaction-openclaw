@@ -1272,23 +1272,3 @@ each item. Spend $0. Q5 live PARTIAL, channel owner-gated.
 - Tests: root discovery 258 (1 pre-existing assertion updated),
   engine 238, six engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated (openclaw channels add).
-
-## Live efficiency lane 2026-12-22
-- Diagnosis from lived week: base harness about 9.2k prompt tokens,
-  skill read added about 3.2k, history/tool outputs re-sent every
-  call, mean 13,733 prompt tokens per call over 56 calls.
-- Shipped: SKILL.md 15,193 -> 7,036 chars with REFERENCE.md for
-  rare surfaces, `prep` one-call intake (prompt + delimited
-  roster), engine-written one-line `relay` on apply, verbatim relay
-  contract for digest/queue/timeline/review/search, timeline
-  same-day recorded order, placeholder "None" optional fields mean
-  absent, already-won re-confirm clears pre-close next. Four
-  regression tests.
-- Live, cap $0.08, measured about $0.040: two fresh sessions
-  misrouted to generic task/cron/memory, store empty, claimed
-  stored. Description strengthened (always this skill first, never
-  generic tools for customer messages). After gateway restart the
-  forward routed to engine correctly (Maya negotiation $4,500 due
-  25 Dec) but took 8 calls, gateway tick timeout, proxy cap 429
-  retries. Timeline verbatim still unproven live. Detail in
-  LIVE-PROOF.md. Q5 PARTIAL channel owner-gated.

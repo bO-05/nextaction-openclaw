@@ -475,14 +475,6 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
         aliases = [a for a in (_clean_str(a) for a in ev["aliases"]) if a]
         if len(aliases) > 10 or any(len(a) > 200 for a in aliases):
             return None, "aliases are limited to 10 names of 200 characters, so nothing was stored"
-        # A company name is not a person's alternate name; extraction
-        # sometimes registers it as an alias, which then resolves
-        # future company mentions onto the wrong identity.
-        company_name = _clean_str(ev.get("company")) \
-            if isinstance(ev.get("company"), str) else None
-        if company_name:
-            aliases = [a for a in aliases
-                       if norm(a) != norm(company_name)]
         out["aliases"] = aliases
     if ev.get("uncertain_fields") is not None:
         uf = ev["uncertain_fields"]
@@ -1360,11 +1352,7 @@ class Store:
                      and len(norm(q["name"]).split()) > 1]
             # The status word itself ("Asante WON") corroborates when
             # it matches the stated stage on a unique candidate.
-            # One candidate only: a single corroborating fact (same
-            # stage, amount, date) is enough; several candidates need
-            # the stronger bar so a shared surname never guesses.
-            min_score = 1 if (context.get("stage") in n.split()
-                              or len(cands) == 1) else 2
+            min_score = 1 if context.get("stage") in n.split() else 2
             return unique(cands, min_score)
         # Name tokens are a subset of a known name at the same company
         # ("Chen" or "Maya Chen" variants the exact matcher missed).
@@ -2317,16 +2305,7 @@ class Store:
                     if ev.get(f) is not None]
         low_conf = ev.get("confidence") is not None and ev["confidence"] < 0.7 \
             and bool(storable or uncertain)
-        # Evidence-verified intake: the quote was checked against the
-        # message, so a low self-reported confidence no longer holds
-        # the whole event (holding a first mention splits the contact
-        # when the next message uses a short form). Identity stores;
-        # every storable field queues as a held value for the owner
-        # instead of landing as fact. Without evidence (legacy/owner
-        # paths) low confidence still holds everything.
-        if low_conf and ev.get("evidence") and "person" not in uncertain:
-            uncertain = sorted(set(uncertain) | set(storable))
-        if "person" in uncertain or (low_conf and not ev.get("evidence")):
+        if "person" in uncertain or low_conf:
             fields = sorted(set(uncertain) | set(storable)
                             | ({"low_confidence"} if low_conf else set()))
             phrases = ", ".join(
