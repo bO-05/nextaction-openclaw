@@ -68,6 +68,18 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        "that deal is lost, "]:
             self.assertIn(needle, self.html)
 
+    def test_terminal_transition_clears_preclose_promise(self):
+        # Advance-to-Won kept Nina's "Send revised terms" (digest:
+        # "signed, send invoice; also send revised terms") and
+        # Mark-lost kept Maya's "Send proposal". Engine clears
+        # next/due on terminal stage; mockup must match, and the
+        # card must not render a blank "Next:" for closed deals.
+        for needle in ['d.stage === "Won" || d.stage === "Lost"',
+                       'd.next = ""; d.due = null; d.snoozedUntil = null;',
+                       "none, this deal is lost",
+                       "invoice sent, chase payment if it slips"]:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",

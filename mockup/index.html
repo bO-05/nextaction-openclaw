@@ -1004,7 +1004,12 @@ function renderDeals(flashId){
       '<div class="amount' + (d.amount === null ? " none" : "") + '">' +
       (d.amount === null ? "amount ?" : dealMoney(d)) + '</div></div>' +
       '<div class="stage-line" role="list" aria-label="Stage: ' + esc(d.stage) + '">' + stageLine(d) + '</div>' +
-      '<p class="deal-meta"><strong>Next:</strong> ' + esc(d.next) +
+      '<p class="deal-meta"><strong>Next:</strong> ' +
+      esc(d.next || (d.stage === "Lost" ? "none, this deal is lost"
+        : d.stage === "Won" && d.payment === "invoiced" ? "invoice sent, chase payment if it slips"
+        : d.stage === "Won" && d.payment === "paid" ? "decide the follow-through"
+        : d.stage === "Won" ? "send the invoice, then decide the follow-through"
+        : "decide the next step")) +
       ' — <span class="' + (isOpen(d) && d.due && daysLate(d.due) > 0 ? "due over" : "") + '">' +
       dueLabel(d) + '</span>' +
       (d.close ? ' · closes ' + fmtDate(d.close) +
@@ -1063,6 +1068,15 @@ function renderDeals(flashId){
         snapshot((act === "advance" ? "advance " : "mark lost ") + d.person);
         d.stage = act === "advance"
           ? STAGES[STAGES.indexOf(d.stage) + 1] : "Lost";
+        /* Terminal stage ends the pre-close promise (engine parity):
+           a won deal does not still owe "send revised terms" and a
+           lost deal does not still owe "send proposal". The digest
+           carries the real follow-through (send invoice / chase). */
+        var clearedNext = "";
+        if (d.stage === "Won" || d.stage === "Lost"){
+          clearedNext = d.next || "";
+          d.next = ""; d.due = null; d.snoozedUntil = null;
+        }
         d.stageSince = TODAY;
         d.src = "owner-action";
         d.lastTouch = TODAY;
@@ -1072,7 +1086,14 @@ function renderDeals(flashId){
                    : "Marked lost by owner.",
                  "manual stage move (mock state)");
         $("intakeStatus").textContent =
-          d.person + " is now " + d.stage + ". Undo is in the intake panel.";
+          d.person + " is now " + d.stage + "." +
+          (clearedNext
+            ? " The old next step (" + clearedNext + ") was cleared" +
+              (d.stage === "Won"
+                ? "; the digest now leads with sending the invoice."
+                : ", nothing is owed on a lost deal.")
+            : "") +
+          " Undo is in the intake panel.";
         renderAll(d.id);
       } else if (act === "done" || act === "snooze" || act === "push"){
         snapshot((act === "done" ? "done " : act === "push"
