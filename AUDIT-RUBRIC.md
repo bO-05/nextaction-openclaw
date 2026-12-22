@@ -700,3 +700,8 @@ PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. First-run setup errors
 are plain words with the fix named; no unbound variable, no raw
 traceback for a missing --store value, folder path, or missing
 parent folder (created and named). Tests 348/348 root+repo.
+2026-12-23 01:53 WIB: Q10 PARTIAL strengthened, grades unchanged
+PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Other-currency open
+and won money is named as excluded from target cover instead of
+the target line claiming no open deals while IDR pipeline sat
+directly above it. Tests 349/349 root+repo, spend $0.

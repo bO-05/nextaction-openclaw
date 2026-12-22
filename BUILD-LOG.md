@@ -2341,3 +2341,21 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   identical. Spend $0/$0.05. Q2 strengthened, grades unchanged;
   lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 01:53 WIB mixed-currency forecast named, not denied (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane Q10 pro seller forecast: pipeline only in IDR against a
+  USD target, fresh store.
+- Bark reproduced: digest showed IDR 900,000,000 open, then the
+  target line said "no open deals yet to size that in deals".
+  Other-currency money was excluded correctly and denied falsely.
+- Fix in coverage: other-currency open and won totals are tracked
+  per currency, exposed in the coverage JSON, and named in the
+  target line as not counted toward the target currency. The gap
+  sizing now says "no open deals in USD yet" when pipeline exists
+  in another currency. Coverage math unchanged: still 0x.
+- Dogfooded exact failing path; line now names the IDR pipeline.
+  Tests 349/349 root+repo, six engine copies identical.
+  Spend $0/$0.05. Q10 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

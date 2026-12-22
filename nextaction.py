@@ -5184,8 +5184,18 @@ class Store:
         open_amt = weighted = won = collected = 0.0
         open_after = 0.0
         open_sizes, won_undated = [], 0.0
+        other_open, other_won = {}, {}
         for d in self.data["deals"]:
             if d.get("currency", "USD") != cur:
+                # Never counted toward this target, but never denied
+                # either: a seller whose pipeline sits in IDR must
+                # not read "no open deals yet" under a USD target.
+                bucket = (other_open if d["stage"] in OPEN_STAGES
+                          else other_won if d["stage"] == "won"
+                          else None)
+                if bucket is not None:
+                    oc = d.get("currency", "USD")
+                    bucket[oc] = bucket.get(oc, 0.0) + (d["amount"] or 0.0)
                 continue
             amt = d["amount"] or 0.0
             if d["stage"] in OPEN_STAGES:
@@ -5225,6 +5235,8 @@ class Store:
                 "period": target.get("period"), "start": start,
                 "won": won, "collected": collected,
                 "won_undated_excluded": won_undated,
+                "other_currency_open": other_open,
+                "other_currency_won": other_won,
                 "open_after_target_excluded": open_after,
                 "remaining": remaining,
                 "open_pipeline": open_amt,
@@ -5273,11 +5285,15 @@ class Store:
                          f"deals at your average open deal of "
                          f"{_fmt_money(c['avg_open_deal'], cur)}")
             elif not c["avg_open_deal"]:
-                line += ("; no open deals closing by the target "
-                         "date to size that in deals"
-                         if c.get("open_after_target_excluded")
-                         else "; no open deals yet to size that "
-                              "in deals")
+                if c.get("open_after_target_excluded"):
+                    line += ("; no open deals closing by the target "
+                             "date to size that in deals")
+                elif c.get("other_currency_open"):
+                    line += (f"; no open deals in {cur} yet to "
+                             "size that in deals")
+                else:
+                    line += ("; no open deals yet to size that "
+                             "in deals")
         if c["weekly_pace_needed"]:
             line += (f". Pace: win about "
                      f"{_fmt_money(c['weekly_pace_needed'], cur)} "
@@ -5286,6 +5302,17 @@ class Store:
             line += (f". {_fmt_money(c['open_after_target_excluded'], cur)}"
                      " of open pipeline is expected to close after"
                      " the target date, so it is not counted as cover")
+        for oc, amt in sorted(c.get("other_currency_open",
+                                    {}).items()):
+            if amt:
+                line += (f". {_fmt_money(amt, oc)} of open pipeline "
+                         f"is in {oc}, so it is not counted as "
+                         f"cover for a {cur} target")
+        for oc, amt in sorted(c.get("other_currency_won",
+                                    {}).items()):
+            if amt:
+                line += (f". {_fmt_money(amt, oc)} won in {oc} is "
+                         f"not counted toward this {cur} target")
         if c["won_undated_excluded"]:
             line += (f". {_fmt_money(c['won_undated_excluded'], cur)}"
                      f" of won deals has no win date, so it is not "

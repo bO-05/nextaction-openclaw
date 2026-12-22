@@ -4551,6 +4551,34 @@ class TestPipelineCoverageTarget(unittest.TestCase):
         s.undo()
         self.assertIsNotNone(s.coverage("2026-12-22"))
 
+    def test_other_currency_pipeline_named_not_denied(self):
+        # Bark 2026-12-23: IDR-only pipeline under a USD target read
+        # "no open deals yet" directly under IDR 900,000,000 open.
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Budi Santoso",
+                       "amount": 900000000, "currency": "IDR",
+                       "stage": "negotiation", "next_action": "call",
+                       "due_date": "2026-12-28"}, today="2026-12-22")
+        s.apply_event({"source_msg_id": "m2", "person": "Sari Dewi",
+                       "amount": 50000000, "currency": "IDR",
+                       "stage": "won", "payment_status": "paid"},
+                      today="2026-12-22")
+        r = s.set_target(amount=40000, today="2026-12-22")
+        c = r["coverage"]
+        self.assertEqual(c["coverage"], 0.0)
+        self.assertEqual(c["other_currency_open"],
+                         {"IDR": 900000000.0})
+        self.assertEqual(c["other_currency_won"], {"IDR": 50000000.0})
+        note = r["note"]
+        self.assertNotIn("no open deals yet", note)
+        self.assertIn("no open deals in USD yet", note)
+        self.assertIn("IDR 900,000,000 of open pipeline is in IDR",
+                      note)
+        self.assertIn("IDR 50,000,000 won in IDR is not counted",
+                      note)
+        self.assertIn("IDR 900,000,000 of open pipeline",
+                      s.digest_markdown("2026-12-22"))
+
     def test_target_reached_and_past_date_said_plainly(self):
         s = self._store()
         s.set_target(amount=10000, by="2026-12-01",
