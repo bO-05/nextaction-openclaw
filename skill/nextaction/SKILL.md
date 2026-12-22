@@ -100,7 +100,7 @@ When the owner forwards or pastes a message about a person, company, or deal:
    list, ask that one question and stop; never apply a guessed
    correction. When the owner answers, run `answer`, never hand-craft
    apply JSON: `answer --question <n> --yes` confirms held values,
-   `--amount/--due-date/--stage/--next-action/--name/--company/--email`
+   `--amount/--due-date/--stage/--next-action/--name/--company/--email/--champion/--economic-buyer`
    replaces one, `--deal-id` picks the deal, `--person-id` picks the
    contact, `--new-person` says different person, `--dismiss` stores
    nothing held. One undo reverses the whole answer; a failed answer
@@ -124,7 +124,11 @@ Model-facing prompt: `INTAKE-PROMPT.md`. Full contract reference:
 copy one into the other), `payment_status`
 (uninvoiced|invoiced|paid; won is signed, collected is paid, a
 deposit is not paid), `invoice_due_date` (YYYY-MM-DD payment due,
-distinct from due/close dates), `lost_reason`, `correction`
+distinct from due/close dates), `champion` (named internal
+advocate, only when stated in that role, name must be in the
+evidence quote), `economic_buyer` (named person who signs the
+money, same gate; a title alone is not a name), `lost_reason`,
+`correction`
 (boolean), `confidence` (0 to 1), `uncertain_fields` (list of field names),
 `currency` (three-letter code, default USD; totals are reported per
 currency and never silently mixed in the Markdown export).
@@ -148,7 +152,11 @@ python3 scripts/nextaction.py --store <store-path> totals
 Present the digest as returned: totals with weighted pipeline
 (stage odds stated), overdue on the owner, waiting-on-them past
 their date, due today, stale
-(14+ days, `--stale-days`), unscheduled, questions waiting. Totals
+(14+ days, `--stale-days`), stuck in stage (past the stage limit:
+discovery/qualified 21d, proposal/negotiation 14d, even when
+touched), negotiation with nobody named to sign, unscheduled,
+questions waiting. Never soften a stuck or nobody-to-sign flag;
+it is the forecast warning the owner asked the digest for. Totals
 come from the engine, never your own sum. Surface every waiting
 question. Relay engine errors in their plain wording; never show
 internal field codes.
@@ -171,7 +179,8 @@ and that the first run arrived. The queue goes to the owner only.
 ## Finding a record, and undoing a mistake
 
 Search instead of guessing from memory; it matches name, alias,
-company, email, title, and next action, accent-insensitively:
+company, email, title, next action, champion, and economic buyer,
+accent-insensitively:
 
 ```bash
 python3 scripts/nextaction.py --store <store-path> search --format md -- '<partial name>'

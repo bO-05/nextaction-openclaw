@@ -478,11 +478,13 @@ var TODAY = "2026-12-20";
 var STAGES = ["Discovery", "Qualified", "Proposal", "Negotiation", "Won"];
 var deals = [
   {id:"D01", person:"Maya Chen",   company:"Northwind Studio", title:"Website rebuild",
-   stage:"Proposal",  amount:9500, next:"Send proposal",        due:"2026-12-18", close:"2026-12-19", src:"msg-014"},
+   stage:"Proposal",  amount:9500, next:"Send proposal",        due:"2026-12-18", close:"2026-12-19", src:"msg-014",
+   stageSince:"2026-12-01", champion:"Sarah Lim", economicBuyer:"Tom Reed"},
   {id:"D02", person:"Jonah Park",  company:"Park Logistics",   title:"Import tool",
    stage:"Discovery",      amount:6800, next:"Book demo call",       due:"2026-12-17", src:"msg-009"},
   {id:"D03", person:"Nina Patel",  company:"Patel Clinics",    title:"Booking pilot",
-   stage:"Proposal",  amount:4000, next:"Send invoice",         due:"2026-12-21", src:"msg-021"},
+   stage:"Negotiation", amount:4000, next:"Send revised terms", due:"2026-12-21", src:"msg-021",
+   stageSince:"2026-12-18", champion:"Ruth Ade"},
   {id:"D04", person:"Sam Okafor",  company:"Okafor Retail",    title:"Pilot rollout",
    stage:"Discovery",      amount:null, next:"Confirm pilot owner",  due:"2026-12-19", src:"msg-017"},
   {id:"D05", person:"Leo Martin",  company:"Martin Foods",     title:"Pilot rollout",
@@ -494,7 +496,7 @@ var deals = [
    payment:"invoiced", invoiceDue:"2026-12-18"},
   {id:"D08", person:"Priya Nair",  company:"Nair Labs",        title:"Audit",
    stage:"Qualified", amount:9000, next:"Review terms",         due:"2026-12-28", close:"2026-12-30", src:"msg-011",
-   lastTouch:"2026-11-30"},
+   lastTouch:"2026-11-30", stageSince:"2026-11-25"},
   {id:"D09", person:"Omar Haddad", company:"Haddad Freight",   title:"Tracking page",
    stage:"Discovery",      amount:null, next:"Ask for lane list",    due:null,         src:"msg-019",
    lastTouch:"2026-12-18"},
@@ -620,17 +622,17 @@ function showQuestion(q){
 var PRESETS = [
   {key:"maya", who:"Forwarded · Maya C.",
    text:"Maya C. just said budget is now $12k, up from $9.5k, proposal Friday pls",
-   apply:function(d){ d.amount = 12000; d.stage = "Proposal";
+   apply:function(d){ d.amount = 12000; d.stage = "Proposal"; d.stageSince = TODAY;
      d.next = "Send revised proposal"; d.due = "2026-12-25"; },
    dealId:"D01", note:"Alias “Maya C.” merged into Maya Chen; amount history kept, not overwritten silently."},
   {key:"jon", who:"Forwarded · Jon",
    text:"jon booked the demo for tomorrow morning, keen, budget confirmed 6.8k",
-   apply:function(d){ d.stage = "Qualified"; d.amount = 6800;
+   apply:function(d){ d.stage = "Qualified"; d.stageSince = TODAY; d.amount = 6800;
      d.next = "Demo call with Jonah"; d.due = "2026-12-21"; },
    dealId:"D02", note:"“Jon” merged into Jonah Park. Scheduling a demo is Qualified, not Proposal."},
   {key:"nina", who:"Forwarded · Nina P.",
    text:"Nina paid the $4,000 invoice!! we're live, kickoff next week",
-   apply:function(d){ d.stage = "Won"; d.amount = 4000;
+   apply:function(d){ d.stage = "Won"; d.stageSince = TODAY; d.amount = 4000;
      d.next = "Book kickoff"; d.due = null; },
    dealId:"D03", note:"Payment moves the deal to Won; \u201cnext week\u201d is not a date, so no due date is guessed."},
   {key:"surname", who:"Forwarded · new contact",
@@ -674,6 +676,20 @@ function dueLabel(d){
 }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+var STAGE_LIMIT = {Discovery:21, Qualified:21, Proposal:14, Negotiation:14};
+function daysInStage(d){ return d.stageSince ? daysLate(d.stageSince) : null; }
+function stuckInStage(d){
+  var n = daysInStage(d);
+  return isOpen(d) && n !== null && STAGE_LIMIT[d.stage] && n >= STAGE_LIMIT[d.stage];
+}
+function riskBits(d){
+  var bits = "";
+  if (stuckInStage(d)) bits += " · stuck " + daysInStage(d) + "d in " + d.stage.toLowerCase();
+  if (d.stage === "Negotiation" && !d.economicBuyer) bits += " · nobody named to sign";
+  else if (d.economicBuyer) bits += " · signs: " + d.economicBuyer;
+  if (d.champion) bits += " · champion " + d.champion;
+  return bits;
+}
 function dealById(id){ for (var i=0;i<deals.length;i++) if (deals[i].id===id) return deals[i]; return null; }
 
 /* ---------- rendering ---------- */
@@ -740,6 +756,10 @@ function digestSections(){
   var closing = open.filter(function(d){
     return d.close && daysLate(d.close) <= 0 &&
       daysLate(d.close) >= -14 && !listed[d.id]; });
+  var stuck = open.filter(function(d){ return stuckInStage(d) && !listed[d.id]; });
+  stuck.forEach(function(d){ listed[d.id] = true; });
+  var noBuyer = open.filter(function(d){
+    return d.stage === "Negotiation" && !d.economicBuyer && !listed[d.id]; });
   var overdueInv = deals.filter(function(d){
     return d.payment === "invoiced" && d.invoiceDue &&
       daysLate(d.invoiceDue) > 0 && !snoozedIds[d.id]; });
@@ -769,6 +789,10 @@ function digestSections(){
       function(d){ return "expected to close " + fmtDate(d.close); }],
     ["Closing in the next 14 days", closing,
       function(d){ return "closes " + fmtDate(d.close); }],
+    ["Stuck in stage", stuck,
+      function(d){ return daysInStage(d) + "d in " + d.stage.toLowerCase(); }],
+    ["Negotiation, nobody named to sign", noBuyer,
+      function(d){ return d.champion ? "champion " + d.champion + ", name who signs" : "name who signs"; }],
     ["Won, follow through", wonFollow,
       function(d){ return "due " + fmtDate(d.due); }],
     ["Snoozed", snoozed,
@@ -789,7 +813,7 @@ function renderDigest(){
     wrap.className = "digest-sec";
     wrap.innerHTML = "<h3>" + esc(title) + " (" + items.length + ")</h3>";
     var ol = document.createElement("ol"); ol.className = "queue";
-    var actionable = ["Invoices overdue, chase payment","Won, not invoiced yet","Overdue","Due today","Stale, no touch in 14+ days","No due date","Close date slipped, still open","Closing in the next 14 days"].indexOf(title) !== -1;
+    var actionable = ["Invoices overdue, chase payment","Won, not invoiced yet","Overdue","Due today","Stale, no touch in 14+ days","No due date","Close date slipped, still open","Closing in the next 14 days","Stuck in stage","Negotiation, nobody named to sign"].indexOf(title) !== -1;
     items.forEach(function(d){
       if (actionable) rank++;
       var action = title === "Invoices overdue, chase payment" ? "Chase payment" : title === "Won, not invoiced yet" ? "Send invoice" : d.next || (d.stage === "Lost" ? "Lost deal" :
@@ -802,7 +826,7 @@ function renderDigest(){
         '<span class="rank" aria-hidden="true">' + (actionable ? rank : "—") + '</span>' +
         '<span class="q-main"><span class="act">' + esc(action) + '</span>' +
         '<span class="who">' + esc(d.person) + ' · ' + esc(d.company) + ' · ' + esc(d.title) +
-        ' · <span class="mono">' + (d.amount === null ? "amount ?" : dealMoney(d)) + '</span></span></span>' +
+        ' · <span class="mono">' + (d.amount === null ? "amount ?" : dealMoney(d)) + '</span>' + esc(riskBits(d)) + '</span></span>' +
         '<span class="due ' + (d.due && daysLate(d.due) > 0 ? "over" : "today") + '">' + note(d) + '</span>';
       btn.addEventListener("click", function(){ openDeal(d.id, true, true); });
       li.appendChild(btn); ol.appendChild(li);
@@ -824,7 +848,9 @@ function renderDigest(){
     "close date slipped, still open":"No close date has slipped",
     "closing in the next 14 days":"Nothing closing in the next 14 days",
     "invoices overdue, chase payment":"No invoice is overdue", "won, not invoiced yet":"Every won deal is invoiced or paid", "invoices waiting on them":"No invoice is waiting", "won, follow through":"No won deal needs follow-through",
-    "snoozed":"Nothing is snoozed", "recently lost":"Nothing was lost recently"
+    "snoozed":"Nothing is snoozed", "recently lost":"Nothing was lost recently",
+    "stuck in stage":"No deal is stuck in its stage",
+    "negotiation, nobody named to sign":"Every negotiation names who signs"
   };
   $("clearLine").textContent = clear.length
     ? clear.map(function(c){ return clearWords[c] || c; }).join(". ") + "."
@@ -857,7 +883,8 @@ function renderDeals(flashId){
     if (!searchQuery) return true;
     var hay = (d.person + " " + (d.alias || "") + " " + d.company + " " + d.title + " " +
       d.next + " " + d.stage + " " + (d.amount === null ? "amount unknown" : d.amount) + " " +
-      (d.lostReason || "") + " " + fmtDate(d.due) + " " +
+      (d.lostReason || "") + " " + (d.champion || "") + " " +
+      (d.economicBuyer || "") + " " + fmtDate(d.due) + " " +
       fmtDate(d.close) + " " + d.src).toLowerCase();
     return searchQuery.toLowerCase().split(/\s+/).every(function(w){
       return hay.split(/[^a-z0-9]+/).some(function(tok){ return tok.indexOf(w) === 0; });
@@ -890,7 +917,10 @@ function renderDeals(flashId){
       (d.close ? ' · closes ' + fmtDate(d.close) +
         (isOpen(d) && daysLate(d.close) > 0
           ? ' <span class="due over">(close date slipped)</span>' : '') : '') +
-      ' · last touch ' + fmtDate(d.lastTouch) + '<br>' +
+      ' · last touch ' + fmtDate(d.lastTouch) +
+      (d.stageSince ? ' · in ' + d.stage.toLowerCase() + ' since ' + fmtDate(d.stageSince) +
+        (daysInStage(d) !== null ? ' (' + daysInStage(d) + 'd)' : '') : '') +
+      esc(riskBits(d)) + '<br>' +
       'Last fact from <span class="src">' + esc(d.src) + '</span>' +
       (d.snoozedUntil && d.snoozedUntil > TODAY
         ? '<br>Snoozed until ' + fmtDate(d.snoozedUntil) + ' — parked, resurfaces then.' : '') +
@@ -940,6 +970,7 @@ function renderDeals(flashId){
         snapshot((act === "advance" ? "advance " : "mark lost ") + d.person);
         d.stage = act === "advance"
           ? STAGES[STAGES.indexOf(d.stage) + 1] : "Lost";
+        d.stageSince = TODAY;
         d.src = "owner-action";
         d.lastTouch = TODAY;
         logEvent(d, "owner-action",
@@ -1329,7 +1360,7 @@ function resolveQuestion(dealId){
   snapshot("answer question");
   var d = dealById(dealId);
   d.amount = 9500;
-  if (d.stage === "Discovery") d.stage = "Qualified";
+  if (d.stage === "Discovery") d.stage = "Qualified"; d.stageSince = TODAY;
   d.next = "Confirm pilot scope and start date";
   d.due = "2026-12-25";
   d.lastTouch = TODAY;

@@ -98,6 +98,13 @@ Optional, include only when stated:
   partial payment is not paid.
 - `invoice_due_date` (string): YYYY-MM-DD payment is due, only when
   stated. Distinct from due_date and close_date; never copy between.
+- `champion` (string): named person inside their team pushing the
+  deal, only when stated in that role. The evidence quote must
+  contain the name; the engine rejects a role name the quote does
+  not name. Never infer from enthusiasm or seniority.
+- `economic_buyer` (string): named person who can sign off the
+  money, only when stated in that role. A title alone ("the CFO")
+  is not a name; omit it. Same evidence-name gate as champion.
 - `lost_reason` (string): only with stage lost, as stated.
 - `correction` (boolean): true only when the owner, or a message the owner
   vouches for, explicitly corrects an earlier fact. Required for the
@@ -110,7 +117,7 @@ Optional, include only when stated:
 - `uncertain_fields` (array of strings): field names the owner must
   confirm. An uncertain person holds the whole event. Uncertain company,
   email, aliases, or lost_reason are not used or stored; the certain
-  fields still apply. Uncertain amount, stage, next_action, due_date, close_date, payment_status, or invoice_due_date
+  fields still apply. Uncertain amount, stage, next_action, due_date, close_date, payment_status, invoice_due_date, champion, or economic_buyer
   are queued and not stored.
 - `currency` (string): three-letter code when the message states a
   currency other than USD. Amounts are never converted.
@@ -136,6 +143,7 @@ Optional, include only when stated:
 - Dates: invalid dates queue a question; they are never repaired silently.
 - Amounts: negative amounts queue a question. Amount history is append-only.
 - Payment: a won deal with no payment stated defaults to uninvoiced, never collected. Payment never moves backwards on a stale forward; only an owner correction undoes a paid mark. An overdue invoice is the owner chase in the digest; not yet due is waiting on them.
+- Threading and age: a negotiation with no economic buyer named and a proposal or negotiation with no champion named are flagged in the digest and review; naming either later clears the flag. Every stage change stamps stage_since; a deal past its stage limit (discovery and qualified 21 days, proposal and negotiation 14) reads stuck in stage even when messages keep arriving, which is a different disease from stale.
 
 ## Examples
 

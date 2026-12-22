@@ -27,6 +27,9 @@ class TestMockupProfessionalFloor(unittest.TestCase):
             "Nothing is snoozed",
             "Decide the next step",
             "fmtDate(d.due)",
+            "stuckInStage",
+            "nobody named to sign",
+            "champion",
         ]:
             self.assertIn(needle, self.html)
         for robot in ["stage=<b>", "amount=<b>", "Clear: \" + clear.join"]:

@@ -3462,3 +3462,140 @@ class WonVsCollectedTests(unittest.TestCase):
                           deal["invoice_due_date"]),
                          ("invoiced", "2026-12-20"))
         self.assertEqual(s2.totals()["invoiced_outstanding"], 6000)
+
+
+class TestChampionBuyerAndAgeInStage(unittest.TestCase):
+    def negotiation(self, **kw):
+        s = Store()
+        base = {"source_msg_id": "r1", "person": "Maya Chen",
+                "company": "Northwind", "amount": 45000,
+                "stage": "negotiation",
+                "next_action": "Send redlines",
+                "due_date": "2026-12-28"}
+        base.update(kw)
+        s.apply_event(base, today="2026-12-01")
+        return s
+
+    def test_roles_stored_with_facts_and_clear_risk(self):
+        s = self.negotiation(
+            champion="Sarah Lim", economic_buyer="Tom Reed",
+            evidence="Sarah Lim is pushing this internally, "
+                     "Tom Reed signs off the $45,000",
+            source_text="Maya: Sarah Lim is pushing this "
+                        "internally, Tom Reed signs off the $45,000")
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["champion"], deal["economic_buyer"]),
+                         ("Sarah Lim", "Tom Reed"))
+        fields = [f["field"] for f in deal["facts"]]
+        self.assertIn("champion", fields)
+        self.assertIn("economic_buyer", fields)
+        d = s.digest("2026-12-05")
+        self.assertEqual(d["no_economic_buyer"], [])
+        self.assertEqual(d["no_champion"], [])
+        self.assertIn("signs: Tom Reed",
+                      s.queue_markdown("2026-12-22"))
+        self.assertIn("champion Sarah Lim",
+                      s.timeline_markdown("Maya Chen"))
+
+    def test_invented_role_name_rejected_by_evidence_gate(self):
+        s = Store()
+        r = s.apply_event(
+            {"source_msg_id": "r9", "person": "Tom Reed",
+             "amount": 9000, "stage": "proposal",
+             "economic_buyer": "Invented Person",
+             "evidence": "quote is $9,000",
+             "source_text": "quote is $9,000"},
+            today="2026-12-20")
+        self.assertFalse(r["ok"])
+        self.assertIn("not named in the evidence quote", r["error"])
+        self.assertEqual(s.data["deals"], [])
+
+    def test_negotiation_without_buyer_flagged_everywhere(self):
+        s = self.negotiation(champion="Sarah Lim")
+        d = s.digest("2026-12-05")
+        self.assertEqual(len(d["no_economic_buyer"]), 1)
+        self.assertEqual(d["no_champion"], [])
+        md = s.digest_markdown("2026-12-05")
+        self.assertIn("nobody named to sign", md)
+        self.assertIn("nobody named to sign",
+                      s.review_markdown("2026-12-05"))
+        # Naming the buyer later clears it.
+        s.apply_event({"source_msg_id": "r2", "person": "Maya Chen",
+                       "economic_buyer": "Tom Reed"},
+                      today="2026-12-06")
+        self.assertEqual(s.digest("2026-12-07")
+                         ["no_economic_buyer"], [])
+
+    def test_uncertain_role_held_then_answerable(self):
+        s = self.negotiation(champion="Sarah Lim",
+                             uncertain_fields=["champion"],
+                             confidence=0.9)
+        self.assertIsNone(s.data["deals"][0]["champion"])
+        self.assertEqual(len(s.data["questions"]), 1)
+        r = s.answer(yes=True, today="2026-12-03")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["champion"],
+                         "Sarah Lim")
+
+    def test_age_in_stage_stuck_despite_recent_touch(self):
+        s = self.negotiation()
+        s.apply_event({"source_msg_id": "r2", "person": "Maya Chen",
+                       "next_action": "Chase legal",
+                       "due_date": "2026-12-28"},
+                      today="2026-12-20")
+        d = s.digest("2026-12-22")
+        self.assertEqual(len(d["stuck_in_stage"]), 1)
+        row = d["stuck_in_stage"][0]
+        self.assertEqual((row["stage_since"], row["days_in_stage"]),
+                         ("2026-12-01", 21))
+        self.assertEqual(d["stale"], [])  # touched 2d ago, still stuck
+        self.assertIn("stuck 21d in negotiation",
+                      s.digest_markdown("2026-12-22"))
+        self.assertIn("in negotiation since 01 Dec",
+                      s.timeline_markdown("Maya Chen"))
+
+    def test_stage_change_resets_age_and_limits_differ(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "a1", "person": "Ana Ruiz",
+                       "stage": "qualified", "amount": 8000},
+                      today="2026-12-01")
+        # 20d in qualified: under the 21d limit, not stuck.
+        self.assertEqual(s.digest("2026-12-21")["stuck_in_stage"],
+                         [])
+        s.apply_event({"source_msg_id": "a2", "person": "Ana Ruiz",
+                       "stage": "proposal"}, today="2026-12-21")
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage_since"], "2026-12-21")
+        self.assertEqual(s.digest("2026-12-22")["stuck_in_stage"],
+                         [])
+        # 14d in proposal hits the tighter late-stage limit.
+        self.assertEqual(len(s.digest("2027-01-04")
+                             ["stuck_in_stage"]), 1)
+
+    def test_legacy_deal_derives_stage_since_from_facts(self):
+        s = self.negotiation()
+        del s.data["deals"][0]["stage_since"]
+        row = s.digest("2026-12-22")["stuck_in_stage"][0]
+        self.assertEqual(row["stage_since"], "2026-12-01")
+
+    def test_search_roster_export_import_roles(self):
+        s = self.negotiation(champion="Sarah Lim",
+                             economic_buyer="Tom Reed")
+        self.assertEqual(s.search("Sarah Lim")[0]["person"],
+                         "Maya Chen")
+        self.assertEqual(s.search("Tom Reed")[0]["person"],
+                         "Maya Chen")
+        roster = s.roster()["people"][0]["deals"][0]
+        self.assertEqual((roster["champion"],
+                          roster["economic_buyer"]),
+                         ("Sarah Lim", "Tom Reed"))
+        csv_text = s.export_csv()
+        self.assertIn("champion,economic_buyer",
+                      csv_text.splitlines()[0])
+        s2 = Store()
+        report = s2.import_csv(csv_text, today="2026-12-22")
+        self.assertTrue(report["ok"], report)
+        deal = s2.data["deals"][0]
+        self.assertEqual((deal["champion"], deal["economic_buyer"]),
+                         ("Sarah Lim", "Tom Reed"))
+        self.assertEqual(deal["stage_since"], "2026-12-22")

@@ -38,12 +38,13 @@ def sample_events(today):
           "stage": "qualified",
           "next_action": "Send the group-rate proposal",
           "due_date": _day(today, 9),
-          "close_date": _day(today, -4)}, 20),  # stale + slipped close
+          "close_date": _day(today, -4)}, 25),  # stale, stuck, slipped
         ({"source_msg_id": "demo-002", "person": "Maya Chen",
           "company": "Northwind Bakery", "amount": 4500,
           "stage": "proposal",
           "next_action": "Send revised quote",
-          "due_date": _day(today, -3)}, 6),           # overdue
+          "champion": "Sarah Lim", "economic_buyer": "Tom Reed",
+          "due_date": _day(today, -3)}, 6),           # overdue, threaded
         ({"source_msg_id": "demo-003", "person": "Jonah Park",
           "company": "Park Dental", "amount": 7300,
           "stage": "qualified",
@@ -53,6 +54,7 @@ def sample_events(today):
           "company": "Casa Verde", "amount": 8500,
           "stage": "negotiation",
           "next_action": "Confirm catering dates",
+          "champion": "Luis Vega",  # negotiation, nobody named to sign
           "due_date": _day(today, 3),
           "close_date": _day(today, 10)}, 1),  # closing in 14 days
         ({"source_msg_id": "demo-005", "person": "Sam Lee",

@@ -37,6 +37,16 @@ OPEN_STAGES = STAGES[:4]
 STAGE_PROBABILITY = {"discovery": 0.10, "qualified": 0.25,
                      "proposal": 0.50, "negotiation": 0.75,
                      "won": 1.0, "lost": 0.0}
+# Age-in-stage limits, days a deal may sit in one stage before the
+# forecast is rotting even if messages keep arriving. Stale (no
+# touch) and stuck (touch, no movement) are different diseases;
+# a pro watches both. Late stages get less rope.
+STAGE_AGE_LIMIT = {"discovery": 21, "qualified": 21,
+                   "proposal": 14, "negotiation": 14}
+# The two names that decide a deal: the champion sells it inside
+# their building, the economic buyer can sign the money. A late
+# deal with neither named is single-threaded hope, not pipeline.
+ROLE_FIELDS = ("champion", "economic_buyer")
 _WAITING_RE = None  # compiled below, after re is imported
 
 
@@ -55,6 +65,7 @@ def _waiting_on_them(next_action):
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
               "deal_title", "amount", "stage", "next_action", "due_date", "close_date",
               "payment_status", "invoice_due_date",
+              "champion", "economic_buyer",
               "lost_reason", "correction", "confidence", "uncertain_fields",
               "owner_confirmed", "evidence", "source_text",
               "currency"}
@@ -80,6 +91,8 @@ FIELD_PHRASES = {
     "invoice_due_date": "the invoice due date",
     "invoice_due_date_invalid": "the invoice due date (it did not "
     "read as a date)",
+    "champion": "who is championing it inside their team",
+    "economic_buyer": "who can sign off the money",
     "stage": "the stage", "stage_unknown": "the stage (the word used "
     "is not one of the pipeline stages)",
     "stage_reopen_terminal": "reopening a closed deal",
@@ -376,7 +389,8 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
     if len(person) > 200:
         return None, "the person name is longer than 200 characters, so nothing was stored"
     out["person"] = person
-    for key in ("company", "deal_title", "next_action", "lost_reason"):
+    for key in ("company", "deal_title", "next_action", "lost_reason",
+                "champion", "economic_buyer"):
         if ev.get(key) is not None:
             v = _clean_str(ev[key])
             if v is None:
@@ -501,6 +515,18 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
                               "sentence that states the amount, exactly "
                               "as written")
     if evidence is not None:
+        # A named champion or buyer must be named in the quote, the
+        # same gate the amount passes: an invented name in a role
+        # is how a deal looks multi-threaded when it is not.
+        for role in ROLE_FIELDS:
+            name = out.get(role)
+            if name and norm(name) not in norm(evidence):
+                label = ("champion" if role == "champion"
+                         else "economic buyer")
+                return None, (f"the {label} {name} is not named in "
+                              f"the evidence quote, so nothing was "
+                              f"stored; quote the sentence that "
+                              f"names them, exactly as written")
         out["evidence"] = evidence
     if out.get("stage") == "won" and not owner_channel and _won_is_premature(
             " ".join(x for x in (evidence, source_text,
@@ -563,6 +589,10 @@ IMPORT_HEADERS = {
     "invoice due date": "invoice_due_date",
     "invoice due": "invoice_due_date",
     "payment due date": "invoice_due_date",
+    "champion": "champion", "internal champion": "champion",
+    "economic buyer": "economic_buyer",
+    "decision maker": "economic_buyer",
+    "budget owner": "economic_buyer",
     "lost reason": "lost_reason", "reason lost": "lost_reason",
     "closed lost reason": "lost_reason",
 }
@@ -592,7 +622,8 @@ IMPORT_STAGES = {
 }
 EXPORT_HEADERS = ["person", "company", "title", "stage", "amount",
                   "currency", "next_action", "due_date", "close_date",
-                  "payment_status", "invoice_due_date", "sources"]
+                  "payment_status", "invoice_due_date",
+                  "champion", "economic_buyer", "sources"]
 _CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 _CURRENCY_CODES = {"USD", "EUR", "GBP", "JPY", "IDR", "SGD", "AUD",
                    "CAD", "CHF", "CNY", "INR", "MYR", "THB", "PHP",
@@ -816,6 +847,7 @@ def _validate_store(data):
             deal.setdefault(key, [])
         for key in ("next_action", "due_date", "close_date",
                     "payment_status", "invoice_due_date",
+                    "champion", "economic_buyer", "stage_since",
                     "lost_reason", "last_touched", "imported_on",
                     "snoozed_until"):
             if deal.get(key) is not None and not isinstance(
@@ -828,6 +860,7 @@ def _validate_store(data):
                                f"{deal['payment_status']!r}, which is "
                                f"not one of {', '.join(PAYMENT_STATUSES)}")
         for key in ("due_date", "close_date", "invoice_due_date",
+                    "stage_since",
                     "last_touched", "imported_on", "snoozed_until"):
             if deal.get(key):
                 try:
@@ -1619,6 +1652,9 @@ class Store:
                 "invoices_waiting": d.get("invoices_waiting", []),
                 "uninvoiced_won": d.get("uninvoiced_won", []),
                 "closing_soon": d.get("closing_soon", []),
+                "stuck_in_stage": d.get("stuck_in_stage", []),
+                "no_economic_buyer": d.get("no_economic_buyer", []),
+                "no_champion": d.get("no_champion", []),
                 "slipped_close": d.get("slipped_close", []),
                 "stale": d["stale"],
                 "unscheduled": d["unscheduled"],
@@ -1653,6 +1689,11 @@ class Store:
                     if x["deal_id"] not in _listed]
         _slipped = [x for x in r.get("slipped_close", [])
                     if x["deal_id"] not in _listed]
+        _stuck = [x for x in r.get("stuck_in_stage", [])
+                  if x["deal_id"] not in _listed]
+        _nobuyer = [x for x in r.get("no_economic_buyer", [])
+                    if x["deal_id"] not in _listed
+                    and x not in _stuck]
         sections = (("Won", r["won"], "nothing won this week"),
                     ("Lost", r["lost"], "nothing lost this week"),
                     ("Overdue on you", r["overdue"],
@@ -1676,6 +1717,10 @@ class Store:
                     ("Invoices waiting on them",
                      _waiting_inv,
                      "no invoice is waiting"),
+                    ("Stuck in stage", _stuck,
+                     "no deal stuck in its stage"),
+                    ("Negotiation, nobody named to sign", _nobuyer,
+                     "every negotiation names who signs"),
                     ("Stale", r["stale"], "no deals gone quiet"),
                     ("Snoozed", r.get("snoozed", []),
                      "nothing snoozed"),
@@ -1711,6 +1756,11 @@ class Store:
                                 "past their expected close date"),
                                (r.get("closing_soon", []),
                                 "closing in the next 14 days"),
+                               (r.get("stuck_in_stage", []),
+                                "stuck in stage"),
+                               (r.get("no_economic_buyer", []),
+                                "in negotiation with nobody named "
+                                "to sign"),
                                (r["stale"], "stale"),
                                (r["unscheduled"], "with no due date")):
                 if rows:
@@ -1773,6 +1823,12 @@ class Store:
                 if title == "Invoices waiting on them" \
                         and r.get("invoices_waiting"):
                     continue
+                if title == "Stuck in stage" \
+                        and r.get("stuck_in_stage"):
+                    continue
+                if title == "Negotiation, nobody named to sign" \
+                        and r.get("no_economic_buyer"):
+                    continue
                 clear.append(clear_label)
                 continue
             lines.extend(["", f"## {title} ({len(rows)})"])
@@ -1800,6 +1856,16 @@ class Store:
                     bits.append("won, not invoiced yet")
                 if x["stage"] == "lost" and x.get("lost_reason"):
                     bits.append(f"lost because: {esc(x['lost_reason'])}")
+                if x.get("champion"):
+                    bits.append(f"champion {esc(x['champion'])}")
+                if x.get("economic_buyer"):
+                    bits.append("signs: "
+                                f"{esc(x['economic_buyer'])}")
+                elif x["stage"] == "negotiation":
+                    bits.append("nobody named to sign")
+                if x.get("days_in_stage") is not None \
+                        and x["stage"] not in TERMINAL:
+                    bits.append(f"{x['days_in_stage']}d in stage")
                 if x.get("snoozed_until"):
                     bits.append("snoozed until "
                                 f"{_fmt_date(x['snoozed_until'])}")
@@ -2015,7 +2081,8 @@ class Store:
         if merged_person is not None:
             storable_now = [f for f in ("amount", "stage", "next_action",
                                         "due_date", "close_date", "payment_status",
-                                        "invoice_due_date", "lost_reason")
+                                        "invoice_due_date", "champion",
+                                        "economic_buyer", "lost_reason")
                             if ev.get(f) is not None]
             if not storable_now:
                 self.data["applied_events"].append(digest)
@@ -2026,8 +2093,9 @@ class Store:
         uncertain = [f for f in (ev.get("uncertain_fields") or [])
                      if f in ev and f != "deal_title"]
         storable = [f for f in ("amount", "stage", "next_action", "due_date",
-                                "close_date", "payment_status",
-                                "invoice_due_date", "lost_reason")
+"close_date", "payment_status",
+                                "invoice_due_date", "champion",
+                                "economic_buyer", "lost_reason")
                     if ev.get(f) is not None]
         low_conf = ev.get("confidence") is not None and ev["confidence"] < 0.7 \
             and bool(storable or uncertain)
@@ -2038,7 +2106,8 @@ class Store:
                 self._value_phrase(FIELD_BASE.get(f, f), ev)
                 if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
                                             "payment_status",
-                                            "invoice_due_date",
+                                            "invoice_due_date", "champion",
+                                            "economic_buyer",
                                             "stage", "next_action")
                 else FIELD_PHRASES.get(f, f.replace("_", " "))
                 for f in fields)
@@ -2140,7 +2209,10 @@ class Store:
                     "stage": "discovery", "amount": None, "amount_history": [],
                     "next_action": None, "due_date": None,
                     "close_date": None, "payment_status": None,
-                    "invoice_due_date": None, "lost_reason": None,
+                    "invoice_due_date": None, "champion": None,
+                    "economic_buyer": None,
+                    "stage_since": today.isoformat(),
+                    "lost_reason": None,
                     "currency": "USD", "facts": []}
             self.data["deals"].append(deal)
             id_facts.append(("deal_title", deal["title"]))
@@ -2283,6 +2355,7 @@ class Store:
             elif stage != deal["stage"]:
                 confirmed.add("stage")
                 deal["stage"] = stage
+                deal["stage_since"] = today.isoformat()
                 fact("stage", stage)
                 if stage == "lost":
                     transitioned_to_lost = True
@@ -2428,6 +2501,7 @@ class Store:
                         deal["invoice_due_date"] = None
                     if deal["stage"] != "won":
                         deal["stage"] = "won"
+                        deal["stage_since"] = today.isoformat()
                         fact("stage", "won")
                         confirmed.add("stage")
         if deal["stage"] == "won" and not deal.get("payment_status"):
@@ -2460,6 +2534,23 @@ class Store:
                         # owner would make, recorded as a fact.
                         deal["payment_status"] = "invoiced"
                         fact("payment_status", "invoiced")
+
+        # Champion and economic buyer: named people on the deal,
+        # replaced when a later message names a new one, held when
+        # uncertain. A terminal deal keeps its names; history is
+        # not rewritten by a stale forward.
+        for role in ROLE_FIELDS:
+            if role in uncertain:
+                queued.append(role)
+            elif ev.get(role):
+                if frozen and deal.get(role) \
+                        and norm(deal[role]) != norm(ev[role]):
+                    queued.append("terminal_deal_change")
+                else:
+                    confirmed.add(role)
+                    if norm(deal.get(role)) != norm(ev[role]):
+                        deal[role] = ev[role]
+                        fact(role, ev[role])
 
         if applied or is_new_person or (not storable and not queued):
             person["last_touched"] = today.isoformat()
@@ -2686,6 +2777,10 @@ class Store:
             return f"the stage ({value})"
         if field == "next_action":
             return f"the next action ({value!r})"
+        if field == "champion":
+            return f"the champion ({value})"
+        if field == "economic_buyer":
+            return f"the economic buyer ({value})"
         return FIELD_PHRASES.get(field, field.replace("_", " "))
 
     def _finish_question(self, src, queued, person, deal, confirmed,
@@ -2697,7 +2792,8 @@ class Store:
             self._value_phrase(FIELD_BASE.get(f, f), ev, deal)
             if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
                                         "payment_status",
-                                        "invoice_due_date",
+                                        "invoice_due_date", "champion",
+                                        "economic_buyer",
                                         "stage", "next_action")
             else FIELD_PHRASES.get(f, f.replace("_", " "))
             for f in fields)
@@ -3122,7 +3218,8 @@ class Store:
     def answer(self, question=None, yes=False, dismiss=False,
                name=None, company=None, email=None, deal_id=None,
                deal_title=None, amount=None, due_date=None,
-               close_date=None,
+               close_date=None, champion=None,
+               economic_buyer=None,
                stage=None, next_action=None, today=None,
                person_id=None, new_person=False):
         """Owner answers a waiting question in plain words, no
@@ -3136,12 +3233,13 @@ class Store:
         return self._locked(lambda: self._answer(
             question, yes, dismiss, name, company, email, deal_id,
             deal_title, amount, due_date, stage, next_action, today,
-            close_date,
+            close_date, champion, economic_buyer,
             person_id, new_person))
 
     def _answer(self, question, yes, dismiss, name, company, email,
                 deal_id, deal_title, amount, due_date, stage,
                 next_action, today, close_date=None,
+                champion=None, economic_buyer=None,
                 person_id=None, new_person=False):
         today = parse_date(today) if today else date.today()
         questions = self.data["questions"]
@@ -3173,6 +3271,8 @@ class Store:
         for key, value in (("person", name), ("company", company),
                            ("email", email),
                            ("deal_title", deal_title),
+                           ("champion", champion),
+                           ("economic_buyer", economic_buyer),
                            ("next_action", next_action)):
             if value is not None:
                 cleaned = _clean_str(value)
@@ -3518,6 +3618,8 @@ class Store:
                   "lost_reason": "lost because",
                   "snoozed_until": "snoozed until",
                   "snooze_cleared": "woke from snooze",
+                  "champion": "champion",
+                  "economic_buyer": "economic buyer",
                   "imported_sources": "imported sources"}
         lines = [f"# {esc(r['person'])}"
                  + (f" ({esc(r['company'])})" if r["company"] else ""),
@@ -3536,6 +3638,13 @@ class Store:
                    if deal.get("close_date") else "")
                 + (f" · snoozed until {_fmt_date(deal['snoozed_until'])}"
                    if deal.get("snoozed_until") else "")
+                + (f" · champion {esc(deal['champion'])}"
+                   if deal.get("champion") else "")
+                + (f" · signs: {esc(deal['economic_buyer'])}"
+                   if deal.get("economic_buyer") else "")
+                + (f" · in {deal['stage']} since "
+                   f"{_fmt_date(deal['stage_since'])}"
+                   if deal.get("stage_since") else "")
                 + (f" · lost because: {esc(deal['lost_reason'])}"
                    if deal["stage"] == "lost"
                    and deal.get("lost_reason") else "")
@@ -3788,7 +3897,8 @@ class Store:
                              (d["amount"] or 0.0)
                              * STAGE_PROBABILITY[d["stage"]]
                              if d["amount"] is not None else None),
-                         "days_overdue": (today - due).days})
+                         "days_overdue": (today - due).days,
+                         **self._age_fields(d, today)})
         # Overdue: most days late first, amount breaks ties. Upcoming:
         # soonest promise first, amount only breaks same-date ties, so
         # a big deal due next week never jumps a promise due tomorrow.
@@ -3817,12 +3927,55 @@ class Store:
                  "lost_reason": d.get("lost_reason"),
                  "waiting_on_them": _waiting_on_them(
                      d.get("next_action")),
-                 "snoozed_until": d.get("snoozed_until")}
+                 "snoozed_until": d.get("snoozed_until"),
+                 **self._age_fields(d, today)}
                 for d in self.data["deals"]
                 if d["stage"] not in TERMINAL and not d["due_date"]
                 and not (today and d.get("snoozed_until")
                          and parse_date(d["snoozed_until"]) > today)]
 
+
+    @staticmethod
+    def _stage_since(d):
+        """When the deal entered its current stage. Stored on every
+        stage change; legacy deals derive it from the last dated
+        stage fact, never from last touch, which would hide age."""
+        if d.get("stage_since"):
+            return d["stage_since"]
+        dated = [f["on"] for f in d.get("facts", [])
+                 if f.get("field") == "stage" and f.get("on")]
+        return max(dated) if dated else None
+
+    def _age_fields(self, d, today):
+        since = self._stage_since(d)
+        days = (today - parse_date(since)).days \
+            if today is not None and since else None
+        limit = STAGE_AGE_LIMIT.get(d["stage"])
+        return {"champion": d.get("champion"),
+                "economic_buyer": d.get("economic_buyer"),
+                "stage_since": since,
+                "days_in_stage": days,
+                "stuck_in_stage": bool(
+                    days is not None and limit is not None
+                    and days >= limit)}
+
+    @staticmethod
+    def _risk_bits(r):
+        """Row-level flags, so a stuck or single-threaded deal
+        carries its warning wherever it is listed, not only in
+        its own section."""
+        bits = ""
+        if r.get("stuck_in_stage"):
+            bits += (f" · stuck {r['days_in_stage']}d in "
+                     f"{r['stage']}")
+        if r["stage"] == "negotiation" \
+                and not r.get("economic_buyer"):
+            bits += " · nobody named to sign"
+        elif r.get("economic_buyer"):
+            bits += f" · signs: {_esc_md(r['economic_buyer'])}"
+        if r.get("champion"):
+            bits += f" · champion {_esc_md(r['champion'])}"
+        return bits
 
     def _deal_row(self, d, today=None):
         person = self.person(d["person_id"])
@@ -3842,7 +3995,8 @@ class Store:
                "weighted_amount": (
                    (d["amount"] or 0.0) * STAGE_PROBABILITY[d["stage"]]
                    if d["amount"] is not None else None),
-               "last_touched": d.get("last_touched")}
+               "last_touched": d.get("last_touched"),
+               **self._age_fields(d, today)}
         if today is not None and d["due_date"]:
             row["days_overdue"] = (today - parse_date(d["due_date"])).days
         if today is not None and d.get("close_date"):
@@ -3976,7 +4130,33 @@ class Store:
         invoices_waiting.sort(key=lambda r: (
             r.get("invoice_due_date") or "9999", -(r["amount"] or 0)))
         uninvoiced_won.sort(key=lambda r: -(r["amount"] or 0))
+        # Age and threading lens: touched but not moving is stuck;
+        # late stage with nobody named to sign or champion is
+        # single-threaded. Snoozed stays parked, terminal excluded.
+        stuck_in_stage, no_buyer, no_champion = [], [], []
+        for d in self.data["deals"]:
+            if d["stage"] in TERMINAL:
+                continue
+            if d.get("snoozed_until") and \
+                    parse_date(d["snoozed_until"]) > today:
+                continue
+            row = self._deal_row(d, today)
+            if row["stuck_in_stage"]:
+                stuck_in_stage.append(row)
+            if d["stage"] == "negotiation" \
+                    and not d.get("economic_buyer"):
+                no_buyer.append(row)
+            if d["stage"] in ("proposal", "negotiation") \
+                    and not d.get("champion"):
+                no_champion.append(row)
+        stuck_in_stage.sort(key=lambda r: (-(r["amount"] or 0),
+                                           -r["days_in_stage"]))
+        no_buyer.sort(key=lambda r: -(r["amount"] or 0))
+        no_champion.sort(key=lambda r: -(r["amount"] or 0))
         return {"date": today.isoformat(), "stale_days": stale_days,
+                "stuck_in_stage": stuck_in_stage,
+                "no_economic_buyer": no_buyer,
+                "no_champion": no_champion,
                 "overdue_invoices": overdue_invoices,
                 "invoices_waiting": invoices_waiting,
                 "uninvoiced_won": uninvoiced_won,
@@ -4019,7 +4199,9 @@ class Store:
                 + len(d["due_today"])
                 + len(d.get("due_soon", [])) + len(d["stale"])
                 + len(d["unscheduled"]) + len(closing_unlisted)
-                + len(slipped_unlisted))
+                + len(slipped_unlisted)
+                + len(d.get("stuck_in_stage", []))
+                + len(d.get("no_economic_buyer", [])))
         lines = [f"# Morning digest, {short_date(d['date'])} "
                  f"{parse_date(d['date']).year}", ""]
         if need or d["questions"]:
@@ -4055,6 +4237,12 @@ class Store:
             if d.get("closing_soon"):
                 bits.append(f"{len(d['closing_soon'])} closing in "
                             f"the next 14 days")
+            if d.get("stuck_in_stage"):
+                bits.append(f"{len(d['stuck_in_stage'])} stuck in "
+                            f"stage")
+            if d.get("no_economic_buyer"):
+                bits.append(f"{len(d['no_economic_buyer'])} in "
+                            f"negotiation with nobody named to sign")
             if d["questions"]:
                 bits.append(f"{len(d['questions'])} question"
                             + ("s" if len(d["questions"]) != 1 else "")
@@ -4169,6 +4357,7 @@ class Store:
                 lines.append(f"  {money(r)} · {r['stage'].title()}"
                              + (f" · closes {short_date(r['close_date'])}"
                                 if r.get("close_date") else "")
+                             + self._risk_bits(r)
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
@@ -4233,6 +4422,23 @@ class Store:
                                  f"{short_date(r['due_date'])}"
                                  if r.get("due_date") else
                                  ", no next step dated") + ")")
+        stuck_unlisted = [r for r in d.get("stuck_in_stage", [])
+                          if r["deal_id"] not in _listed_ids]
+        if stuck_unlisted:
+            section("Stuck in stage", stuck_unlisted,
+                    lambda r: f" ({r['days_in_stage']}d in "
+                              f"{r['stage']}, limit "
+                              f"{STAGE_AGE_LIMIT[r['stage']]}d)")
+        buyer_unlisted = [r for r in d.get("no_economic_buyer", [])
+                          if r["deal_id"] not in _listed_ids
+                          and r not in stuck_unlisted]
+        if buyer_unlisted:
+            section("Negotiation, nobody named to sign",
+                    buyer_unlisted,
+                    lambda r: " (name the economic buyer)"
+                    + (f", champion {r['champion']}"
+                       if r.get("champion") else
+                       ", no champion named either"))
         if d.get("snoozed"):
             lines.extend(["", f"## Snoozed ({len(d['snoozed'])})"])
             for r in d["snoozed"]:
@@ -4333,6 +4539,7 @@ class Store:
             lines.append(f"   {amt} · {r['stage'].title()}"
                          + (f" · closes {_fmt_date(r['close_date'])}"
                             if r.get("close_date") else "")
+                         + self._risk_bits(r)
                          + (f" · {esc(r['title'])}"
                             if r.get("title") and
                             r["title"] != "Untitled deal" else ""))
@@ -4392,6 +4599,10 @@ class Store:
                     + (f" · snoozed until "
                        f"{_fmt_date(deal['snoozed_until'])}"
                        if deal.get("snoozed_until") else "")
+                    + (f" · champion {esc(deal['champion'])}"
+                       if deal.get("champion") else "")
+                    + (f" · signs: {esc(deal['economic_buyer'])}"
+                       if deal.get("economic_buyer") else "")
                     + (f" · lost because: {esc(deal['lost_reason'])}"
                        if deal["stage"] == "lost"
                        and deal.get("lost_reason") else "")
@@ -4438,6 +4649,8 @@ class Store:
                 return any(vtoks[i:i + len(qtoks)] == qtoks
                            for i in range(len(vtoks) - len(qtoks) + 1))
             if any(matches(d["title"]) or exact_tokens(d["next_action"] or "")
+                   or matches(d.get("champion") or "")
+                   or matches(d.get("economic_buyer") or "")
                    for d in deals):
                 matched.append("deal")
             if not matched:
@@ -4547,6 +4760,11 @@ class Store:
                     item["due_date"] = d["due_date"]
                 if d.get("close_date"):
                     item["close_date"] = d["close_date"]
+                if d.get("champion"):
+                    item["champion"] = clean(d["champion"])
+                if d.get("economic_buyer"):
+                    item["economic_buyer"] = \
+                        clean(d["economic_buyer"])
                 context.append(item)
             if context:
                 entry["deals"] = context[:self.ROSTER_DEALS_MAX]
@@ -4586,6 +4804,8 @@ class Store:
                         d.get("close_date") or "",
                         d.get("payment_status") or "",
                         d.get("invoice_due_date") or "",
+                        cell(d.get("champion")),
+                        cell(d.get("economic_buyer")),
                         cell(";".join(sorted(
                             {f["source_msg_id"] for f in d["facts"]})))])
         return buf.getvalue()
@@ -4862,6 +5082,8 @@ class Store:
                 "due_date": due_date, "close_date": close_date,
                 "payment_status": payment_status,
                 "invoice_due_date": invoice_due_date,
+                "champion": raw.get("champion") or None,
+                "economic_buyer": raw.get("economic_buyer") or None,
                 "lost_reason": raw.get("lost_reason") or None,
                 "sources": raw.get("sources") or None}
             self._import_one(row_no, row_data, base, report)
@@ -4975,6 +5197,10 @@ class Store:
                 "close_date": row.get("close_date"),
                 "payment_status": row.get("payment_status"),
                 "invoice_due_date": row.get("invoice_due_date"),
+                "champion": row.get("champion"),
+                "economic_buyer": row.get("economic_buyer"),
+                "stage_since": getattr(self, "_import_today", None)
+                or date.today().isoformat(),
                 "lost_reason": row["lost_reason"],
                 "currency": row["currency"], "facts": [],
                 "imported_on": getattr(self, "_import_today", None)
@@ -4999,6 +5225,8 @@ class Store:
         fact("close_date", row.get("close_date"))
         fact("payment_status", row.get("payment_status"))
         fact("invoice_due_date", row.get("invoice_due_date"))
+        fact("champion", row.get("champion"))
+        fact("economic_buyer", row.get("economic_buyer"))
         fact("lost_reason", row["lost_reason"])
         fact("imported_sources", row["sources"])
         self.data["deals"].append(deal)
@@ -5075,6 +5303,8 @@ class Store:
                              ("close_date", "close date"),
                              ("payment_status", "payment status"),
                              ("invoice_due_date", "invoice due date"),
+                             ("champion", "champion"),
+                             ("economic_buyer", "economic buyer"),
                              ("lost_reason", "lost reason")):
             incoming = row[field]
             if not incoming:
@@ -5166,6 +5396,10 @@ class Store:
                         if dated and r.get("days_overdue", 0) > 0 else "")
                 if r.get("close_date"):
                     flag += f" · closes {_fmt_date(r['close_date'])}"
+                if r.get("champion"):
+                    flag += f" · champion {r['champion']}"
+                if r.get("economic_buyer"):
+                    flag += f" · signs: {r['economic_buyer']}"
                 if r.get("payment_status"):
                     flag += f" · {r['payment_status']}"
                     if r.get("invoice_due_date"):
@@ -5394,6 +5628,10 @@ def main(argv=None):
     an.add_argument("--close-date", default=None, help="YYYY-MM-DD")
     an.add_argument("--stage", default=None)
     an.add_argument("--next-action", default=None)
+    an.add_argument("--champion", default=None,
+                    help="who champions it inside their team")
+    an.add_argument("--economic-buyer", default=None,
+                    help="who can sign off the money")
     an.add_argument("--person-id", default=None,
                     help="it is this existing contact (id is in the question)")
     an.add_argument("--new-person", action="store_true",
@@ -5559,7 +5797,8 @@ def main(argv=None):
                 name=a.name, company=a.company, email=a.email,
                 deal_id=a.deal_id, deal_title=a.deal_title,
                 amount=a.amount, due_date=a.due_date,
-                close_date=a.close_date, stage=a.stage,
+                close_date=a.close_date, champion=a.champion,
+                economic_buyer=a.economic_buyer, stage=a.stage,
                 next_action=a.next_action, today=a.today,
                 person_id=a.person_id, new_person=a.new_person)
             print(json.dumps(result))
