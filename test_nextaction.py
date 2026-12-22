@@ -109,6 +109,33 @@ class TestEngine(unittest.TestCase):
         r = self.s.apply_event(ev(source_msg_id="m3", stage="proposal", correction=True))
         self.assertEqual(self.s.data["deals"][0]["stage"], "proposal")
 
+    def test_stale_forward_holds_amount_next_and_due(self):
+        # Out-of-order forward: newer negotiation stored first, then
+        # an older discovery chat forwarded late. Its amount, next
+        # action, and due date must not silently overwrite the
+        # newer record; they wait behind one owner question.
+        self.s.apply_event(ev(amount=12000, stage="negotiation",
+                              next_action="Send contract",
+                              due_date="2026-12-23"))
+        r = self.s.apply_event(ev(source_msg_id="old1", amount=9000,
+                                  stage="discovery",
+                                  next_action="Intro call",
+                                  due_date="2026-12-10"))
+        deal = self.s.data["deals"][0]
+        self.assertEqual(deal["stage"], "negotiation")
+        self.assertEqual(deal["amount"], 12000)
+        self.assertEqual(deal["next_action"], "Send contract")
+        self.assertEqual(deal["due_date"], "2026-12-23")
+        self.assertIn("amount_stale_forward", r["queued"])
+        self.assertEqual(len(self.s.data["questions"]), 1)
+        self.assertIn("forwarded late",
+                      self.s.data["questions"][0]["question"])
+        # Dismiss keeps the newer record whole.
+        self.s.answer(dismiss=True)
+        deal = self.s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["next_action"]),
+                         (12000, "Send contract"))
+
     def test_terminal_reopen_blocked(self):
         self.s.apply_event(ev(stage="lost", lost_reason="Budget freeze",
                               next_action="Call", due_date="2026-12-20"))

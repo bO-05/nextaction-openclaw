@@ -146,6 +146,18 @@ FIELD_PHRASES = {
     "instruction, not a task)",
     "person_split": "whether this is the same person as the "
     "short-form contact already on file",
+    "amount_stale_forward": "the amount (the update reads older "
+    "than the stage already stored)",
+    "next_action_stale_forward": "the next action (the update "
+    "reads older than the stage already stored)",
+    "due_date_stale_forward": "the due date (the update reads "
+    "older than the stage already stored)",
+    "close_date_stale_forward": "the expected close date (the "
+    "update reads older than the stage already stored)",
+    "champion_stale_forward": "who is championing it (the update "
+    "reads older than the stage already stored)",
+    "economic_buyer_stale_forward": "who can sign off the money "
+    "(the update reads older than the stage already stored)",
 }
 
 
@@ -168,7 +180,13 @@ FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
               "amount_drastic_change": "amount",
               "amount_conditional_change": "amount",
               "stage_terminal_unconfirmed": "stage",
-              "next_action_instruction": "next_action"}
+              "next_action_instruction": "next_action",
+            "amount_stale_forward": "amount",
+            "next_action_stale_forward": "next_action",
+            "due_date_stale_forward": "due_date",
+            "close_date_stale_forward": "close_date",
+            "champion_stale_forward": "champion",
+            "economic_buyer_stale_forward": "economic_buyer"}
 
 
 @functools.lru_cache(maxsize=200000)
@@ -3171,6 +3189,20 @@ class Store:
         # deposit) is progression too, not a reopen attempt.
         frozen_next = frozen and stage_in is not None \
             and stage_in != deal["stage"]
+        # An open deal updated by an event naming an earlier open
+        # stage is an out-of-order forward (an old chat forwarded
+        # after a newer update) or a real regression. Its stage
+        # never moves the deal back, and its amount, next action,
+        # and dates must not silently overwrite the newer stored
+        # values either: differing values are held behind one
+        # owner question, answer --yes lands them, dismiss keeps
+        # the newer record. Filling a still-empty field is safe.
+        stale_forward = (stage_in in OPEN_STAGES
+                         and deal["stage"] in OPEN_STAGES
+                         and STAGES.index(stage_in)
+                         < STAGES.index(deal["stage"])
+                         and not ev.get("correction")
+                         and "stage" not in uncertain)
 
         if "currency" in uncertain:
             queued.append("currency")
@@ -3202,6 +3234,9 @@ class Store:
                 queued.append("amount_negative")
             elif frozen and deal["amount"] is not None and deal["amount"] != amt:
                 queued.append("terminal_deal_change")
+            elif stale_forward and deal["amount"] is not None \
+                    and deal["amount"] != amt:
+                queued.append("amount_stale_forward")
             elif (deal["amount"] and deal["amount"] != amt
                   and not owner_ok
                   and _amount_is_conditional(ev.get("evidence"))):
@@ -3300,6 +3335,9 @@ class Store:
         elif ev.get("next_action"):
             if frozen_next and deal["next_action"] and deal["next_action"] != ev["next_action"]:
                 queued.append("terminal_deal_change")
+            elif stale_forward and deal["next_action"] \
+                    and deal["next_action"] != ev["next_action"]:
+                queued.append("next_action_stale_forward")
             elif (deal["next_action"] and deal["due_date"]
                   and not ev.get("due_date") and not ev.get("correction")):
                 # An undated later mention must not erase a dated commitment.
@@ -3335,6 +3373,9 @@ class Store:
             else:
                 if frozen_next and deal["due_date"] and deal["due_date"] != due:
                     queued.append("terminal_deal_change")
+                elif stale_forward and deal["due_date"] \
+                        and deal["due_date"] != due:
+                    queued.append("due_date_stale_forward")
                 else:
                     confirmed.add("due_date")
                     if deal["due_date"] != due:
@@ -3364,6 +3405,9 @@ class Store:
                 if frozen_next and deal.get("close_date") \
                         and deal["close_date"] != close:
                     queued.append("terminal_deal_change")
+                elif stale_forward and deal.get("close_date") \
+                        and deal["close_date"] != close:
+                    queued.append("close_date_stale_forward")
                 else:
                     confirmed.add("close_date")
                     if deal.get("close_date") != close:
@@ -3447,6 +3491,9 @@ class Store:
                 if frozen and deal.get(role) \
                         and norm(deal[role]) != norm(ev[role]):
                     queued.append("terminal_deal_change")
+                elif stale_forward and deal.get(role) \
+                        and norm(deal[role]) != norm(ev[role]):
+                    queued.append(f"{role}_stale_forward")
                 else:
                     confirmed.add(role)
                     if norm(deal.get(role)) != norm(ev[role]):
@@ -3751,6 +3798,12 @@ class Store:
         held = {FIELD_BASE.get(f, f): ev[FIELD_BASE.get(f, f)]
                 for f in fields
                 if ev and ev.get(FIELD_BASE.get(f, f)) is not None}
+        if any(f.endswith("_stale_forward") for f in fields):
+            # Evidence rides along so the held amount passes the
+            # same evidence gate when the owner answers yes.
+            for f in ("evidence", "source_text"):
+                if ev and ev.get(f):
+                    held[f] = ev[f]
         if extra:
             # Evidence rides along so the held amount/stage passes
             # the same evidence gate on answer and the timeline
@@ -3758,9 +3811,16 @@ class Store:
             for f in ("evidence", "source_text"):
                 if ev.get(f):
                     held[f] = ev[f]
+        stale_note = (" This update names an earlier stage than "
+                      "the one already stored, so it may be an old "
+                      "message forwarded late; the newer record is "
+                      "kept unless you confirm."
+                      if any(f.endswith("_stale_forward")
+                             for f in fields) else "")
         q = self._queue_question(
             f"I am not sure about {phrases} for {person['name']}, "
-            f"so that part is not stored yet. Can you confirm?",
+            f"so that part is not stored yet.{stale_note} "
+            f"Can you confirm?",
             src, fields=fields, person_id=person["id"],
             deal_id=deal["id"], held_values=held or None)
         return q["question"]

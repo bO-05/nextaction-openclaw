@@ -649,3 +649,9 @@ question instead of silently doubling pipeline $12,000 to
 $24,000; same deal lands on existing deal, buyer kept as
 contact. Tests 338/338 root+repo, spend $0. Lowest
 Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+
+2026-12-22 19:58 WIB: out-of-order forward held behind one owner
+question (was silent amount/next/due regression to a stale chat,
+pipeline $12,000 to $9,000, digest led with the old task). Tests
+339/339 root, engine 299, spend $0. Q10/Q7 strengthened, grades
+unchanged. Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.

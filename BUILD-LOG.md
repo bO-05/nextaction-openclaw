@@ -2162,3 +2162,22 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-22 19:58 WIB out-of-order forward journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: newer negotiation update stored, then an
+  older discovery chat forwarded late.
+- Bark reproduced: stage held at negotiation, but amount silently
+  regressed $12,000 to $9,000 and "Send contract by 23 Dec" became
+  an overdue "Intro call"; digest Start here was the stale task,
+  pipeline $12,000 to $9,000, no question waiting.
+- Fix: a backward-stage event is stale until the owner says
+  otherwise; differing amount, next action, due/close dates, and
+  champion/economic-buyer values are held behind one question
+  naming the late-forward reason. Answer --yes lands them,
+  --dismiss keeps the newer record; filling empty fields and
+  owner corrections still apply.
+- Dogfooded fresh store both answer paths. Tests 339/339
+  (engine 299), six engine copies identical. Spend $0/$0.05.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
