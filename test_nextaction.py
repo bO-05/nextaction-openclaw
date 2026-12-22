@@ -126,8 +126,13 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(len(self.s.data["questions"]), 1)
 
     def test_low_confidence_queued(self):
+        # Evidence-verified low confidence: identity stores, the
+        # amount queues as a held value, never lands as fact.
         r = self.s.apply_event(ev(amount=100, confidence=0.4))
-        self.assertIn("low_confidence", r["queued"])
+        self.assertIn("amount", r["queued"])
+        self.assertIsNone(self.s.data["deals"][0]["amount"])
+        self.assertEqual([p["name"] for p in self.s.data["people"]],
+                         ["Maya Chen"])
 
     def test_invalid_date_queued_not_stored(self):
         r = self.s.apply_event(ev(due_date="next Friday-ish"))
@@ -322,8 +327,9 @@ class TestPiece5QuestionCuts(unittest.TestCase):
     def test_low_confidence_with_storable_field_still_queues(self):
         s = Store()
         r = s.apply_event(ev(amount=100, confidence=0.5))
-        self.assertIn("low_confidence", r["queued"])
+        self.assertIn("amount", r["queued"])
         self.assertEqual(len(s.data["questions"]), 1)
+        self.assertIsNone(s.data["deals"][0]["amount"])
 
     def test_backward_stage_mention_no_owner_question(self):
         s = Store()
@@ -392,12 +398,15 @@ class TestDroidReviewFixes(unittest.TestCase):
         self.assertIsNone(s.data["deals"][0]["lost_reason"])
 
     def test_low_confidence_held_not_stored(self):  # C2
-        s = Store()
+        s = EngineStore()  # raw: no synthesized evidence
         r = s.apply_event({"source_msg_id": "m1", "person": "Alex Guess",
                            "amount": 9000, "stage": "proposal",
                            "next_action": "Send quote",
                            "due_date": "2026-12-25", "confidence": 0.4})
-        self.assertIn("low_confidence", r["queued"])
+        # No evidence pair on this event: the mandatory gate
+        # refuses it outright, nothing stored.
+        self.assertFalse(r["ok"])
+        self.assertIn("without evidence", r["error"])
         self.assertEqual(s.data["deals"], [])
         self.assertEqual(s.totals()["open_pipeline"], 0)
 
@@ -618,7 +627,7 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(d["due_soon"][0]["days_since_touch"], 20)
         self.assertEqual(d["totals"]["open_pipeline"], 12000)
         md = s.digest_markdown("2026-12-21", stale_days=14)
-        for needle in ("Morning digest, 21 Dec", "Needs you: 1 overdue on you, 1 due today, 1 due in the next 7 days",
+        for needle in ("Morning digest, 21 Dec", "Needs you: 3 deals (1 overdue on you, 1 due today, 1 due in the next 7 days, 2 stuck in stage, 1 in negotiation with nobody named to sign)",
                        "Overdue on you (1)", "Due today (1)",
                        "Due in the next 7 days (1)",
                        "no touch in 20d",
@@ -2880,6 +2889,26 @@ class HumanSurfaceTests(unittest.TestCase):
         self.assertIn("Nothing won this week", md)
         self.assertLess(md.index("Needs you"), md.index("## Overdue"))
 
+    def test_needs_you_counts_distinct_deals_not_categories(self):
+        # Owner bark 2026-12-22: demo digest category counts summed
+        # to 11 over 5 deals plus 1 question, so the morning read
+        # twice as big as it is. One deal overdue, stuck, and in
+        # negotiation with nobody named to sign is 1 deal needing
+        # you, with the three reasons kept as the breakdown. The
+        # plain line stays when nothing overlaps (tests above).
+        s = Store()
+        s.apply_event({"source_msg_id": "n1", "person": "Ana Ruiz",
+                       "amount": 8500, "stage": "negotiation",
+                       "next_action": "Confirm catering dates",
+                       "due_date": "2026-12-18"}, today="2026-11-01")
+        for md in (s.digest_markdown("2026-12-21"),
+                   s.review_markdown("2026-12-21")):
+            self.assertIn(
+                "Needs you: 1 deal (1 overdue on you, "
+                "1 stuck in stage, 1 in negotiation with nobody "
+                "named to sign", md)
+            self.assertNotIn("Needs you: 1 overdue", md)
+
     def test_review_won_row_points_down_not_duplicate(self):
         # Owner bark 2026-12-22: demo review printed Sam Lee's
         # identical line under Won and Due today. The Won row now
@@ -3275,17 +3304,19 @@ class EvidenceGateTests(unittest.TestCase):
         self.assertEqual(s.data["people"], [])
 
     def test_held_answer_keeps_checked_quote(self):
-        # Low confidence holds the event; the owner's answer
-        # re-applies it. The quote was checked at intake and the
-        # full text was never stored, so the answer must not demand
-        # the text again, and the quote must survive onto the facts.
+        # Low confidence with verified evidence stores identity and
+        # queues the amount as a held value; the owner's answer
+        # applies it. The quote was checked at intake and the full
+        # text was never stored, so the answer must not demand the
+        # text again, and the quote must survive onto the facts.
         s = Store()
         r = s.apply_event(
             {"source_msg_id": "e5", "person": "Maya Chen",
              "amount": 12000, "confidence": 0.5,
              "evidence": "budget is now $12k",
              "source_text": self.MSG}, today="2026-12-22")
-        self.assertTrue(r["held"], r)
+        self.assertIn("amount", r["queued"], r)
+        self.assertIsNone(s.data["deals"][0]["amount"])
         self.assertNotIn("proposal Friday pls", json.dumps(s.data))
         r = s.answer(1, yes=True, today="2026-12-22")
         self.assertTrue(r["ok"], r)
@@ -4141,7 +4172,187 @@ class TestDroidP2P3Lane3(unittest.TestCase):
         self.assertEqual(s.totals()["won"], 6500)
 
 
+class TestCurrentIntakeIdentityFixes(unittest.TestCase):
+    def test_unique_surname_terminal_note_resolves(self):
+        s = Store()
+        text = "Signed. $4,000 as agreed."
+        s.apply_event({"source_msg_id": "a1", "person": "David Okafor",
+                       "company": "Okafor Realty", "amount": 4000,
+                       "stage": "won", "evidence": text,
+                       "source_text": text})
+        note = "Okafor WON. kickoff Dec 28"
+        r = s.apply_event({"source_msg_id": "a2", "person": "Okafor",
+                           "stage": "won", "evidence": note,
+                           "source_text": note})
+        self.assertTrue(r["ok"])
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.totals()["won"], 4000)
 
+    def test_company_name_never_registers_as_alias(self):
+        s = Store()
+        text = "Jonah Park, Park Dental."
+        s.apply_event({"source_msg_id": "b1", "person": "Jonah Park",
+                       "company": "Park Dental",
+                       "aliases": ["Park Dental", "Jon"],
+                       "evidence": text, "source_text": text})
+        self.assertEqual(s.data["people"][0]["aliases"], ["Jon"])
+
+    def test_hedged_stated_amount_stores_despite_uncertain_flag(self):
+        # Accuracy recovery 2026-12-22: the contract stores a hedged
+        # stated budget as a pipeline estimate; extraction marking
+        # the hedge uncertain held the only amount statement behind
+        # a question. Evidence-checked hedge-only uncertainty clears.
+        s = Store()
+        text = "hi! Maya from Northwind Bakery. budget around $3,000 maybe?"
+        r = s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                           "company": "Northwind Bakery", "amount": 3000,
+                           "uncertain_fields": ["amount"], "confidence": 0.6,
+                           "evidence": "budget around $3,000 maybe?",
+                           "source_text": text})
+        self.assertTrue(r["ok"])
+        self.assertFalse(r.get("held"))
+        self.assertEqual([p["name"] for p in s.data["people"]], ["Maya Chen"])
+        self.assertEqual(s.data["deals"][0]["amount"], 3000)
+        self.assertEqual(len(s.data["questions"]), 0)
+
+    def test_conditional_amount_still_queues_despite_override(self):
+        s = Store()
+        text = "Budget is 6k, actually finance said 9k, not sure which."
+        r = s.apply_event({"source_msg_id": "m1", "person": "Alex Example",
+                           "amount": 9000, "uncertain_fields": ["amount"],
+                           "confidence": 0.5, "evidence": text,
+                           "source_text": text})
+        self.assertTrue(r["ok"])
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(len(s.data["questions"]), 1)
+
+
+class TestAccuracyRecovery20261222(unittest.TestCase):
+    """Failure classes from current-intake saved events: identity
+    salvage, short-form/full-name merge via email domain, surname
+    via domain, next_action trailing time phrase."""
+
+    def _apply(self, s, mid, text, **kw):
+        ev = {"source_msg_id": mid, "evidence": text, "source_text": text}
+        ev.update(kw)
+        return s.apply_event(ev, today="2026-12-22")
+
+    def test_company_cross_contamination_stores_update_holds_company(self):
+        s = Store()
+        self._apply(s, "a1", "Sam Ortiz, Ortiz Fitness. App budget $6,000.",
+                    person="Sam Ortiz", company="Ortiz Fitness",
+                    amount=6000, stage="proposal")
+        self._apply(s, "a2", "Omar, Haddad Foods. Budget 6.5k?",
+                    person="Omar Haddad", company="Haddad Foods",
+                    amount=6500)
+        r = self._apply(s, "a3", "Omar qualified, 2 warehouses",
+                        person="Omar", company="Ortiz Fitness",
+                        stage="qualified")
+        self.assertTrue(r["ok"], r)
+        omar = [p for p in s.data["people"] if p["name"] == "Omar Haddad"]
+        self.assertEqual(len(omar), 1)
+        self.assertEqual(omar[0]["company"], "Haddad Foods")
+        deal = [d for d in s.data["deals"]
+                if d["person_id"] == omar[0]["id"]][0]
+        self.assertEqual(deal["stage"], "qualified")
+        self.assertTrue(any(q.get("held_values", {}).get("company")
+                            == "Ortiz Fitness"
+                            for q in s.data["questions"]))
+
+    def test_same_domain_email_variant_stores_amount_holds_email(self):
+        s = Store()
+        self._apply(s, "b1", "Hilda Mensah, Mensah Optics. Budget $10,950.",
+                    person="Hilda Mensah", company="Mensah Optics",
+                    email="hildamensah@mensahoptics.example", amount=10950)
+        r = self._apply(s, "b2", "Board approved $11,800 for the pilot.",
+                        person="Hilda Mensah", company="Mensah Optics",
+                        email="hilda@mensahoptics.example", amount=11800,
+                        stage="qualified")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.data["people"][0]["email"],
+                         "hildamensah@mensahoptics.example")
+        self.assertEqual(s.data["deals"][0]["amount"], 11800)
+        self.assertTrue(any(q.get("held_values", {}).get("email")
+                            == "hilda@mensahoptics.example"
+                            for q in s.data["questions"]))
+
+    def test_different_domain_email_still_queues_whole(self):
+        s = Store()
+        self._apply(s, "c1", "Hilda Mensah, Mensah Optics. Budget $10,950.",
+                    person="Hilda Mensah", company="Mensah Optics",
+                    email="hilda@mensahoptics.example", amount=10950)
+        r = self._apply(s, "c2", "Board approved $11,800.",
+                        person="Hilda Mensah", company="Mensah Optics",
+                        email="hilda@other.example", amount=11800)
+        self.assertFalse(r["ok"])
+        self.assertEqual(s.data["deals"][0]["amount"], 10950)
+
+    def test_surname_and_full_name_resolve_to_short_form_record(self):
+        s = Store()
+        self._apply(s, "d1", "Kwame proposal $6,600 accepted verbally",
+                    person="Kwame", amount=6600, stage="negotiation")
+        self._apply(s, "d2", "Signed. $6,600 as agreed.",
+                    person="Kwame", email="kwame@asanteevents.example",
+                    amount=6600, stage="won")
+        r = self._apply(s, "d3", "Asante WON. kickoff Jan 5",
+                        person="Asante", stage="won",
+                        next_action="Kickoff", due_date="2027-01-05")
+        self.assertTrue(r["ok"], r)
+        r = self._apply(s, "d4", "invoice received, finance paying",
+                        person="Kwame Asante")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.data["people"][0]["name"], "Kwame Asante")
+        self.assertEqual(s.totals()["won"], 6600)
+        self.assertEqual(s.data["deals"][0]["due_date"], "2027-01-05")
+
+    def test_next_action_trailing_holiday_phrase_stripped(self):
+        s = Store()
+        r = self._apply(s, "e1", "Signed, $4,000 as agreed. Kickoff after holidays?",
+                        person="David Okafor", company="Okafor Realty",
+                        amount=4000, stage="won",
+                        next_action="Kickoff after holidays")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["next_action"], "Kickoff")
+
+
+class TestConfirmSourceVerifyAfterClaim(unittest.TestCase):
+    def _store(self, td):
+        return EngineStore(os.path.join(td, "s.json"))
+
+    def test_confirm_ok_after_apply(self):
+        with tempfile.TemporaryDirectory() as td:
+            s = self._store(td)
+            text = "budget is $4,500, send the contract by 2026-12-25"
+            r = s.apply_event({"source_msg_id": "wa-1",
+                               "person": "Maya Chen", "amount": 4500,
+                               "stage": "negotiation",
+                               "next_action": "Send the contract",
+                               "due_date": "2026-12-25",
+                               "evidence": text, "source_text": text},
+                              today="2026-12-22")
+            self.assertTrue(r["ok"], r)
+            c = s.confirm_source("wa-1")
+            self.assertTrue(c["ok"], c)
+            self.assertGreaterEqual(c["facts"], 3)
+            self.assertEqual(c["deal_ids"], [r["deal_id"]])
+
+    def test_confirm_refuses_false_stored_claim(self):
+        with tempfile.TemporaryDirectory() as td:
+            s = self._store(td)
+            s.save()
+            c = s.confirm_source("wa-never-applied")
+            self.assertFalse(c["ok"])
+            self.assertFalse(c["stored"])
+            self.assertIn("do not say stored", c["error"])
+
+    def test_confirm_missing_store_names_workspace(self):
+        with tempfile.TemporaryDirectory() as td:
+            s = EngineStore(os.path.join(td, "nope.json"))
+            c = s.confirm_source("wa-1")
+            self.assertFalse(c["ok"])
+            self.assertIn("workspace root", c["error"])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

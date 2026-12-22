@@ -239,6 +239,28 @@ def _count(n, word):
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
+def _needs_you_line(bits, category_rows, n_questions):
+    """Needs-you lead that never inflates the morning: categories
+    overlap (one deal can be overdue, stale, and stuck at once), so
+    when the category counts sum past the distinct deals plus
+    questions, lead with that distinct count and keep the breakdown
+    in parentheses. bits ends with the question bit when questions
+    wait; the lead already names them, so it leaves the breakdown.
+    No overlap keeps the plain category line."""
+    distinct = {r["deal_id"] for rows in category_rows for r in rows}
+    counted = sum(len(rows) for rows in category_rows) + n_questions
+    if len(distinct) + n_questions >= counted:
+        return "Needs you: " + ", ".join(bits) + "."
+    lead = []
+    if distinct:
+        lead.append(_count(len(distinct), "deal"))
+    if n_questions:
+        lead.append(_count(n_questions, "question"))
+    breakdown = bits[:-1] if n_questions else bits
+    return ("Needs you: " + " and ".join(lead)
+            + " (" + ", ".join(breakdown) + ").")
+
+
 def _real_title(title):
     """A chat-created deal is stored as "Untitled deal" because the
     store needs a title; that placeholder is not a name a human
@@ -459,6 +481,15 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
             if norm(v) in ("none", "null", "n/a", "na", "unknown",
                            "not stated", "not specified", "-"):
                 continue
+            if key == "next_action":
+                # Trailing time phrases are when, not what: "Kickoff
+                # after holidays" and "Schedule intro call after
+                # holidays rush" store as the step alone; the date
+                # belongs in due_date. Prompt says so, engine enforces.
+                v = re.sub(
+                    r"\s+(?:after\s+(?:the\s+)?holidays?(?:\s+rush)?"
+                    r"|after\s+the\s+break|next\s+week|tomorrow|today)"
+                    r"\s*$", "", v, flags=re.I).strip() or v
             out[key] = v
     if ev.get("email") is not None:
         email = _clean_str(ev["email"])
@@ -475,6 +506,14 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
         aliases = [a for a in (_clean_str(a) for a in ev["aliases"]) if a]
         if len(aliases) > 10 or any(len(a) > 200 for a in aliases):
             return None, "aliases are limited to 10 names of 200 characters, so nothing was stored"
+        # A company name is not a person's alternate name; extraction
+        # sometimes registers it as an alias, which then resolves
+        # future company mentions onto the wrong identity.
+        company_name = _clean_str(ev.get("company")) \
+            if isinstance(ev.get("company"), str) else None
+        if company_name:
+            aliases = [a for a in aliases
+                       if norm(a) != norm(company_name)]
         out["aliases"] = aliases
     if ev.get("uncertain_fields") is not None:
         uf = ev["uncertain_fields"]
@@ -1341,18 +1380,56 @@ class Store:
                             and norm(q.get("company")) == norm(company)]
             if len(placeholders) == 1:
                 return unique(placeholders, 2)
-        # Surname-only or surname-plus-status ("Okafor", "Asante WON"):
-        # strip stage words, then require deal-context corroboration.
         status = {"won", "lost", "qualified", "proposal", "negotiation",
                   "discovery", "closed", "signed", "accepted"}
         toks = [tok for tok in n.split() if tok not in status]
+        # Full name arriving after a short-form record ("Kwame" on
+        # file, then "Kwame Asante"): one candidate only, and the
+        # surname must be corroborated by the candidate's email
+        # domain or company, or strong deal context. An open
+        # full-name question alone still asks, never merges in
+        # silence. A conflicting email or company blocks.
+        if len(toks) >= 2:
+            cands = [q for q in people
+                     if len(norm(q["name"]).split()) == 1
+                     and norm(q["name"]) == toks[0]
+                     and not (email and q.get("email")
+                              and q["email"].strip().lower()
+                              != email.strip().lower())
+                     and not (company and q.get("company")
+                              and norm(q["company"]) != norm(company))]
+            if len(cands) == 1:
+                cand = cands[0]
+                domain = (cand.get("email") or "").split("@")[-1] \
+                    .split(".")[0].casefold()
+                if toks[-1] in domain \
+                        or toks[-1] in norm(cand.get("company")).split() \
+                        or corroboration(cand) >= 2:
+                    return cand
+                return None
+        # Surname-only or surname-plus-status ("Okafor", "Asante WON"):
+        # strip stage words, then require deal-context corroboration.
         if len(toks) == 1 and len(n.split()) <= 2:
             cands = [q for q in people
                      if toks[0] in norm(q["name"]).split()
                      and len(norm(q["name"]).split()) > 1]
             # The status word itself ("Asante WON") corroborates when
             # it matches the stated stage on a unique candidate.
-            min_score = 1 if context.get("stage") in n.split() else 2
+            # One candidate only: a single corroborating fact (same
+            # stage, amount, date) is enough; several candidates need
+            # the stronger bar so a shared surname never guesses.
+            if not cands and len(toks[0]) >= 4:
+                # Short-form record only ("Kwame" with an
+                # asanteevents email): the surname may live in the
+                # email domain or company instead of the name.
+                # Unique candidate plus deal corroboration required.
+                cands = [q for q in people
+                         if toks[0] in (q.get("email") or "")
+                         .split("@")[-1].split(".")[0].casefold()
+                         or toks[0] in norm(q.get("company")).split()]
+                return unique(cands, 1) if len(cands) == 1 else None
+            min_score = 1 if (context.get("stage") in n.split()
+                              or len(cands) == 1) else 2
             return unique(cands, min_score)
         # Name tokens are a subset of a known name at the same company
         # ("Chen" or "Maya Chen" variants the exact matcher missed).
@@ -1740,6 +1817,38 @@ class Store:
                 "undo_depth": len(self.data.get("undo_stack") or []),
                 "totals": self.totals()}
 
+    def confirm_source(self, source_msg_id):
+        """Verify-after-claim: is this message actually in the store?
+        The agent runs this after apply and may say stored only when
+        it returns ok. Catches the live bark where a reply claimed
+        stored while the store stayed empty (generic tools, wrong
+        folder). Counts sourced facts and waiting questions."""
+        if not self.path or not os.path.exists(self.path):
+            return {"ok": False, "stored": False,
+                    "source_msg_id": source_msg_id,
+                    "error": f"no store file at {self.path}, so "
+                             f"{source_msg_id} is not stored here; "
+                             f"check you are in the workspace root"}
+        self._load()
+        facts = [f for d in self.data["deals"]
+                 for f in d.get("facts", [])
+                 if f.get("source_msg_id") == source_msg_id]
+        deals = sorted({d["id"] for d in self.data["deals"]
+                        for f in d.get("facts", [])
+                        if f.get("source_msg_id") == source_msg_id})
+        questions = [q for q in self.data["questions"]
+                     if q.get("source_msg_id") == source_msg_id]
+        ok = bool(facts or questions)
+        return {"ok": ok, "stored": ok,
+                "source_msg_id": source_msg_id,
+                "facts": len(facts), "deal_ids": deals,
+                "questions_waiting": len(questions),
+                "store": os.path.abspath(self.path),
+                **({} if ok else {"error":
+                    f"{source_msg_id} is not in this store; do not "
+                    f"say stored. Read the nextaction skill and "
+                    f"apply it from the workspace root first"})}
+
     def restore(self, from_path, today=None):
         """Restore a backup store file. The backup is validated
         first; the current store is snapshotted so one undo brings
@@ -1900,6 +2009,7 @@ class Store:
             if r["lost"]:
                 closed.append(f"{len(r['lost'])} lost")
             needs = []
+            needs_rows = []
             for rows, word in ((r.get("overdue_invoices", []),
                                 "invoices overdue, chase payment"),
                                (r.get("uninvoiced_won", []),
@@ -1922,6 +2032,7 @@ class Store:
                                (r["stale"], "stale"),
                                (r["unscheduled"], "with no due date")):
                 if rows:
+                    needs_rows.append(rows)
                     if len(rows) == 1:
                         word = word.replace("invoices overdue",
                                             "invoice overdue", 1)
@@ -1969,7 +2080,8 @@ class Store:
                     rate += ", " + "; ".join(parts)
                 summary.append(rate + ".")
             if needs:
-                summary.append("Needs you: " + ", ".join(needs) + ".")
+                summary.append(_needs_you_line(
+                    needs, needs_rows, len(r["questions"])))
             if r.get("snoozed"):
                 back = min(x["snoozed_until"] for x in r["snoozed"])
                 summary.append(
@@ -2242,6 +2354,69 @@ class Store:
             return STAGES.index(stage) < STAGES.index(existing["stage"])
         return False
 
+    def _identity_salvage(self, ev, uncertain):
+        """Fields to hold (not block on) when identity is otherwise
+        corroborated: a conflicting company on a uniquely named
+        contact, or a same-domain email variant on an exact
+        name+company match. Returns [] when identity itself is
+        genuinely ambiguous; that path still queues whole."""
+        people = self.data["people"]
+        name = norm(ev.get("person"))
+        if not name or "person" in uncertain:
+            return []
+        exact = [q for q in people if norm(q["name"]) == name
+                 or name in [norm(a) for a in q["aliases"] if norm(a)]]
+        cands = exact
+        if not cands and len(name.split()) == 1:
+            cands = [q for q in people
+                     if norm(q["name"]).split()[:1] == [name]]
+        if len(cands) != 1:
+            return []
+        person = cands[0]
+        hold = []
+        company, email = ev.get("company"), ev.get("email")
+        if company and "company" not in uncertain \
+                and person.get("company") \
+                and norm(person["company"]) != norm(company) \
+                and not (email and person.get("email")
+                         and email.strip().lower()
+                         != person["email"].strip().lower()):
+            belongs_elsewhere = any(
+                q["id"] != person["id"] and q.get("company")
+                and norm(q["company"]) == norm(company) for q in people)
+            corroborated = belongs_elsewhere
+            if not corroborated:
+                for d in self.data["deals"]:
+                    if d["person_id"] != person["id"]:
+                        continue
+                    if ev.get("amount") is not None \
+                            and d.get("amount") == ev["amount"]:
+                        corroborated = True
+                    if ev.get("stage") and d.get("stage") in STAGES \
+                            and ev["stage"] in STAGES and (
+                            ev["stage"] == d["stage"]
+                            or STAGES.index(ev["stage"])
+                            == STAGES.index(d["stage"]) + 1):
+                        corroborated = True
+                    na = set(norm(ev.get("next_action")).split())
+                    nb = set(norm(d.get("next_action")).split())
+                    if na and nb and len(na & nb) >= 2:
+                        corroborated = True
+                    if ev.get("due_date") \
+                            and d.get("due_date") == ev["due_date"]:
+                        corroborated = True
+            if corroborated:
+                hold.append("company")
+        if email and "email" not in uncertain and person.get("email") \
+                and email.strip().lower() \
+                != person["email"].strip().lower() \
+                and company and person.get("company") \
+                and norm(company) == norm(person["company"]) \
+                and email.split("@")[-1].strip().lower() \
+                == person["email"].split("@")[-1].strip().lower():
+            hold.append("email")
+        return hold
+
     def _apply_event(self, ev, today=None, owner_channel=False,
                      forced_person_id=None, new_person=False,
                      forced_deal_id=None, legacy_replay=False):
@@ -2303,9 +2478,57 @@ class Store:
                                 "invoice_due_date", "champion",
                                 "economic_buyer", "lost_reason")
                     if ev.get(f) is not None]
+        # Hedged stated amount: the intake contract stores "around
+        # 8k" / "budget approved ~8k" / "Budget 6.5k?" as a stated
+        # pipeline estimate; only a conditional amount (pending
+        # approval, checking with a partner, conflicting stated
+        # values) queues. Extraction sometimes marks the hedge
+        # uncertain anyway, which held the only statement of the
+        # amount behind a question forever. Evidence was checked
+        # against the message, so the engine enforces the contract:
+        # hedge-only uncertainty clears, conditional stays queued.
+        if "amount" in uncertain and ev.get("evidence") \
+                and ev.get("amount") is not None:
+            try:
+                amt_val = float(ev["amount"])
+            except (TypeError, ValueError):
+                amt_val = None
+            others = [v for v in _evidence_amounts(ev["evidence"])
+                      if v >= 1000 and amt_val is not None
+                      and abs(v - amt_val) >= 0.01]
+            hedged = re.search(
+                r"(~|\b(around|roughly|approximately|approx|about|"
+                r"maybe|estimate|estimated)\b|\?\s*$)",
+                ev["evidence"], re.I)
+            if amt_val is not None and hedged and not others \
+                    and not _amount_is_conditional(ev["evidence"]):
+                uncertain = [f for f in uncertain if f != "amount"]
+                if not uncertain and ev.get("confidence") is not None \
+                        and ev["confidence"] < 0.7:
+                    ev = dict(ev, confidence=0.8)
+        # Identity salvage: identity is corroborated but one field
+        # conflicts. A uniquely named contact whose stated company
+        # belongs to a different known contact (extraction cross-
+        # contamination) or whose deal context corroborates, and an
+        # exact name+company with a same-domain email variant, used
+        # to queue the whole event as person_ambiguous and store
+        # nothing, repeatedly. Store the update on the corroborated
+        # person; queue only the conflicting field as a held value,
+        # never overwriting the stored company or email.
+        uncertain = sorted(set(uncertain)
+                           | set(self._identity_salvage(ev, uncertain)))
         low_conf = ev.get("confidence") is not None and ev["confidence"] < 0.7 \
             and bool(storable or uncertain)
-        if "person" in uncertain or low_conf:
+        # Evidence-verified intake: the quote was checked against the
+        # message, so a low self-reported confidence no longer holds
+        # the whole event (holding a first mention splits the contact
+        # when the next message uses a short form). Identity stores;
+        # every storable field queues as a held value for the owner
+        # instead of landing as fact. Without evidence (legacy/owner
+        # paths) low confidence still holds everything.
+        if low_conf and ev.get("evidence") and "person" not in uncertain:
+            uncertain = sorted(set(uncertain) | set(storable))
+        if "person" in uncertain or (low_conf and not ev.get("evidence")):
             fields = sorted(set(uncertain) | set(storable)
                             | ({"low_confidence"} if low_conf else set()))
             phrases = ", ".join(
@@ -4723,7 +4946,17 @@ class Store:
                 bits.append(f"{len(d['questions'])} question"
                             + ("s" if len(d["questions"]) != 1 else "")
                             + " waiting")
-            lines.append("Needs you: " + ", ".join(bits) + ".")
+            lines.append(_needs_you_line(bits, [
+                d.get("overdue_invoices", []),
+                d.get("uninvoiced_won", []),
+                d.get("invoices_waiting", []),
+                d["overdue"], d.get("waiting_overdue", []),
+                d["due_today"], d.get("due_soon", []), d["stale"],
+                d["unscheduled"], d.get("slipped_close", []),
+                d.get("closing_soon", []),
+                d.get("stuck_in_stage", []),
+                d.get("no_economic_buyer", [])],
+                len(d["questions"])))
         else:
             lines.append("Nothing needs you today.")
         # Start here is the owner's move, never 'wait': a deal whose
@@ -6149,6 +6382,9 @@ def main(argv=None):
     bk = sub.add_parser("backup", help="copy the store to a timestamped backup file")
     bk.add_argument("--to", default=None, help="backup path (default: beside the store)")
     sub.add_parser("verify", help="check the store file is a valid NextAction store and report counts")
+    cf = sub.add_parser("confirm", help="verify a message id is really in the store before saying stored")
+    cf.add_argument("--source-msg-id", required=True,
+                    help="the source_msg_id of the applied message")
     rs = sub.add_parser("restore", help="restore a backup store file (one undo brings back the current store)")
     rs.add_argument("--from", dest="from_path", required=True,
                     help="backup file to restore")
@@ -6247,7 +6483,7 @@ def main(argv=None):
                     help="repeat the exact person/deal id to confirm deletion")
     a = ap.parse_args(argv)
     read_cmds = {"queue", "digest", "search", "totals", "roster", "prep",
-                 "questions", "export", "undo", "timeline"}
+                 "questions", "export", "undo", "timeline", "confirm"}
     if a.cmd in read_cmds and not os.path.exists(
             os.path.realpath(a.store)):
         print(f"Note: no store file at "
@@ -6383,6 +6619,10 @@ def main(argv=None):
                 sys.stdout.write(store.review_markdown(a.today, a.days))
             else:
                 print(_json_dumps(store.review(a.today, a.days), indent=1))
+        elif a.cmd == "confirm":
+            result = store.confirm_source(a.source_msg_id)
+            print(_json_dumps(result, indent=1))
+            return 0 if result.get("ok") else 1
         elif a.cmd in ("backup", "verify"):
             result = store.backup(a.to) if a.cmd == "backup" \
                 else store.verify()

@@ -1272,3 +1272,61 @@ each item. Spend $0. Q5 live PARTIAL, channel owner-gated.
 - Tests: root discovery 258 (1 pre-existing assertion updated),
   engine 238, six engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated (openclaw channels add).
+
+## Live efficiency lane 2026-12-22
+- Diagnosis from lived week: base harness about 9.2k prompt tokens,
+  skill read added about 3.2k, history/tool outputs re-sent every
+  call, mean 13,733 prompt tokens per call over 56 calls.
+- Shipped: SKILL.md 15,193 -> 7,036 chars with REFERENCE.md for
+  rare surfaces, `prep` one-call intake (prompt + delimited
+  roster), engine-written one-line `relay` on apply, verbatim relay
+  contract for digest/queue/timeline/review/search, timeline
+  same-day recorded order, placeholder "None" optional fields mean
+  absent, already-won re-confirm clears pre-close next. Four
+  regression tests.
+- Live, cap $0.08, measured about $0.040: two fresh sessions
+  misrouted to generic task/cron/memory, store empty, claimed
+  stored. Description strengthened (always this skill first, never
+  generic tools for customer messages). After gateway restart the
+  forward routed to engine correctly (Maya negotiation $4,500 due
+  25 Dec) but took 8 calls, gateway tick timeout, proxy cap 429
+  retries. Timeline verbatim still unproven live. Detail in
+  LIVE-PROOF.md. Q5 PARTIAL channel owner-gated.
+
+## 2026-12-22 current-intake proof lane (evidence gate mandatory)
+Fresh single-message extraction, mistral-small-2603, roster deal context, evidence+source_text required, cap $0.15 stated first, spend $0.1494 list incl one pipe-truncated partial run. Measured core: fixture 77.08 -> 83.33 -> 87.50 across general prompt fixes, held-out 88.64 gate fail dup 3 totals exact, fresh 93.18 gate pass dup 0. Compliance 100% evidence/source presence final runs, legacy replay 0, median latency 1.81-2.01s. Fixes: prompt identity-first rewrite, examples carry evidence, same-month date year, hedged budget stores, no invented titles, roster amount not re-emitted, retry-once runner, unique-surname resolve, company never alias, evidence-verified low-confidence stores identity queues storable fields. Rescore saved events: fixture 93.75 gate pass dup 0, held-out/fresh unchanged. Variance same-prompt unmeasured, cap spent. Tests 261 root+repo, engine 241, scorer 4/4. BENCHMARK section published, pre-gate means labelled not current accuracy.
+
+## Loop 2026-12-22 08:32 WIB: mockup needs line counts every actionable deal
+- Owner bark on demo + mockup: mockup digest needs line counted only
+  overdue, due today, and a waiting question, so clearing those read
+  "Nothing needs you today" while an overdue invoice, a stale deal,
+  a no-due-date deal, and a negotiation with nobody named to sign sat
+  in the list below. Hero snapshot hid the same four.
+- Fixed mockup only (parallel accuracy/routing lanes own the engine
+  this hour): needs line counts every actionable section as distinct
+  deals with the category breakdown, question-only state stays plain,
+  hero matches the starting ledger (9 deals, verified by running the
+  section logic in node: D07 invoice, D02/D01/D04 overdue, D05/D06 due
+  today, D08 stale, D09 no due date, D03 nobody named to sign), and
+  the invoice clear label now says "waiting to come due" so it cannot
+  contradict an overdue invoice. Mockup tests 3/3 root and repo.
+- Pushed ed3dfd57d3397e51d4d45840c921d6c08a12ddaf (mockup/index.html,
+  test_mockup.py), read back. Spend $0/$0.05. Q5 PARTIAL channel
+  owner-gated. Queued bark: engine digest/review Needs-you category
+  counts sum past the distinct deals (demo 11 counts, 5 deals + 1
+  question); lead with distinct count next engine-free run.
+
+## Loop 2026-12-22 08:39 WIB: Needs-you counts distinct deals
+- Owner bark on demo digest/review: category counts summed to 11
+  over 5 deals plus 1 question (Sam invoice + due soon, Priya stale
+  + slipped close + stuck, Ana closing + nobody named to sign), so
+  the morning read twice as big as it is. Mockup fixed this at
+  08:32; engine still inflated.
+- Fixed shared `_needs_you_line`: when categories overlap, lead
+  with distinct deals and questions, breakdown in parentheses
+  ("Needs you: 5 deals and 1 question (...)"). No overlap keeps
+  the plain category line. Digest and review both use it; one
+  regression test, one existing digest needle updated to the new
+  truthful line. Tests 274/274 root and repo, engine 242/242,
+  six engine copies identical. Spend $0/$0.05. Q5 PARTIAL channel
+  owner-gated (openclaw channels add), never faked.
