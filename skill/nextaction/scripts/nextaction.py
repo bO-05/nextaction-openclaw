@@ -2471,29 +2471,6 @@ class Store:
                 return {"ok": True, "person_id": merged_person["id"],
                         "applied": ["person"], "queued": [],
                         "merged_person": merged_person["name"]}
-        # Next action carrying its date ("Send sample import by
-        # Dec 21") with due_date omitted: the date is when, not
-        # what. Strip it from the wording and, when no due date
-        # was extracted, resolve it against the message date
-        # with the same year rule the prompt states.
-        if isinstance(ev.get("next_action"), str):
-            m = re.search(
-                r"\s+by\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|"
-                r"oct|nov|dec)[a-z]*\s+(\d{1,2})\s*$",
-                ev["next_action"], re.I)
-            if m:
-                ev = dict(ev)
-                ev["next_action"] = ev["next_action"][:m.start()].strip()
-                if not ev.get("due_date"):
-                    month = ("jan feb mar apr may jun jul aug sep oct "
-                             "nov dec").split().index(
-                                 m.group(1).lower()[:3]) + 1
-                    year = today.year + (1 if month < today.month else 0)
-                    try:
-                        ev["due_date"] = date(
-                            year, month, int(m.group(2))).isoformat()
-                    except ValueError:
-                        pass
         uncertain = [f for f in (ev.get("uncertain_fields") or [])
                      if f in ev and f != "deal_title"]
         storable = [f for f in ("amount", "stage", "next_action", "due_date",
@@ -2521,8 +2498,7 @@ class Store:
                       and abs(v - amt_val) >= 0.01]
             hedged = re.search(
                 r"(~|\b(around|roughly|approximately|approx|about|"
-                r"maybe|estimate|estimated|approved|confirmed|agreed)"
-                r"\b|\?\s*$)",
+                r"maybe|estimate|estimated)\b|\?\s*$)",
                 ev["evidence"], re.I)
             if amt_val is not None and hedged and not others \
                     and not _amount_is_conditional(ev["evidence"]):

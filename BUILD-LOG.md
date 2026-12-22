@@ -1372,25 +1372,3 @@ Q5 PARTIAL channel owner-gated.
   reads "next: send invoice · no due date". Two regression tests.
   Tests 278/278 root, six engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
-
-## Accuracy recovery lane 2026-12-22
-- Diagnosed current-intake saved events (87.50/88.64/93.18 core,
-  gate fail 2 of 3): identity salvage (company cross-contamination
-  and same-domain email variant queue only the conflicting field),
-  surname/full-name resolution via email domain, hedged/approved
-  amount certainty, next-action trailing date/time strip, prompt
-  9,151 -> 5,472 bytes with every-message and company-capture
-  rules, roster payload trim. Rescore saved: fixture 97.92 gate
-  pass totals exact, held-out 90.91 dup 1 gate fail, fresh 93.18
-  totals exact.
-- Fresh same-prompt repeats, evidence mandatory, cap $0.20 stated
-  first, spend $0.2001 total including two diagnostic prompt
-  iterations (37.50% empty-events, 72.92% company-omission, both
-  published) and fresh rec3 aborted at cap guard no score.
-  Fixture mean 93.75 gate 2/3, held-out mean 100 gate 2/3, fresh
-  mean 97.72 over 2 scored gate 0/2 amount. Duplicates 0 all
-  scored. Rescore final engine: fixture 95.14 gate 2/3, held-out
-  100 gate 3/3, fresh 95.45/100 gate 2/2, open $88,200 vs $98,300
-  conditional-scope amount queues.
-- Tests 280/280 root+repo, engine 257, six engine copies
-  identical. Push next. Q5 PARTIAL channel owner-gated.

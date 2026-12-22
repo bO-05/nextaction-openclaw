@@ -405,3 +405,9 @@ Queue now ranks each deal by earliest dated obligation with the
 other annotated, digest overdue-on-you money excludes invoice
 rows. Q8 daily usefulness / Q13 five-second scan strengthened.
 Tests 276 root+repo, engine 253. Q5 PARTIAL channel owner-gated.
+
+Fixed 08:58 loop run 2026-12-22: search/timeline led with a future
+kickoff while queue/digest led with the overdue invoice chase;
+one obligations helper now feeds all surfaces, won uninvoiced
+undated says send invoice. Q7 trust / Q8 daily usefulness
+strengthened. Tests 278 root. Q5 PARTIAL channel owner-gated.

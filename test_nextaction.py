@@ -4318,26 +4318,6 @@ class TestAccuracyRecovery20261222(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertEqual(s.data["deals"][0]["next_action"], "Kickoff")
 
-    def test_approved_amount_stores_despite_uncertain_flag(self):
-        s = Store()
-        text = "Board approved $11,800 for the pilot."
-        r = self._apply(s, "f1", text, person="Hilda Mensah",
-                        company="Mensah Optics", amount=11800,
-                        uncertain_fields=["amount"], confidence=0.6)
-        self.assertTrue(r["ok"], r)
-        self.assertEqual(s.data["deals"][0]["amount"], 11800)
-
-    def test_next_action_trailing_by_date_becomes_due_date(self):
-        s = Store()
-        text = "next Omar: send sample import by Dec 21"
-        r = self._apply(s, "g1", text, person="Omar Haddad",
-                        company="Haddad Foods",
-                        next_action="Send sample import by Dec 21")
-        self.assertTrue(r["ok"], r)
-        self.assertEqual(s.data["deals"][0]["next_action"],
-                         "Send sample import")
-        self.assertEqual(s.data["deals"][0]["due_date"], "2026-12-21")
-
 
 class TestConfirmSourceVerifyAfterClaim(unittest.TestCase):
     def _store(self, td):
