@@ -4044,19 +4044,44 @@ class Store:
             closed = _fmt_money(deal["amount"],
                                 deal.get("currency")) \
                 if deal.get("amount") is not None else "no amount set"
-            reopen_note = (
-                f" The {deal.get('title') or 'existing'} deal is "
-                f"already {deal['stage']} ({closed}). Reply "
-                f"reopen to reopen that same deal, or new deal "
-                f"if this is a renewal or repeat order: a new "
-                f"deal opens separately and the {deal['stage']} "
-                f"record stays whole.")
+            held_stage = (ev or {}).get("stage")
+            if held_stage == "lost" and deal["stage"] == "won":
+                # A cancellation/refund (won -> lost) reverses
+                # the same deal. (Lost -> won keeps the renewal
+                # framing: a repeat order can arrive signed.)
+                # Framing it as renewal sent the owner to
+                # "new deal", which kept the collected money and
+                # opened a phantom lost deal beside it.
+                paid_note = (", paid" if deal.get(
+                    "payment_status") == "paid" else "")
+                money_note = (" and the collected money comes "
+                              "off the totals"
+                              if held_stage == "lost" and paid_note
+                              else "")
+                reopen_note = (
+                    f" The {deal.get('title') or 'existing'} deal "
+                    f"is already {deal['stage']} ({closed}"
+                    f"{paid_note}). This update would mark that "
+                    f"same deal {held_stage}{money_note}. Reply "
+                    f"yes to confirm that reversal, or dismiss "
+                    f"to keep the {deal['stage']} record. This "
+                    f"is not a renewal, so new deal does not "
+                    f"answer it.")
+            else:
+                reopen_note = (
+                    f" The {deal.get('title') or 'existing'} deal is "
+                    f"already {deal['stage']} ({closed}). Reply "
+                    f"reopen to reopen that same deal, or new deal "
+                    f"if this is a renewal or repeat order: a new "
+                    f"deal opens separately and the {deal['stage']} "
+                    f"record stays whole.")
         q = self._queue_question(
             f"I am not sure about {phrases} for {person['name']}, "
             f"so that part is not stored yet.{stale_note}"
             f"{reopen_note} "
-            + ("Which is it?" if reopen_note
-               else "Can you confirm?"),
+            + ("Which is it?" if "Reply reopen" in reopen_note
+               else "Can you confirm?"
+               if not reopen_note else ""),
             src, fields=fields, person_id=person["id"],
             deal_id=deal["id"], held_values=held or None)
         return q["question"]
@@ -4813,6 +4838,17 @@ class Store:
                             "behind it was stored; undo brings "
                             "the question back"}
         if new_deal:
+            held_stage = (q.get("held_values") or {}).get("stage")
+            if held_stage == "lost":
+                return {"ok": False, "error":
+                        f"this held update marks the existing deal "
+                        f"lost, so it is a reversal of that "
+                        f"deal, not a renewal: opening it as a new "
+                        f"deal would keep the old record and its "
+                        f"money in the totals beside a phantom "
+                        f"{held_stage} deal. Answer --yes to apply "
+                        f"it to the same deal, or --dismiss to "
+                        f"store nothing. Nothing was changed"}
             if "stage_reopen_terminal" not in fields:
                 return {"ok": False, "error":
                         "this question does not ask reopen or "

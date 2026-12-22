@@ -6081,6 +6081,69 @@ class TestDigestRowCache(unittest.TestCase):
         self.assertEqual(sorted(builds), ["d001", "d002"])
 
 
+class TestRefundReversal20261223(unittest.TestCase):
+    """Pro bark: won+paid deal, customer cancels/refunds. The
+    question framed it as a renewal (reopen or new deal); taking
+    new deal kept $6,000 collected beside a phantom lost deal."""
+
+    def _refund_question(self):
+        s = Store()
+        s.apply_event(ev(amount=6000, stage="won",
+                         payment_status="paid"), today="2026-12-20")
+        text = ("We cancelled and need a full refund of the "
+                "$6,000 paid last week")
+        r = s.apply_event(
+            ev(source_msg_id="r1", stage="lost",
+               payment_status="uninvoiced",
+               evidence=text, source_text=text), today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        return s, r
+
+    def test_question_names_reversal_not_renewal(self):
+        s, r = self._refund_question()
+        q = r["queued_question"]
+        self.assertIn("already won ($6,000, paid)", q)
+        self.assertIn("mark that same deal lost", q)
+        self.assertIn("collected money comes off the totals", q)
+        self.assertIn("Reply yes to confirm that reversal", q)
+        self.assertNotIn("Reply reopen", q)
+        self.assertNotIn("Which is it?", q)
+        # Nothing moves until the owner confirms.
+        self.assertEqual(s.totals()["collected"], 6000)
+
+    def test_new_deal_answer_refused_question_stays(self):
+        s, _ = self._refund_question()
+        a = s.answer(1, new_deal=True, today="2026-12-23")
+        self.assertFalse(a["ok"], a)
+        self.assertIn("not a renewal", a["error"])
+        self.assertEqual(len(s.data["deals"]), 1)
+        self.assertEqual(s.totals()["collected"], 6000)
+        self.assertEqual(len(s.data["questions"]), 1)
+        # The yes path still lands the reversal whole.
+        a = s.answer(1, yes=True, today="2026-12-23")
+        self.assertTrue(a["ok"], a)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["payment_status"]),
+                         ("lost", "uninvoiced"))
+        self.assertEqual(s.totals()["collected"], 0)
+        self.assertEqual(s.totals()["lost"], 6000)
+
+    def test_renewal_question_unchanged(self):
+        s = Store()
+        s.apply_event(ev(amount=6000, stage="won",
+                         payment_status="paid"), today="2026-12-20")
+        text = ("Renewal quote for next year, same website "
+                "package, budget is $6500")
+        r = s.apply_event(
+            ev(source_msg_id="r2", stage="proposal", amount=6500,
+               evidence=text, source_text=text), today="2026-12-23")
+        self.assertIn("Reply reopen", r["queued_question"])
+        a = s.answer(1, new_deal=True, today="2026-12-23")
+        self.assertTrue(a["ok"], a)
+        self.assertEqual(len(s.data["deals"]), 2)
+        self.assertEqual(s.totals()["collected"], 6000)
+
+
 if __name__ == "__main__":
 
     unittest.main(verbosity=2)

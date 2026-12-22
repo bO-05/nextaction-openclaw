@@ -726,3 +726,11 @@ Trust batch re-proven guarded (formula injection, rename
 collision, draft-on-lost, corrupt restore, schema, markdown
 escaping). Tests 360/360 root+repo, spend $0. Lowest
 Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+
+2026-12-23 02:44 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged. Refund/cancellation against a won+paid deal now asks a
+reversal question (yes/dismiss, collected money named) instead of
+renewal framing; --new-deal refused on held lost stage, so
+collected totals cannot keep refunded money beside a phantom lost
+deal. Tests 363/363 root, spend $0. Lowest Q2/Q3/Q10/Q13 PARTIAL,
+WhatsApp unproven.

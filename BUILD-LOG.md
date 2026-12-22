@@ -2444,3 +2444,23 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   engine copies identical. Spend $0/$0.05. Q10/Q2 strengthened,
   grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and
   in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 02:44 WIB refund reversal question (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey. Bark reproduced via fresh CLI store:
+  won+paid $6,000 deal, cancellation/refund forward queued a
+  renewal-framed question (reply reopen or new deal). Following
+  new deal kept $6,000 collected and opened a phantom lost deal;
+  only the unstated yes landed the reversal.
+- Fix: won -> lost held update now asks a reversal question
+  (already won $6,000 paid, mark same deal lost, collected money
+  comes off totals, reply yes or dismiss, not a renewal), and
+  answer --new-deal on a held lost stage is refused plainly with
+  the question left waiting. Renewal framing and new-deal path
+  unchanged (regression-tested). SKILL mapping updated.
+- Dogfooded exact path in fresh CLI store: --new-deal refused
+  exit 1 nothing changed, --yes lands lost/uninvoiced, totals
+  collected $6,000 -> $0, digest lost $6,000. Tests 363/363 root,
+  repo engine 320, six engine copies identical. Spend $0/$0.05.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
