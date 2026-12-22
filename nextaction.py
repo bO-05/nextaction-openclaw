@@ -2930,6 +2930,9 @@ class Store:
                     "relay": f"No deal fact in that message, so "
                              f"nothing was stored for {ev['person']}. "
                              f"Source {src}."}
+        # Capture before upsert mutates it: a legacy deal with no
+        # account of its own still belongs to the old company.
+        pre_company = resolved.get("company") if resolved else None
         known_ids = {q["id"] for q in self.data["people"]}
         person, ambiguous, conflicts, id_facts = self.upsert_person(
             ev["person"], email, company, src, aliases=aliases,
@@ -2939,9 +2942,14 @@ class Store:
             new_person=new_person)
         is_new_person = person is not None and person["id"] not in known_ids
         if ambiguous:
+            exact = [x for x in self.data["people"]
+                     if norm(x["name"]) == norm(ev["person"])
+                     or norm(ev["person"]) in
+                     [norm(a) for a in x["aliases"]]]
             q = self._queue_question(
                 self._ambiguous_question(ev, email, company),
-                src, event=ev)
+                src, event=ev,
+                person_id=exact[0]["id"] if len(exact) == 1 else None)
             self.save()  # the question must survive CLI exit
             return {"ok": False, "queued_question": q["question"],
                     "queued": ["person_ambiguous"]}
@@ -2974,9 +2982,39 @@ class Store:
                         "that deal belongs to a different contact; "
                         "nothing was stored"}
         elif ev.get("deal_title"):
-            deal = next((d for d in mine
-                         if norm(d["title"]) == norm(ev["deal_title"])), None)
-            if deal is None and len(mine) == 1 \
+            titled = [d for d in mine
+                      if norm(d["title"]) == norm(ev["deal_title"])]
+            def _acct(d):
+                return d.get("company") or pre_company
+            deal = next((d for d in titled
+                         if not company or not _acct(d)
+                         or norm(_acct(d)) == norm(company)), None)
+            if deal is None and titled and company:
+                # Every same-title deal sits at another account.
+                # A champion who moved and starts again there
+                # (earlier stage, or a different amount) opens a
+                # second deal; reusing the old one silently
+                # rewrote its account, stage, and amount and the
+                # old pipeline vanished from digest and search.
+                # A continuing update (same stage and amount)
+                # still lands on the existing deal below.
+                old = titled[0]
+                stage_in = ev.get("stage")
+                earlier = stage_in in STAGES \
+                    and old["stage"] in STAGES \
+                    and STAGES.index(stage_in) \
+                    < STAGES.index(old["stage"])
+                amt = ev.get("amount")
+                diff_amt = amt is not None \
+                    and old.get("amount") is not None \
+                    and float(amt) != float(old["amount"])
+                if earlier or diff_amt:
+                    for d in titled:
+                        if not d.get("company") and pre_company:
+                            d["company"] = pre_company
+                else:
+                    deal = old
+            if deal is None and not titled and len(mine) == 1 \
                     and norm(mine[0]["title"]) == norm("Untitled deal") \
                     and not self._looks_like_second_deal(mine[0], ev):
                 deal = mine[0]
@@ -2994,6 +3032,7 @@ class Store:
                     "queued": ["deal_ambiguous"]}
         if deal is None:
             deal = {"id": self._id("d"), "person_id": person["id"],
+                    "company": company or person.get("company"),
                     "title": ev.get("deal_title") or "Untitled deal",
                     "stage": "discovery", "amount": None, "amount_history": [],
                     "next_action": None, "due_date": None,
@@ -3007,6 +3046,12 @@ class Store:
             id_facts.append(("deal_title", deal["title"]))
             id_facts.append(("stage", "discovery"))
         deal.setdefault("currency", "USD")
+        if company and (not deal.get("company")
+                        or norm(deal["company"]) != norm(company)):
+            # The deal's account follows a continuing update; a
+            # second deal at the new account was split above, so
+            # the old account's deal keeps its own company.
+            deal["company"] = company
         # last_touched is stamped at the end, only when a valid fact or
         # mention actually applied: an event whose fields are all
         # invalid or queued must not reset the stale clock.
@@ -3880,7 +3925,7 @@ class Store:
             "ok": True, "deal_id": deal_id,
             "person": person["name"],
             "person_id": person["id"],
-            "company": person.get("company"),
+            "company": deal.get("company") or person.get("company"),
             "title": _real_title(deal["title"]),
             "stage": deal["stage"],
             "amount": deal["amount"],
@@ -4510,6 +4555,12 @@ class Store:
                     "nothing. Nothing was changed"}
         person = self.person(q["person_id"]) \
             if q.get("person_id") else None
+        if yes and not person_id and not new_person \
+                and q.get("person_id") and not fields and q.get("event"):
+            # "Is this Maya at Acme, now at Beta, or a different
+            # Maya? Reply same person" -- --yes is that reply when
+            # the question named exactly one candidate.
+            person_id = q["person_id"]
         return self._answer_held(q, person, overrides, yes, today,
                                  person_id, new_person, deal_id)
 
@@ -5137,7 +5188,7 @@ class Store:
             also = obligations[1] if len(obligations) > 1 else None
             due = parse_date(primary_due)
             rows.append({"deal_id": d["id"], "person": people[d["person_id"]]["name"],
-                         "company": people[d["person_id"]].get("company"),
+                         "company": d.get("company") or people[d["person_id"]].get("company"),
                          "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                          "currency": d.get("currency", "USD"),
                          "next_action": primary_action,
@@ -5298,7 +5349,8 @@ class Store:
     def _deal_row(self, d, today=None):
         person = self.person(d["person_id"])
         row = {"deal_id": d["id"], "person": person["name"],
-               "person_id": person["id"], "company": person.get("company"),
+               "person_id": person["id"],
+               "company": d.get("company") or person.get("company"),
                "title": d["title"], "stage": d["stage"],
                "amount": d["amount"], "currency": d.get("currency", "USD"),
                "next_action": d["next_action"], "due_date": d["due_date"],
@@ -5994,8 +6046,12 @@ class Store:
                 title = (f"{esc(deal['title'])} · "
                          if deal.get("title")
                          and deal["title"] != "Untitled deal" else "")
+                acct = (f" ({esc(deal['company'])})"
+                        if deal.get("company")
+                        and norm(deal["company"]) != norm(r.get("company"))
+                        else "")
                 lines.append(
-                    f"- {title}{deal['stage'].title()} · {amt}"
+                    f"- {title}{deal['stage'].title()} · {amt}{acct}"
                     + self._next_bits(deal)
                     + (f" · closes {_fmt_date(deal['close_date'])}"
                        if deal.get("close_date") else "")
@@ -6048,7 +6104,8 @@ class Store:
                 matched.append("name")
             if any(matches(a) for a in person["aliases"]):
                 matched.append("alias")
-            if person.get("company") and matches(person["company"]):
+            if (person.get("company") and matches(person["company"])) or \
+                    any(matches(d.get("company") or "") for d in deals):
                 matched.append("company")
             if person.get("email") and matches(person["email"]):
                 matched.append("email")
@@ -6232,7 +6289,7 @@ class Store:
         for d in self.data["deals"]:
             p = people[d["person_id"]]
             w.writerow([d["id"], d["person_id"],
-                        cell(p["name"]), cell(p.get("company")),
+                        cell(p["name"]), cell(d.get("company") or p.get("company")),
                         cell(p.get("email")), cell(d["title"]),
                         d["stage"],
                         d["amount"] if d["amount"] is not None else "",
@@ -6783,6 +6840,7 @@ class Store:
                      "message": f"row {row_no}: {conflict}"})
         deal = {"id": deal_id or self._id("d"),
                 "person_id": person["id"],
+                "company": row["company"],
                 "title": row["title"], "stage": row["stage"],
                 "amount": row["amount"],
                 "amount_history": ([{"amount": row["amount"],

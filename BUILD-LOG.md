@@ -2114,3 +2114,28 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-22 19:48 WIB champion-moves-company journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: champion leaves mid-negotiation, starts
+  the same rollout at the new employer, owner answers same person.
+- Bark reproduced: `answer --yes` refused the one-candidate
+  "reply same person" question, and `--person-id` then rewrote
+  the Acme negotiation ($12,000, send contract) into the Beta
+  discovery ($9,000): digest read "Nothing needs you", Acme was
+  unsearchable, open pipeline collapsed $21,000 to $9,000.
+- Fix: deals carry their own account company (digest, queue,
+  search, draft packet, CSV export read the deal's company, not
+  the person's current employer; imported deals carry the row's
+  company; legacy deals are stamped with the pre-move company).
+  A same-title update at a different company with an earlier
+  stage or a different amount opens a second deal at the new
+  account; a continuing update still lands on the existing deal.
+  `--yes` answers a one-candidate same-person question.
+- Dogfooded fresh store: digest Start here is the Acme contract
+  step, open $21,000 across 2 deals, search Acme/Beta and CSV
+  name both accounts, one undo restores the question. Tests
+  335/335 root+repo (engine 295), six engine copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

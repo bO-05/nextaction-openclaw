@@ -633,3 +633,12 @@ Lost-deal revival holds the whole returning update behind the
 reopen question; yes lands amount/next/due with evidence, was
 silent loss of all three. Tests 334/334 root+repo, spend $0.
 Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+
+2026-12-22 19:48 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged. Champion-moves-company journey: same-person answer
+was rewriting the old account's $12,000 negotiation into the new
+account's $9,000 discovery (pipeline $21,000 to $9,000, old
+account unsearchable); deals now carry their account and a
+restart at the new company opens a second deal. Tests 335/335
+root+repo, spend $0. Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp
+unproven.

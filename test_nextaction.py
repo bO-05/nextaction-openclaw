@@ -5468,5 +5468,44 @@ class TestDraftPacket20261222(unittest.TestCase):
         self.assertEqual(s.data["questions"], [])
 
 
+    def test_champion_moves_company_opens_second_deal(self):
+        # Champion leaves Acme mid-negotiation and starts the same
+        # rollout at Beta: answering "same person" (--yes on the
+        # one-candidate question) must open a second deal at Beta,
+        # not rewrite the Acme deal's account, stage, and amount
+        # and vanish $12,000 of pipeline from digest and search.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", company="Acme Foods",
+                         deal_title="Ordering rollout", amount=12000,
+                         stage="negotiation",
+                         next_action="Send contract",
+                         due_date="2026-12-29"), today="2026-12-22")
+        r = s.apply_event(ev(source_msg_id="m2", company="Beta Retail",
+                             deal_title="Ordering rollout", amount=9000,
+                             stage="discovery",
+                             next_action="Intro call at Beta",
+                             due_date="2027-01-05"), today="2026-12-22")
+        self.assertEqual(r["queued"], ["person_ambiguous"])
+        a = s.answer(question=1, yes=True, today="2026-12-22")
+        self.assertTrue(a["ok"], a)
+        deals = {d["company"]: d for d in s.data["deals"]}
+        self.assertEqual(set(deals), {"Acme Foods", "Beta Retail"})
+        self.assertEqual((deals["Acme Foods"]["stage"],
+                          deals["Acme Foods"]["amount"]),
+                         ("negotiation", 12000))
+        self.assertEqual((deals["Beta Retail"]["stage"],
+                          deals["Beta Retail"]["amount"]),
+                         ("discovery", 9000))
+        self.assertEqual(s.totals()["open_pipeline"], 21000)
+        digest = s.digest_markdown("2026-12-22")
+        self.assertIn("Maya Chen** (Acme Foods) — Send contract",
+                      digest)
+        self.assertIn("$21,000 across 2 deals", digest)
+        self.assertIn("(Acme Foods)", s.search_markdown("Acme"))
+        self.assertIn("Acme Foods", s.export_csv())
+        self.assertIn("Beta Retail", s.export_csv())
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
