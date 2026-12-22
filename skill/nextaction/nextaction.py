@@ -5743,17 +5743,25 @@ class Store:
         return max(dated) if dated else None
 
     def _age_fields(self, d, today):
+        cache = getattr(self, "_age_cache", None)
+        key = (d["id"], today.isoformat() if today else None) \
+            if cache is not None else None
+        if key is not None and key in cache:
+            return dict(cache[key])
         since = self._stage_since(d)
         days = (today - parse_date(since)).days \
             if today is not None and since else None
         limit = STAGE_AGE_LIMIT.get(d["stage"])
-        return {"champion": d.get("champion"),
+        fields = {"champion": d.get("champion"),
                 "economic_buyer": d.get("economic_buyer"),
                 "stage_since": since,
                 "days_in_stage": days,
                 "stuck_in_stage": bool(
                     days is not None and limit is not None
                     and days >= limit)}
+        if key is not None:
+            cache[key] = dict(fields)
+        return fields
 
     @staticmethod
     def _risk_bits(r):
@@ -5831,6 +5839,11 @@ class Store:
         return bits
 
     def _deal_row(self, d, today=None):
+        cache = getattr(self, "_row_cache", None)
+        key = (d["id"], today.isoformat() if today else None) \
+            if cache is not None else None
+        if key is not None and key in cache:
+            return dict(cache[key])
         person = self.person(d["person_id"])
         row = {"deal_id": d["id"], "person": person["name"],
                "person_id": person["id"],
@@ -5869,9 +5882,28 @@ class Store:
         row["earliest_due_date"] = obs[0][0] if obs else None
         row["also_next_action"] = obs[1][1] if len(obs) > 1 else None
         row["also_due_date"] = obs[1][0] if len(obs) > 1 else None
+        if key is not None:
+            # Copy in and out: digest sections annotate their row
+            # (imported_on, invoice_days_overdue) and that must not
+            # leak into another section's row for the same deal.
+            cache[key] = dict(row)
         return row
 
     def digest(self, today, stale_days=14):
+        # One row build per deal per digest: the sections below
+        # each scan the whole book, and rebuilding the same row
+        # five times made a 5,000-deal morning digest wait on
+        # repeated work. Cache lives only for this call, so no
+        # mutation between digests can read a stale row.
+        if getattr(self, "_row_cache", None) is not None:
+            return self._digest(today, stale_days)
+        self._row_cache, self._age_cache = {}, {}
+        try:
+            return self._digest(today, stale_days)
+        finally:
+            self._row_cache = self._age_cache = None
+
+    def _digest(self, today, stale_days=14):
         """One-screen morning view: overdue, due today, stale open deals
         (no touch in stale_days, excluding ones already listed above),
         unscheduled open deals, questions waiting, and totals. Stale is

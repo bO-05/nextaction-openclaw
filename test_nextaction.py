@@ -6010,6 +6010,77 @@ class TestPeopleIndexScale20261223(unittest.TestCase):
         self.assertEqual(s.find_person("Maya Chen-Wong"), (None, False))
 
 
+class TestDigestRowCache(unittest.TestCase):
+    """Digest sections each scan the whole book; one row build per
+    deal per digest, annotations never leak between sections, and
+    no row survives into the next digest after a mutation."""
+
+    def _book(self):
+        s = Store()
+        # Negotiation, overdue, closing soon, no champion/buyer:
+        # one deal lands in four digest sections at once.
+        s.apply_event(ev(amount=9000, stage="negotiation",
+                         next_action="Send quote",
+                         due_date="2026-12-20",
+                         close_date="2026-12-28"),
+                      today="2026-12-19")
+        # Won + invoiced overdue: invoice section annotates its row.
+        s.apply_event(ev(source_msg_id="m2", person="Jonas Berg",
+                         company="BergCo", deal_title="Support",
+                         amount=5000, stage="won",
+                         payment_status="invoiced",
+                         invoice_due_date="2026-12-20"),
+                      today="2026-12-19")
+        return s
+
+    def test_sections_share_row_without_annotation_leak(self):
+        s = self._book()
+        d = s.digest(today="2026-12-23")
+        # Overdue rides the queue row shape; the forecast and
+        # threading sections share the cached deal row exactly.
+        self.assertEqual(d["overdue"][0]["deal_id"], "d001")
+        rows = [d[k][0] for k in ("closing_soon",
+                                  "no_economic_buyer",
+                                  "no_champion")]
+        for row in rows[1:]:
+            self.assertEqual(row, rows[0])
+        inv = d["overdue_invoices"][0]
+        self.assertEqual(inv["invoice_days_overdue"], 3)
+        for key, section in d.items():
+            if key in ("overdue_invoices", "invoices_waiting"):
+                continue
+            if isinstance(section, list):
+                for row in section:
+                    if isinstance(row, dict):
+                        self.assertNotIn("invoice_days_overdue", row)
+
+    def test_cache_cleared_and_never_stale(self):
+        s = self._book()
+        s.digest(today="2026-12-23")
+        self.assertIsNone(s._row_cache)
+        self.assertIsNone(s._age_cache)
+        with self.assertRaises(ValueError):
+            s.digest(today="2026-12-23", stale_days=-1)
+        self.assertIsNone(s._row_cache)
+        # Mutate between digests: next digest must show it.
+        s.correct("d001", amount=9500, today="2026-12-23")
+        d = s.digest(today="2026-12-23")
+        self.assertEqual(d["overdue"][0]["amount"], 9500)
+
+    def test_row_built_once_per_deal(self):
+        s = self._book()
+        builds = []
+        real = Store._stage_since
+        def counting(d):
+            builds.append(d["id"])
+            return real(d)
+        s._stage_since = staticmethod(counting)
+        s.digest(today="2026-12-23")
+        # Two deals, each aged once despite five section scans
+        # plus the queue build inside digest.
+        self.assertEqual(sorted(builds), ["d001", "d002"])
+
+
 if __name__ == "__main__":
 
     unittest.main(verbosity=2)

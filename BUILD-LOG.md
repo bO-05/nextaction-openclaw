@@ -2426,3 +2426,21 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live. Next latency lane:
   _deal_row rebuilt 4x per deal in digest sections.
+
+## 2026-12-23 02:31 WIB digest row cache (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane latency. Trust batch first: CSV formula guard, rename
+  collision, draft-on-lost, corrupt store/backup, schema
+  validation, markdown escaping all already guarded, no bark.
+- Bark measured at pro scale: digest rebuilt _deal_row 10,000x
+  and _age_fields 15,000x for a 5,000-deal book (five section
+  scans plus queue), profile cum 1.21s, digest 0.39s in-process.
+- Fix: per-digest row/age cache, copy in and out so section
+  annotations (imported_on, invoice_days_overdue) never leak,
+  cache cleared on success and error, mutation between digests
+  always fresh. Digest 0.39s to 0.13s, profile 1.21s to 0.47s,
+  digest JSON and markdown byte-identical on a 600-deal mixed
+  book (sha checked before/after). Tests 360/360 root+repo, six
+  engine copies identical. Spend $0/$0.05. Q10/Q2 strengthened,
+  grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and
+  in-channel draft-approve-send still unproven live.

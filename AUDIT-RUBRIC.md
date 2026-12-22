@@ -718,3 +718,11 @@ default date (was host date; UTC VPS read a day off for a
 Jakarta owner). Concurrency re-proven: 40/40 parallel distinct
 applies, same-message dedupe to 1. Tests 355/355 root+repo,
 spend $0. Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+
+2026-12-23 02:31 WIB: Q10/Q2 PARTIAL strengthened, grades
+unchanged. Digest row cache: 5,000-deal digest 0.39s to 0.13s,
+byte-identical output, no annotation leak between sections.
+Trust batch re-proven guarded (formula injection, rename
+collision, draft-on-lost, corrupt restore, schema, markdown
+escaping). Tests 360/360 root+repo, spend $0. Lowest
+Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
