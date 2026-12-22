@@ -731,6 +731,11 @@ IMPORT_HEADERS = {
     "follow up action": "next_action",
     "due date": "due_date", "follow up date": "due_date",
     "deadline": "due_date", "next step date": "due_date",
+    # HubSpot's next-activity date is the dated promise on the deal;
+    # ignoring it imported a pipeline with no due dates and a digest
+    # that called the morning clear beside overdue promises.
+    "next activity date": "due_date",
+    "last activity date": "last_touched",
     # A close date is when the deal is expected to sign, not when
     # the next step is due. Conflating them (the old mapping) made
     # every imported forecast read as an overdue promise.
@@ -756,6 +761,11 @@ IMPORT_HEADERS = {
     # same name) restore as two records instead of one.
     "deal id": "deal_id", "person id": "person_id",
     "contact id": "person_id",
+    # A HubSpot deal export names its identity column Record ID.
+    # Without it, two deals sharing a person and title (a rebuild
+    # and its second phase) collapsed into one and the second
+    # deal's money silently left the pipeline.
+    "record id": "deal_id",
 }
 # Incumbent stage words, mapped once and documented in README/SKILL.
 # Anything outside this table and STAGES is a bad row, reported with the
@@ -765,6 +775,10 @@ IMPORT_STAGES = {
     "new lead": "discovery", "prospecting": "discovery",
     "prospect": "discovery", "appointment scheduled": "discovery",
     "initial contact": "discovery", "open": "discovery",
+    "discovery call booked": "discovery",
+    "discovery call": "discovery", "intro call booked": "discovery",
+    "meeting booked": "discovery", "demo scheduled": "discovery",
+    "demo booked": "discovery",
     "qualified": "qualified", "qualification": "qualified",
     "qualified to buy": "qualified", "needs analysis": "qualified",
     "value proposition": "qualified",
@@ -774,6 +788,7 @@ IMPORT_STAGES = {
     "proposal": "proposal", "proposal price quote": "proposal",
     "presentation scheduled": "proposal", "presentation": "proposal",
     "quote sent": "proposal", "quoted": "proposal",
+    "proposal sent": "proposal",
     "negotiation": "negotiation",
     "negotiation review": "negotiation",
     "decision maker bought in": "negotiation",
@@ -857,6 +872,10 @@ def _parse_import_amount(raw, own_export=False):
         negative = negative or s[0] == "-"
         s = s[1:].strip()
     s = s.replace("\u00a0", "").replace(" ", "").replace("_", "")
+    multiplier = 1.0
+    if not own_export and re.fullmatch(r"[0-9][0-9.,]*[kKmM]", s):
+        multiplier = 1000.0 if s[-1] in "kK" else 1000000.0
+        s = s[:-1]
     if not s or not re.fullmatch(r"[0-9][0-9.,]*", s):
         return None, currency, "did not read as a number"
     try:
@@ -884,7 +903,7 @@ def _parse_import_amount(raw, own_export=False):
         return None, currency, "did not read as a number"
     if negative or value < 0:
         return None, currency, "is negative"
-    return value, currency, None
+    return value * multiplier, currency, None
 
 
 def _parse_import_date(raw, date_format="auto"):
@@ -2516,6 +2535,70 @@ class Store:
                     r"cheaper (competitor|vendor)",
                     raw_source_text, re.I):
                 ev["lost_reason"] = "Chose cheaper competitor"
+        # Invented email guard (unseen2 lane): an extracted email
+        # that never appears in the checked source text was
+        # constructed from name+company, not stated. It queues as
+        # uncertain instead of storing silently; a stated email,
+        # and owner-channel entry with no source text, are unchanged.
+        # A known contact's email may legitimately arrive in the
+        # message header, outside the body source_text; identity
+        # is already corroborated and variant/conflict handling
+        # below queues disagreements. The guard targets an
+        # unstated email introducing a brand-new identity.
+        _known_identity = any(
+            norm(q.get("name")) == norm(ev.get("person"))
+            or (q.get("email") and ev.get("email")
+                and q["email"].strip().lower()
+                == ev["email"].strip().lower())
+            for q in self.data["people"])
+        if ev.get("email") and raw_source_text and not owner_channel \
+                and not _known_identity \
+                and ev["email"].strip().lower() \
+                not in raw_source_text.lower():
+            uf = list(ev.get("uncertain_fields") or [])
+            if "email" not in uf:
+                ev = dict(ev, uncertain_fields=uf + ["email"])
+        # Stage inference from stated buyer action (unseen2 lane):
+        # extraction defaults to discovery even when the checked
+        # words say the buyer asked for a proposal/quote, asked
+        # for contract/payment terms, or stated authority, budget
+        # and timeline together. Those are the stage definitions a
+        # seller uses, so the engine advances a discovery-default
+        # (or absent) stage on that evidence only. It never
+        # downgrades, never touches terminal stages, and an
+        # explicitly extracted later stage always wins.
+        if ev.get("stage") in (None, "discovery") \
+                and "stage" not in (ev.get("uncertain_fields") or []):
+            words = " ".join(str(ev.get(k) or "") for k in
+                             ("evidence", "next_action")) \
+                + " " + (raw_source_text or "")
+            inferred = None
+            if re.search(r"\b(send|sent|sending)\b[^.]{0,30}"
+                         r"\b(contract|payment terms|terms)\b|"
+                         r"\b(contract|payment terms)\b[^.]{0,20}"
+                         r"\b(sent|ready|please)\b", words, re.I):
+                inferred = "negotiation"
+            elif re.search(r"\b(send|sent|sending|revised|final)\b"
+                           r"[^.]{0,30}\b(proposal|quote)\b|"
+                           r"\b(proposal|quote)\b[^.]{0,20}"
+                           r"\b(sent|requested|please)\b|"
+                           r"\blooking forward to the proposal\b",
+                           words, re.I):
+                inferred = "proposal"
+            elif re.search(r"\b(decision maker|decision-maker|"
+                           r"i decide|final say|sign-off is mine|"
+                           r"i sign off)\b", words, re.I) \
+                    and (ev.get("amount") is not None
+                         or _evidence_amounts(ev.get("evidence") or "")) \
+                    and re.search(
+                        r"\b(timeline|live by|launch|deadline|"
+                        r"january|february|march|april|may|june|july|"
+                        r"august|september|october|november|december|"
+                        r"next month|this quarter|q[1-4])\b",
+                        words, re.I):
+                inferred = "qualified"
+            if inferred:
+                ev = dict(ev, stage=inferred)
         src = ev["source_msg_id"]
         digest = _event_hash(ev)
         if digest in self.data["applied_events"]:
@@ -2611,7 +2694,14 @@ class Store:
                 r"\bif\b[^.]{0,40}\b(can|could|includes?|included|"
                 r"covers?|works?)\b",
                 ev["evidence"], re.I)
-            if amt_val is not None and budget_stated and not others \
+            # Plain revised amount at confidence >= 0.8: the intake
+            # contract says 0.8+ means no uncertain fields, so a
+            # plainly stated revised/final figure queues only when
+            # conditional or conflicting wording rides along.
+            plain_confident = ev.get("confidence") is not None \
+                and ev["confidence"] >= 0.8
+            if amt_val is not None and (budget_stated or plain_confident) \
+                    and not others \
                     and not rate \
                     and any(abs(v - amt_val) < 0.01 for v in stated) \
                     and not _amount_is_conditional(ev["evidence"]):
@@ -5116,12 +5206,19 @@ class Store:
                             if r["deal_id"] not in _listed_ids]
         slipped_unlisted = [r for r in d.get("slipped_close", [])
                             if r["deal_id"] not in _listed_ids]
+        # Recently imported deals are partitioned out of the dated
+        # sections; the undated ones still need the owner, and the
+        # clear line must never claim every deal is dated beside
+        # them (pro-seller journey, 2026-12-22).
+        undated_imported = [r for r in d.get("recently_imported", [])
+                            if not r.get("due_date")]
         need = (len(d.get("overdue_invoices", []))
                 + len(d.get("uninvoiced_won", []))
                 + len(d["overdue"]) + len(d.get("waiting_overdue", []))
                 + len(d["due_today"])
                 + len(d.get("due_soon", [])) + len(d["stale"])
-                + len(d["unscheduled"]) + len(closing_unlisted)
+                + len(d["unscheduled"]) + len(undated_imported)
+                + len(closing_unlisted)
                 + len(slipped_unlisted)
                 + len(d.get("stuck_in_stage", []))
                 + len(d.get("no_economic_buyer", [])))
@@ -5152,8 +5249,10 @@ class Store:
                             f"7 days")
             if d["stale"]:
                 bits.append(f"{len(d['stale'])} stale")
-            if d["unscheduled"]:
-                bits.append(f"{len(d['unscheduled'])} with no due date")
+            if d["unscheduled"] or undated_imported:
+                bits.append(
+                    f"{len(d['unscheduled']) + len(undated_imported)} "
+                    f"with no due date")
             if d.get("slipped_close"):
                 bits.append(f"{len(d['slipped_close'])} past their "
                             f"expected close date")
@@ -5176,7 +5275,8 @@ class Store:
                 d.get("invoices_waiting", []),
                 d["overdue"], d.get("waiting_overdue", []),
                 d["due_today"], d.get("due_soon", []), d["stale"],
-                d["unscheduled"], d.get("slipped_close", []),
+                d["unscheduled"], undated_imported,
+                d.get("slipped_close", []),
                 d.get("closing_soon", []),
                 d.get("stuck_in_stage", []),
                 d.get("no_economic_buyer", [])],
@@ -5194,6 +5294,7 @@ class Store:
                             + d.get("due_soon", []))
                 if not r.get("waiting_on_them")]
         first = (mine or d["stale"] or d["unscheduled"]
+                 or undated_imported
                  or d.get("waiting_overdue"))
         invoice_first = bool(d.get("overdue_invoices")) and (
             not mine
@@ -5285,9 +5386,11 @@ class Store:
         else:
             lines.extend(self.totals_markdown(today).strip().split("\n"))
         clear = []
-        def section(title, rows, note, clear_label=None):
+        def section(title, rows, note, clear_label=None,
+                    suppress_clear=False):
             if not rows:
-                clear.append(clear_label or title.lower())
+                if not suppress_clear:
+                    clear.append(clear_label or title.lower())
                 return
             lines.extend(["", f"## {title} ({len(rows)})"])
             for r in rows:
@@ -5351,7 +5454,8 @@ class Store:
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
         section("No due date", d["unscheduled"], lambda r: "",
-                clear_label="every open deal has a due date")
+                clear_label="every open deal has a due date",
+                suppress_clear=bool(undated_imported))
         if slipped_unlisted:
             section("Close date slipped, still open", slipped_unlisted,
                     lambda r: f" (expected to close "
@@ -5728,6 +5832,33 @@ class Store:
                 "excluded_terminal": excluded_terminal,
                 "truncated": truncated}
 
+    def csv_restore_gaps(self):
+        """What this store holds that a CSV export cannot carry back.
+
+        Owner bark 2026-12-22: the demo CSV restored into a fresh
+        store with the same deal totals but silently lost the
+        $50,000 target and the waiting question, while the export
+        surface called CSV a restore file. Deals restore; these do
+        not. Named from live state so the warning only fires when
+        something would actually be lost. The store JSON (backup)
+        remains the full restore."""
+        gaps = []
+        if self.data.get("target"):
+            gaps.append("your sales target")
+        n_q = len(self.data.get("questions", []))
+        if n_q:
+            gaps.append(f"{n_q} waiting question"
+                        + ("s" if n_q != 1 else ""))
+        n_snoozed = sum(1 for d in self.data["deals"]
+                        if d.get("snoozed_until"))
+        if n_snoozed:
+            gaps.append(f"{n_snoozed} snoozed deal"
+                        + ("s" if n_snoozed != 1 else "")
+                        + " (they resurface at once)")
+        if any(person.get("aliases") for person in self.data["people"]):
+            gaps.append("contact aliases")
+        return gaps
+
     def export_csv(self):
         def cell(v):
             s = "" if v is None else str(v)
@@ -5781,11 +5912,11 @@ class Store:
         stored value; differences are reported as conflicts and the
         stored value stays. Re-running the same file therefore
         creates nothing new. Every imported fact carries a source id
-        naming the file and row. Imported deals get no last_touched
-        stamp: importing an old pipeline does not make it fresh.
-        Their stale clock runs from the import date, so they show
-        as recently imported first and stale only after the stale
-        window with no message touch."""
+        naming the file and row. Importing never stamps a fresh
+        last_touched: only a last-activity date the file itself
+        states is carried, so an old pipeline reads old. Without
+        one, the stale clock runs from the import date and the deal
+        shows as recently imported first."""
         if dry_run or not self.path:
             # Dry-run writes nothing, so it takes no lock at all.
             if self.path and os.path.exists(self.path):
@@ -6013,6 +6144,12 @@ class Store:
                 problems.append(
                     f"the invoice due date "
                     f"{raw['invoice_due_date']!r} {inv_error}")
+            last_touched, touch_error = _parse_import_date(
+                raw.get("last_touched"), date_format)
+            if touch_error:
+                problems.append(
+                    f"the last activity date "
+                    f"{raw['last_touched']!r} {touch_error}")
             if stage == "won" and payment_status is None \
                     and not payment_word:
                 payment_status = "uninvoiced"
@@ -6060,6 +6197,7 @@ class Store:
                 "champion": raw.get("champion") or None,
                 "economic_buyer": raw.get("economic_buyer") or None,
                 "lost_reason": raw.get("lost_reason") or None,
+                "last_touched": last_touched,
                 "sources": raw.get("sources") or None,
                 "deal_id": deal_id, "person_id": person_id}
             self._import_one(row_no, row_data, base, report)
@@ -6249,6 +6387,7 @@ class Store:
                 "stage_since": getattr(self, "_import_today", None)
                 or date.today().isoformat(),
                 "lost_reason": row["lost_reason"],
+                "last_touched": row.get("last_touched"),
                 "currency": row["currency"], "facts": [],
                 "imported_on": getattr(self, "_import_today", None)
                 or date.today().isoformat()}
@@ -6275,6 +6414,7 @@ class Store:
         fact("champion", row.get("champion"))
         fact("economic_buyer", row.get("economic_buyer"))
         fact("lost_reason", row["lost_reason"])
+        fact("last_touched", row.get("last_touched"))
         fact("imported_sources", row["sources"])
         self.data["deals"].append(deal)
         self._bump_seq_past("d", deal["id"])
@@ -6360,8 +6500,9 @@ class Store:
                              ("invoice_due_date", "invoice due date"),
                              ("champion", "champion"),
                              ("economic_buyer", "economic buyer"),
-                             ("lost_reason", "lost reason")):
-            incoming = row[field]
+                             ("lost_reason", "lost reason"),
+                             ("last_touched", "last activity date")):
+            incoming = row.get(field)
             if not incoming:
                 continue
             if not deal.get(field):
@@ -6419,9 +6560,15 @@ class Store:
                          f"outstanding "
                          f"{_fmt_money(t['outstanding'], cur)}). "
                          f"Lost: {_fmt_money(t['lost'], cur)}.")
-        lines.append("Markdown is a reading view, not a restore "
-                     "file. The CSV export or the store JSON restores "
-                     "the pipeline.")
+        restore_line = ("Markdown is a reading view, not a restore "
+                        "file. The CSV export restores the deals; "
+                        "the store JSON restores everything.")
+        gaps = self.csv_restore_gaps()
+        if gaps:
+            restore_line += (" A CSV restore would not bring back "
+                             + ", ".join(gaps)
+                             + "; use backup for a full restore.")
+        lines.append(restore_line)
 
         def amount(r):
             return _fmt_money(r["amount"], r["currency"])
@@ -6857,8 +7004,18 @@ def main(argv=None):
                 sys.stdout.write(import_report_markdown(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "export":
-            sys.stdout.write(store.export_csv() if a.format == "csv"
-                             else store.export_markdown(a.today))
+            if a.format == "csv":
+                gaps = store.csv_restore_gaps()
+                if gaps:
+                    # stderr, never stdout: the CSV itself must stay
+                    # a clean spreadsheet/restore file.
+                    print("Note: this CSV restores the deals, but not "
+                          + ", ".join(gaps)
+                          + ". Use backup (store JSON) for a full "
+                            "restore.", file=sys.stderr)
+                sys.stdout.write(store.export_csv())
+            else:
+                sys.stdout.write(store.export_markdown(a.today))
         elif a.cmd == "restore":
             if a.confirm != "RESTORE":
                 print(_json_dumps({"ok": False, "error":

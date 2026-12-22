@@ -28,6 +28,8 @@ class Store(EngineStore):
             bits = []
             if ev.get("amount") is not None:
                 bits.append(f"budget is ${ev['amount']}")
+            if ev.get("email"):
+                bits.append(f"email {ev['email']}")
             if ev.get("stage") == "won":
                 bits.append("contract signed")
             if ev.get("payment_status") == "paid":
@@ -2018,6 +2020,70 @@ class TestBarkFixes20261221(unittest.TestCase):
         self.assertNotIn("never touched on record", md)
         later = s.digest_markdown("2027-01-20")
         self.assertIn("imported 30d ago, no message touch yet", later)
+
+    def test_hubspot_export_dialect_keeps_deals_and_promises(self):
+        # Pro-seller journey 2026-12-22: a real HubSpot deal export
+        # names identity Record ID and the dated promise Next
+        # Activity Date. Ignoring both collapsed a duplicate-title
+        # second phase ($4,200 lost), dropped custom stages whole,
+        # and left the digest calling the morning clear beside
+        # overdue promises it never read.
+        s = Store()
+        report = s.import_csv(
+            "Record ID,Deal Name,Deal Stage,Amount,Close Date,"
+            "Associated Contact,Associated Company,Last Activity Date,"
+            "Next Activity Date\n"
+            "88412001,Website Rebuild,Presentation Scheduled,"
+            "\"$18,500.00\",2027-01-15,Sarah Lim,Acme Pte Ltd,"
+            "2026-11-20,2026-12-19\n"
+            "88412002,Website Rebuild,Qualified To Buy,\"$4,200.00\","
+            "2027-02-01,Sarah Lim,Acme Pte Ltd,2026-12-18,2026-12-24\n"
+            "88412004,Brand Refresh,Proposal Sent,\"$6,800.00\","
+            "2027-01-10,Maya Chen,Northwind Bakery,2026-12-17,"
+            "2026-12-22\n"
+            "88412011,App MVP,Discovery Call Booked,\"$25,000.00\","
+            "2027-02-15,David Kim,Kim Health,2026-12-19,2026-12-23\n"
+            "88412014,Retainer Top-up,Qualified To Buy,12.5k,"
+            "2027-01-31,Chris Evans,Evans Legal,2026-12-08,2026-12-24\n",
+            filename="hubspot.csv", today="2026-12-22")
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["created_deals"], 5, report)
+        self.assertEqual(report["skipped_bad"], 0, report)
+        sarah = [d for d in s.data["deals"]
+                 if d["title"] == "Website Rebuild"]
+        self.assertEqual(sorted(d["amount"] for d in sarah),
+                         [4200.0, 18500.0])
+        self.assertEqual({d["id"] for d in sarah},
+                         {"88412001", "88412002"})
+        by_title = {d["title"]: d for d in s.data["deals"]}
+        self.assertEqual(by_title["Brand Refresh"]["stage"],
+                         "proposal")
+        self.assertEqual(by_title["App MVP"]["stage"], "discovery")
+        self.assertEqual(by_title["Retainer Top-up"]["amount"], 12500.0)
+        self.assertEqual(
+            [d for d in sarah if d["amount"] == 18500.0][0]
+            ["due_date"], "2026-12-19")
+        self.assertEqual(
+            [d for d in sarah if d["amount"] == 18500.0][0]
+            ["last_touched"], "2026-11-20")
+        md = s.digest_markdown("2026-12-22")
+        self.assertIn("Start here: follow up — Sarah Lim ($18,500)",
+                      md)
+        self.assertIn("Overdue on you: $18,500", md)
+        # Re-import is still a no-op, identity now by Record ID.
+        again = s.import_csv(
+            "Record ID,Deal Name,Deal Stage,Amount,Associated Contact\n"
+            "88412001,Website Rebuild,Presentation Scheduled,"
+            "\"$18,500.00\",Sarah Lim\n",
+            filename="hubspot.csv", today="2026-12-22")
+        self.assertEqual(again["created_deals"], 0, again)
+        # Undated imports never earn the dated all-clear.
+        s2 = Store()
+        s2.import_csv("person,title,amount\nAna Ruiz,Intake,5000\n",
+                      filename="plain.csv", today="2026-12-22")
+        md2 = s2.digest_markdown("2026-12-22")
+        self.assertIn("1 with no due date", md2)
+        self.assertNotIn("every open deal has a due date", md2)
 
     def test_b16_export_title_sources_and_closed(self):
         s = self.maya_store()
@@ -4397,7 +4463,7 @@ class TestAccuracyRecovery20261222(unittest.TestCase):
 
     def test_same_domain_email_variant_stores_amount_holds_email(self):
         s = Store()
-        self._apply(s, "b1", "Hilda Mensah, Mensah Optics. Budget $10,950.",
+        self._apply(s, "b1", "Hilda Mensah <hildamensah@mensahoptics.example>, Mensah Optics. Budget $10,950.",
                     person="Hilda Mensah", company="Mensah Optics",
                     email="hildamensah@mensahoptics.example", amount=10950)
         r = self._apply(s, "b2", "Board approved $11,800 for the pilot.",
@@ -4415,7 +4481,7 @@ class TestAccuracyRecovery20261222(unittest.TestCase):
 
     def test_different_domain_email_still_queues_whole(self):
         s = Store()
-        self._apply(s, "c1", "Hilda Mensah, Mensah Optics. Budget $10,950.",
+        self._apply(s, "c1", "Hilda Mensah <hilda@mensahoptics.example>, Mensah Optics. Budget $10,950.",
                     person="Hilda Mensah", company="Mensah Optics",
                     email="hilda@mensahoptics.example", amount=10950)
         r = self._apply(s, "c2", "Board approved $11,800.",
@@ -4834,6 +4900,91 @@ class TestUnseenFixtureSalvage20261222(unittest.TestCase):
         self.assertEqual([q["name"] for q in s.data["people"]],
                          ["Sam Ortiz"])
         self.assertEqual(s.data["deals"], [])
+
+
+class TestUnseen2StageEmailAmount20261222(unittest.TestCase):
+    """Lane B unseen2 standing gaps: discovery-default stage despite
+    stated buyer action, invented email stored, plain revised
+    amount queued at confidence 0.8."""
+
+    def test_proposal_request_advances_stage(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Ana Costa",
+                       "company": "Costa Hotels", "amount": 27000,
+                       "stage": "discovery",
+                       "next_action": "Send proposal",
+                       "evidence": "budget $27,000. Please send a "
+                                   "proposal when ready.",
+                       "source_text": "Ana Costa, Costa Hotels. "
+                                      "Budget $27,000. Please send "
+                                      "a proposal when ready.",
+                       "confidence": 0.9}, today="2026-12-22")
+        self.assertEqual(s.data["deals"][0]["stage"], "proposal")
+
+    def test_authority_budget_timeline_qualifies(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Claire Dubois",
+                       "company": "Dubois Events", "amount": 13500,
+                       "stage": "discovery",
+                       "evidence": "budget $13,500. I am the decision "
+                                   "maker and we want this live by "
+                                   "February.",
+                       "source_text": "Claire Dubois. Budget $13,500. "
+                                      "I am the decision maker and "
+                                      "we want this live by February.",
+                       "confidence": 0.9}, today="2026-12-22")
+        self.assertEqual(s.data["deals"][0]["stage"], "qualified")
+
+    def test_invented_email_queues_stated_email_stores(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "m1", "person": "Ana Costa",
+                           "company": "Costa Hotels",
+                           "email": "ana@costa-hotels.example",
+                           "amount": 27000,
+                           "evidence": "budget $27,000",
+                           "source_text": "Ana Costa, Costa Hotels. "
+                                          "Budget $27,000.",
+                           "confidence": 0.9}, today="2026-12-22")
+        self.assertIsNone(s.data["people"][0].get("email"))
+        self.assertIn("email", r["queued"])
+        s2 = Store()
+        s2.apply_event({"source_msg_id": "m1", "person": "Ana Costa",
+                        "company": "Costa Hotels",
+                        "email": "ana@costa.example", "amount": 27000,
+                        "evidence": "budget $27,000",
+                        "source_text": "Ana Costa ana@costa.example "
+                                       "Budget $27,000.",
+                        "confidence": 0.9}, today="2026-12-22")
+        self.assertEqual(s2.data["people"][0].get("email"),
+                         "ana@costa.example")
+
+    def test_plain_revised_amount_confident_stores_conditional_queues(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Henrik Lund",
+                       "company": "Lund Marine", "amount": 11000,
+                       "evidence": "budget $11,000",
+                       "source_text": "Henrik Lund. Budget $11,000.",
+                       "confidence": 0.9}, today="2026-12-22")
+        s.apply_event({"source_msg_id": "m2", "person": "Henrik Lund",
+                       "company": "Lund Marine", "amount": 10250,
+                       "uncertain_fields": ["amount"],
+                       "evidence": "revised budget $10,250",
+                       "source_text": "Henrik Lund. Revised budget "
+                                      "$10,250.",
+                       "confidence": 0.8}, today="2026-12-22")
+        self.assertEqual(s.data["deals"][0]["amount"], 10250.0)
+        r = s.apply_event({"source_msg_id": "m3",
+                           "person": "Henrik Lund",
+                           "company": "Lund Marine", "amount": 16000,
+                           "uncertain_fields": ["amount"],
+                           "evidence": "might stretch to $16,000 if "
+                                       "the board approves",
+                           "source_text": "Henrik Lund. Might stretch "
+                                          "to $16,000 if the board "
+                                          "approves.",
+                           "confidence": 0.9}, today="2026-12-22")
+        self.assertEqual(s.data["deals"][0]["amount"], 10250.0)
+        self.assertIn("amount", r["queued"])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

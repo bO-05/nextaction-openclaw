@@ -24,7 +24,8 @@ class TestMockupProfessionalFloor(unittest.TestCase):
         for needle in [
             "Needs you on 9 deals: 1 invoice overdue, ",
             "needIds", "No invoice is waiting to come due",
-            "Book demo call</strong> — Jonah Park, $6,800",
+            "Chase payment</strong> — Tom Becker, $2,500",
+            "dcNeeds", "dcList", "dcFoot", "heroRows",
             "Nothing is snoozed",
             "Decide the next step",
             "fmtDate(d.due)",

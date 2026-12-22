@@ -13,8 +13,11 @@ ROOT = Path(__file__).resolve().parent
 
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
-args = [a for a in sys.argv[1:] if not a.startswith("--profile")
-        and a != os.environ.get("FAKE_PROFILE", "")]
+_raw = sys.argv[1:]; args = []; _skip = False
+for _a in _raw:
+    if _skip: _skip = False; continue
+    if _a == "--profile": _skip = True; continue
+    args.append(_a)
 mode = os.environ.get("FAKE_MODE", "unconfigured")
 if args[:1] == ["--version"]:
     print("OpenClaw 2026.12.16 (fake)"); raise SystemExit(0)
@@ -46,7 +49,7 @@ print("unknown", args); raise SystemExit(2)
 '''
 
 
-def run_wizard(mode, extra=()):
+def run_wizard(mode, extra=(), use_store=True):
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         fake = td / "openclaw"
@@ -66,7 +69,8 @@ def run_wizard(mode, extra=()):
         p = subprocess.run(
             [sys.executable, str(ROOT / "wizard.py"), "--json",
              "--openclaw", str(fake),
-             "--store", str(td / "store.json"), *extra],
+             *(["--store", str(td / "store.json")] if use_store
+               else []), *extra],
             capture_output=True, text=True, env=env, timeout=120)
         return p.returncode, json.loads(p.stdout), p.stderr
 
@@ -96,6 +100,31 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assertTrue(data["live_ready"])
         self.assertEqual(data["owner_steps"], [])
+
+    def test_owner_steps_carry_profile_and_exact_rerun(self):
+        # Lane A live bark 2026-12-22: steps dropped --profile, so
+        # literal following configured the default profile instead.
+        rc, data, err = run_wizard(
+            "unconfigured",
+            ["--profile", "fresh-a", "--timezone", "Asia/Jakarta"])
+        steps = " ".join(data["owner_steps"])
+        self.assertIn("--profile fresh-a configure", steps)
+        self.assertIn("--profile fresh-a channels add", steps)
+        self.assertIn("--profile fresh-a cron add", steps)
+        self.assertIn("python3 wizard.py --profile fresh-a", steps)
+        self.assertIn("--timezone Asia/Jakarta", steps)
+        self.assertNotIn("openclaw configure", steps)
+        self.assertNotIn("openclaw channels add", steps)
+        self.assertNotIn("rerun python3 wizard.py)", steps)
+
+    def test_store_defaults_to_workspace_root(self):
+        # The chat agent reads the workspace-root store; a wizard
+        # run from elsewhere must verify that store, not a second
+        # one in the current folder.
+        rc, data, err = run_wizard("ready", use_store=False)
+        self.assertTrue(
+            data["store"].endswith("/workspace/nextaction-store.json"),
+            data["store"])
 
     def test_strict_fails_when_not_live(self):
         rc, data, _ = run_wizard("unconfigured", ["--strict"])

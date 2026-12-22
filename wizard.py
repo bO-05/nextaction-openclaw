@@ -156,6 +156,44 @@ class Wizard:
         cmd += list(argv)
         return run(cmd, timeout=self.args.timeout)
 
+    def oc_cmd(self):
+        """Exact openclaw invocation for owner steps. Live bark
+        2026-12-22 (lane A): steps said bare `openclaw channels
+        add` and `rerun python3 wizard.py` even when the wizard
+        ran with --profile, so an owner following them literally
+        configured the default profile and rechecked the wrong
+        one. Every printed command now carries the same profile
+        and binary the wizard itself used."""
+        binary = self.args.openclaw or "openclaw"
+        cmd = shlex.quote(binary)
+        if self.args.profile:
+            cmd += f" --profile {shlex.quote(self.args.profile)}"
+        return cmd
+
+    def rerun_cmd(self):
+        cmd = "python3 wizard.py"
+        if self.args.profile:
+            cmd += f" --profile {shlex.quote(self.args.profile)}"
+        if self.args.openclaw:
+            cmd += f" --openclaw {shlex.quote(self.args.openclaw)}"
+        if self.args.store:
+            cmd += f" --store {shlex.quote(self.args.store)}"
+        if self.args.timezone:
+            cmd += f" --timezone {shlex.quote(self.args.timezone)}"
+        return cmd
+
+    def store_path(self):
+        """Store the agent will actually use: explicit --store,
+        else the workspace root (where SKILL.md runs the engine),
+        else the current folder. Before this, the default was
+        always the current folder, so a wizard run from a repo
+        clone verified a store the chat agent never reads."""
+        if self.args.store:
+            return Path(self.args.store)
+        if self.workspace_dir:
+            return Path(self.workspace_dir) / "nextaction-store.json"
+        return Path("nextaction-store.json")
+
     # -- steps -----------------------------------------------------
     def step_python(self):
         v = sys.version_info
@@ -175,13 +213,13 @@ class Wizard:
                        f"{candidate} does not exist or is not "
                        "executable")
             self.owner_step(
-                "Install OpenClaw, then rerun: python3 wizard.py")
+                f"Install OpenClaw, then rerun: {self.rerun_cmd()}")
             return False
         if not candidate:
             self.check("OpenClaw found", False,
                        "openclaw CLI is not on PATH")
             self.owner_step(
-                "Install OpenClaw, then rerun: python3 wizard.py")
+                f"Install OpenClaw, then rerun: {self.rerun_cmd()}")
             return False
         self.openclaw = candidate
         return self.check("OpenClaw found", True,
@@ -202,7 +240,7 @@ class Wizard:
             "installed from ./skill/nextaction" if rc == 0 else
             "install did not complete; usual cause is an "
             "unconfigured Gateway. After configuring it, run: "
-            "openclaw skills install ./skill/nextaction")
+            f"{self.oc_cmd()} skills install ./skill/nextaction")
         return ok
 
     def step_skill_ready(self):
@@ -248,28 +286,30 @@ class Wizard:
         if rc == 0:
             return self.check(
                 "Gateway reachable", True,
-                "cron list answered through the Gateway; keep it "
-                "alive as a service with one command, "
-                "openclaw gateway install, and restart it after "
-                "config changes with openclaw gateway restart")
+                f"cron list answered through the Gateway; keep it "
+                f"alive as a service with one command, "
+                f"{self.oc_cmd()} gateway install, and restart it "
+                f"after config changes with "
+                f"{self.oc_cmd()} gateway restart")
         if "requires credentials" in low or "gateway.auth" in low:
             self.owner_step(
-                "Configure the Gateway and pair this device: "
-                "openclaw configure (choose Gateway), then install "
-                "it as a persistent service so it survives the "
-                "terminal closing: openclaw gateway install. "
-                "Restart after config changes: openclaw gateway "
-                "restart. Then rerun python3 wizard.py")
+                f"Configure the Gateway and pair this device: "
+                f"{self.oc_cmd()} configure (choose Gateway), then "
+                f"install it as a persistent service so it survives "
+                f"the terminal closing: {self.oc_cmd()} gateway "
+                f"install. Restart after config changes: "
+                f"{self.oc_cmd()} gateway restart. Then rerun "
+                f"{self.rerun_cmd()}")
             return self.check(
                 "Gateway reachable", False,
                 "Gateway auth is not configured yet, so cron and "
                 "chat delivery cannot be verified from here")
         self.owner_step(
-            "Start or configure the Gateway: openclaw configure, "
-            "then openclaw gateway install so it runs as a "
-            "persistent service, not a foreground shell process. "
-            "Restart with openclaw gateway restart. Then rerun "
-            "python3 wizard.py")
+            f"Start or configure the Gateway: {self.oc_cmd()} "
+            f"configure, then {self.oc_cmd()} gateway install so "
+            f"it runs as a persistent service, not a foreground "
+            f"shell process. Restart with {self.oc_cmd()} gateway "
+            f"restart. Then rerun {self.rerun_cmd()}")
         return self.check("Gateway reachable", False,
                           "cron list did not answer: "
                           + out.strip().splitlines()[0][:160]
@@ -286,9 +326,9 @@ class Wizard:
             return self.check("Model provider configured", True,
                               f"default model: {model}")
         self.owner_step(
-            "Add a model provider with your own key or login: "
-            "openclaw configure (choose model provider), then "
-            "rerun python3 wizard.py")
+            f"Add a model provider with your own key or login: "
+            f"{self.oc_cmd()} configure (choose model provider), "
+            f"then rerun {self.rerun_cmd()}")
         return self.check(
             "Model provider configured", False,
             "no default model set; extraction cannot run in chat yet")
@@ -298,9 +338,10 @@ class Wizard:
         low = out.lower()
         if rc == 0 and "no configured chat channels" in low:
             self.owner_step(
-                "Connect the chat account you will forward from: "
-                "openclaw channels add (guided), for example "
-                "Telegram or WhatsApp, then rerun python3 wizard.py")
+                f"Connect the chat account you will forward from: "
+                f"{self.oc_cmd()} channels add (guided), for "
+                f"example Telegram or WhatsApp, then rerun "
+                f"{self.rerun_cmd()}")
             return self.check(
                 "Chat channel connected", False,
                 "no configured chat channels; live intake is not "
@@ -312,17 +353,15 @@ class Wizard:
                               "; ".join(names)[:200] or
                               "a channel is configured")
         self.owner_step(
-            "Connect the chat account you will forward from: "
-            "openclaw channels add (guided), for example "
-            "Telegram or WhatsApp, then rerun python3 wizard.py")
+            f"Connect the chat account you will forward from: "
+            f"{self.oc_cmd()} channels add (guided), for example "
+            f"Telegram or WhatsApp, then rerun {self.rerun_cmd()}")
         return self.check("Chat channel connected", False,
                           "could not read `openclaw channels list`")
 
     def cron_command(self):
         tz = self.args.timezone or detect_timezone() or "<your-iana-timezone>"
-        profile = (f"--profile {shlex.quote(self.args.profile)} "
-                   if self.args.profile else "")
-        return (f"openclaw {profile}cron add --name {CRON_NAME} "
+        return (f"{self.oc_cmd()} cron add --name {CRON_NAME} "
                 f"--cron \"0 8 * * *\" --tz {shlex.quote(tz)} "
                 f"--session isolated "
                 f"--message {shlex.quote(CRON_MESSAGE)}")
@@ -388,7 +427,7 @@ class Wizard:
 
     def step_store(self):
         engine, _ = self.engine_path()
-        store = Path(self.args.store)
+        store = self.store_path()
         if store.is_file():
             rc, out = run([sys.executable, str(engine),
                            "--store", str(store), "verify"])
@@ -515,6 +554,7 @@ class Wizard:
             "seconds": seconds,
             "checks": self.checks,
             "owner_steps": self.owner_steps,
+            "store": str(self.store_path()),
         }
         if self.args.json:
             print(json.dumps(result, indent=1))
@@ -556,9 +596,12 @@ def main(argv=None):
         description="NextAction live-channel readiness wizard")
     ap.add_argument("--profile", help="OpenClaw profile name")
     ap.add_argument("--openclaw", help="path to the openclaw CLI")
-    ap.add_argument("--store", default="nextaction-store.json",
-                    help="store file path (default "
-                         "nextaction-store.json)")
+    ap.add_argument("--store", default=None,
+                    help="store file path (default: "
+                         "nextaction-store.json in the OpenClaw "
+                         "workspace root, the store the chat agent "
+                         "uses; current folder if no workspace "
+                         "is known yet)")
     ap.add_argument("--timezone", help="IANA timezone for the "
                     "morning digest, for example Asia/Jakarta")
     ap.add_argument("--skip-install", action="store_true",

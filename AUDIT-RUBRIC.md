@@ -508,3 +508,42 @@ snapshots + logs (ledger and timeline), snapshots carry the
 pending question so undo restores it. Q7 trust / Q11 safety
 strengthened, grades unchanged. Mockup tests 12/12, suite
 307/307 root+repo. Spend $0.
+
+Lane C pro-seller journey 2026-12-22: HubSpot switch-in was losing
+deals and promises (8/14 rows, false digest all-clear); dialect fix
+lands 12/14 with Start here on the overdue $18,500. Q2 PARTIAL
+unchanged (live setup owner-gated), Q8 PASS strengthened, Q9 PASS
+unchanged, Q10 PARTIAL strengthened not moved. Evidence
+benchmark/journey-pro-seller.md. Tests 308/308 root+repo. Spend $0.
+
+Lane A 2026-12-22: fresh-profile wizard 128.68s with 4 exact
+owner steps, live routing 3/3 fresh sessions, cron produced
+not-delivered. Wizard wrong-profile owner-step trap fixed and
+dogfooded. Q2/Q3/Q5/Q13 PARTIAL unchanged; Q5 flip is one
+owner channel step, now printed with exact profile command.
+
+Lane B unseen2 2026-12-22: messier sealed fixture (no final summaries,
+surname collision, multi-party, conditional amounts, injection,
+relative/ambiguous dates) broke core to 75.00% gate fail x3 before
+fixes; general prompt fixes brought final repeats to core 90.91%
+amount 100% gate pass x2 totals exact duplicates/extra zero legacy
+zero, spend $0.144968/$0.15. Q6 PASS unchanged with stronger evidence
+and a named stage-inference gap (discovery default, 4 stage misses);
+Q7 PASS unchanged strengthened (injection never stored, conditional
+amounts queue), ambiguous-surname guess and pre-fix invented email
+published in BENCHMARK. Engine patch specs in
+benchmark/lane-b-manifest.md, engine held by parallel lane. Tests
+310/310 root. No push, stacked locally.
+
+Fixed 15:38 loop run 2026-12-22: hero morning-list card was static
+seed text ("Start with Jonah") contradicting the live digest rank 1
+(Tom's overdue invoice) and frozen after user actions; it now
+renders needs/top-two/Start-with from the same live sections.
+Q13 five-second scan / Q7 trust strengthened, grades unchanged
+(Q13 PARTIAL). Mockup 12/12, suite 310/310 root. Spend $0.
+
+2026-12-22 15:48 WIB: Q6 accuracy / Q7 trust strengthened, grades
+unchanged (PASS/PASS). Unseen2 replay core 100% both final repeats
+after engine stage/email/amount guards; fresh extraction repeat
+owed, so no grade claim beyond replay. Q5/Q2/Q13 PARTIAL remain
+lowest, channel owner-gated. Tests 314/314 root+repo. Spend $0.

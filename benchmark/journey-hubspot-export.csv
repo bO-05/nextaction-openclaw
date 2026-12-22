@@ -1,0 +1,15 @@
+Record ID,Deal Name,Deal Stage,Amount,Close Date,Associated Contact,Associated Company,Deal owner,Pipeline,Create Date,Last Activity Date,Next Activity Date,Closed Lost Reason,Weighted amount
+88412001,Website Rebuild,Presentation Scheduled,"$18,500.00",2027-01-15,Sarah Lim,Acme Pte Ltd,gilang,Sales Pipeline,2026-11-02,2026-11-20,2026-12-19,,9250
+88412002,Website Rebuild,Qualified To Buy,"$4,200.00",2027-02-01,Sarah Lim,Acme Pte Ltd,gilang,Sales Pipeline,2026-12-10,2026-12-18,2026-12-24,,1050
+88412003,Website Rebuild,Decision Maker Bought-In,,2026-12-30,Tom Becker,Becker Dental,gilang,Sales Pipeline,2026-11-15,2026-12-15,2026-12-21,,
+88412004,Brand Refresh,Proposal Sent,"$6,800.00",2027-01-10,Maya Chen,Northwind Bakery,gilang,Sales Pipeline,2026-12-01,2026-12-17,2026-12-22,,3400
+88412005,SEO Retainer,Contract Sent,"$7,300.00",2026-12-30,Jonah Park,Park Dental,gilang,Sales Pipeline,2026-11-20,2026-12-19,2026-12-23,,5475
+88412006,Catering Site,Appointment Scheduled,,2027-01-20,Ana Ruiz,Casa Verde,gilang,Sales Pipeline,2026-12-12,2026-12-12,2026-12-28,,
+88412007,Group Rates,Closed Won,"$12,000.00",2026-12-18,Priya Nair,Lotus Hotels,gilang,Sales Pipeline,2026-10-30,2026-12-18,,,12000
+88412008,Auto Site,Closed Lost,"$3,000.00",2026-12-15,Sam Ortiz,Ortiz Auto,gilang,Sales Pipeline,2026-11-01,2026-12-15,,Chose a cheaper vendor,0
+88412009,Landing Page,New,"$2,000.00",2027-01-25,Ravi,Menon Consulting,gilang,Sales Pipeline,2026-12-20,2026-12-20,2026-12-27,,200
+88412010,E-commerce Build,Negotiation,"€9,400.00",2027-01-08,Elena Petrova,Petrova Retail,gilang,Sales Pipeline,2026-11-25,2026-12-16,2026-12-22,,7050
+88412011,App MVP,Discovery Call Booked,"$25,000.00",2027-02-15,David Kim,Kim Health,gilang,Sales Pipeline,2026-12-05,2026-12-19,2026-12-23,,2500
+88412012,Clinic Booking,Qualified To Buy,"$4,000.00",01/05/2027,Nina Wong,Wong Clinic,gilang,Sales Pipeline,2026-12-03,2026-12-14,2026-12-21,,1000
+88412013,Orphan Deal,Qualified To Buy,"$5,500.00",2027-01-12,,No Contact Co,gilang,Sales Pipeline,2026-12-01,2026-12-01,2026-12-22,,1375
+88412014,Retainer Top-up,Qualified To Buy,12.5k,2027-01-31,Chris Evans,Evans Legal,gilang,Sales Pipeline,2026-12-08,2026-12-08,2026-12-24,,

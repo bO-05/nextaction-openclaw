@@ -233,3 +233,34 @@ from the store checkpoint, which held). Context stays heavy
 at roughly 13k prompt tokens per call. Channel boundary
 unchanged: real WhatsApp/Telegram intake and digest delivery
 remain unproven until the owner connects a channel.
+
+## Lane A fresh-profile and routing rerun, 2026-12-22
+
+Cap $0.08 stated first; measured about $0.0754 at list price
+across two proxy logs (38 calls, 485,682 prompt and 4,229
+completion tokens, mistral-small-2603). Genuinely fresh
+profile wizard: 128.68s, engine ready, four owner steps left
+(Gateway, model, channel, cron); OpenClaw install itself and
+owner credential steps excluded, stated plainly. Reused live
+profile, fresh store, three fresh sessions with no skill
+named: routing 3/3 forwards stored, confirm ok 8 facts each,
+forwards 26.1-37.4s at 9-10 model calls and about 117k prompt
+tokens each, timeline 7.5s with sourced quote, digest correct
+near-verbatim (headers dropped; its 121.8s wall time includes
+my proxy cap restart mid-turn, not a clean latency measure).
+Cron run on demand produced the digest in its isolated
+session, delivery not-delivered, channel required. Boundary
+unchanged and exact: one owner step, connect the chat
+account, then rerun the wizard.
+
+Bark fixed: wizard owner steps dropped `--profile`, so
+literal following configured the default profile and rechecked
+the wrong one; the store default also pointed at the current
+folder instead of the workspace root the agent reads. Printed
+commands now carry the exact binary, profile, and rerun
+arguments, and the store defaults to the workspace root.
+Regression tests added, dogfooded against the live profile:
+only the channel check fails and the single owner step is now
+exact. SKILL.md intake tightened to exactly three tool calls
+after 9-10 call forwards; not re-measured live, remaining cap
+was too small for another forward without risking it.

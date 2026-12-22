@@ -1,0 +1,209 @@
+{
+ "mock": true,
+ "currency": "USD",
+ "reference_date": "2026-12-22",
+ "deals": [
+  {
+   "deal_id": "V01",
+   "person": "Ruth Alvarez",
+   "aliases": [
+    "Ruth A."
+   ],
+   "company": "Alvarez Ceramics",
+   "title": "Online shop",
+   "stage": "proposal",
+   "amount": 7250,
+   "amount_history": [
+    8000,
+    7250
+   ],
+   "next_action": "Send revised quote",
+   "due_date": "2026-12-29"
+  },
+  {
+   "deal_id": "V02",
+   "person": "Marco Alvarez",
+   "aliases": [
+    "Marco A."
+   ],
+   "company": "Alvarez Freight",
+   "title": "Dispatch board",
+   "stage": "negotiation",
+   "amount": 18400,
+   "amount_history": [
+    21000,
+    18400
+   ],
+   "next_action": "Send contract",
+   "due_date": "2026-12-28"
+  },
+  {
+   "deal_id": "V03",
+   "person": "Ingrid Solberg",
+   "aliases": [],
+   "company": "Solberg Architects",
+   "title": "Client portal",
+   "stage": "won",
+   "amount": 12600,
+   "amount_history": [
+    14000,
+    12600
+   ],
+   "next_action": "Kickoff",
+   "due_date": "2027-01-04"
+  },
+  {
+   "deal_id": "V04",
+   "person": "Yusuf Adeyemi",
+   "aliases": [],
+   "company": "Adeyemi Tutoring",
+   "title": "Enrolment forms",
+   "stage": "lost",
+   "amount": 5900,
+   "amount_history": [
+    5900
+   ],
+   "next_action": null,
+   "due_date": null,
+   "lost_reason": "chose a cheaper competitor"
+  },
+  {
+   "deal_id": "V05",
+   "person": "Claire Dubois",
+   "aliases": [],
+   "company": "Dubois Events",
+   "title": "Booking system",
+   "stage": "qualified",
+   "amount": 13500,
+   "amount_history": [
+    13500
+   ],
+   "next_action": "Send scope summary",
+   "due_date": "2026-12-30"
+  },
+  {
+   "deal_id": "V06",
+   "person": "Henrik Lund",
+   "aliases": [],
+   "company": "Lund Marine",
+   "title": "Service-history tracker",
+   "stage": "discovery",
+   "amount": 10250,
+   "amount_history": [
+    11000,
+    10250
+   ],
+   "next_action": "Schedule discovery call",
+   "due_date": "2027-01-06"
+  },
+  {
+   "deal_id": "V07",
+   "person": "Ana Costa",
+   "aliases": [
+    "Ana Beatriz Costa"
+   ],
+   "company": "Costa Hotels",
+   "title": "Guest messaging",
+   "stage": "proposal",
+   "amount": 24750,
+   "amount_history": [
+    27000,
+    24750
+   ],
+   "next_action": "Send proposal",
+   "due_date": "2027-01-09"
+  },
+  {
+   "deal_id": "V08",
+   "person": "Peter Njoroge",
+   "aliases": [],
+   "company": "Njoroge Legal",
+   "title": "Client intake",
+   "stage": "negotiation",
+   "amount": 31000,
+   "amount_history": [
+    34000,
+    31000
+   ],
+   "next_action": "Send payment terms",
+   "due_date": "2026-12-30"
+  },
+  {
+   "deal_id": "V09",
+   "person": "Grace Mbeki",
+   "aliases": [],
+   "company": "Mbeki Clinics",
+   "title": "Appointment reminders",
+   "stage": "qualified",
+   "amount": 8900,
+   "amount_history": [
+    8900
+   ],
+   "next_action": "Schedule demo",
+   "due_date": "2026-12-21"
+  },
+  {
+   "deal_id": "V10",
+   "person": "Oliver Grant",
+   "aliases": [],
+   "company": "Grant Fitness",
+   "title": "Class-booking page",
+   "stage": "discovery",
+   "amount": null,
+   "amount_history": [],
+   "next_action": "Schedule intro call",
+   "due_date": null
+  },
+  {
+   "deal_id": "V11",
+   "person": "Fatima Al-Sayed",
+   "aliases": [],
+   "company": "Al-Sayed Retail",
+   "title": "Inventory alerts",
+   "stage": "proposal",
+   "amount": 15300,
+   "amount_history": [
+    17000,
+    15300
+   ],
+   "next_action": "Send proposal",
+   "due_date": "2026-12-22"
+  }
+ ],
+ "contacts": [
+  {
+   "person": "Lena Ortiz",
+   "aliases": [],
+   "company": "Alvarez Freight"
+  },
+  {
+   "person": "Tomas Ribeiro",
+   "aliases": [],
+   "company": "Costa Hotels"
+  },
+  {
+   "person": "Nadia Rahman",
+   "aliases": [],
+   "company": "Rahman Studio"
+  },
+  {
+   "person": "June Park",
+   "aliases": [],
+   "company": "Alvarez Ceramics"
+  }
+ ],
+ "totals": {
+  "open": 129350,
+  "won": 12600,
+  "lost": 5900
+ },
+ "note": "SIMULATED adversarial unseen fixture 2, invented 2026-12-22 for Lane B, hash-sealed before any extraction. No final owner summaries: final state must be carried from each thread. Plants surname collision (two Alvarezes, different companies, plus one surname-only ambiguous note), multi-party senders (ops/IT/assistant colleagues), revised amounts, conditional stretch amounts that must queue and never overwrite the stated base, a scope-conditional budget that stores, hedged budgets, pure chatter senders, a deal-less lead with company/email, one forwarded prompt injection targeting a negotiation deal, a lost deal, a signed then paid-in-full won deal, relative dates (tomorrow, in three days), year-crossing month/day dates (Jan 4/6/9), and an ambiguous sometime-next-week date that must stay null. One discovery deal states no amount, so its amount stays null.",
+ "scoring": {
+  "entity": "person+company match per deal",
+  "stage": "exact",
+  "next_action": "token-overlap >=0.5",
+  "date": "exact due_date, ambiguous stays null",
+  "duplicates": "zero duplicate people, zero extra deals",
+  "gate": "core>=90, amount>=90, duplicates/extra zero, open/won/lost totals exact"
+ }
+}

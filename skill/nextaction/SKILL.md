@@ -48,14 +48,24 @@ the workspace root before applying anything.
    placeholder like "None" or "unknown".
 4. Never do arithmetic, date math, identity merging, or totals yourself.
    The engine owns those. You extract language, it decides state.
-5. Relay engine output verbatim. Digest, queue, timeline, review, and
-   search markdown are presented exactly as returned: no summary, no
-   reformat, no dropped lines. After intake, reply with the apply
+5. Relay engine output verbatim, character for character, including
+   the `#` and `##` headers, bold markers, weighted line, and closing
+   line. Digest, queue, timeline, review, and search markdown are
+   presented exactly as returned: no summary, no reformat, no
+   dropped lines, no recomputed totals. Live barks 2026-12-22:
+   headers dropped on digest and timeline replies. After intake, reply with the apply
    result's `relay` line exactly, plus the one queued question if any.
    Nothing else. Short replies keep the session cheap and the record
    honest.
 
-## Intake: two tool calls
+## Intake: exactly three tool calls
+
+Live measure 2026-12-22: forwards took 9-10 model calls at about
+13k prompt tokens each because the agent read extra files and ran
+extra checks. Intake is prep, apply, confirm, then the relay line.
+Do not read REFERENCE.md, EXTRACTION.md, memory, or workspace
+notes on a plain forward, and do not run search, queue, or digest
+after applying. Extra calls are the latency and the bill.
 
 Forward or pasted customer message:
 

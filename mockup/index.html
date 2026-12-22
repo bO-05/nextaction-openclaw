@@ -342,12 +342,12 @@
         <p class="bubble me">Forwarded to NextAction ✓<span class="when">you · Tue 21:41</span></p>
         <div class="digest-card">
           <div class="dc-title">Morning list · Sun 08:00</div>
-          <p class="dc-needs">Needs you on 9 deals: 1 invoice overdue, 3 overdue, 2 due today, 1 stale, 1 with no due date, 1 in negotiation with nobody named to sign.</p>
-          <ol>
+          <p class="dc-needs" id="dcNeeds">Needs you on 9 deals: 1 invoice overdue, 3 overdue, 2 due today, 1 stale, 1 with no due date, 1 in negotiation with nobody named to sign.</p>
+          <ol id="dcList">
+            <li><strong>Chase payment</strong> — Tom Becker, $2,500 <span class="late">invoice due 18 Dec, your chase</span></li>
             <li><strong>Book demo call</strong> — Jonah Park, $6,800 <span class="late">3d overdue</span></li>
-            <li><strong>Send proposal</strong> — Maya Chen, $9,500 <span class="late">2d overdue</span></li>
           </ol>
-          <p class="dc-foot">Start with Jonah. A draft waits below; you approve it, you send it.</p>
+          <p class="dc-foot" id="dcFoot">Start with Tom. A draft waits below; you approve it, you send it.</p>
         </div>
       </div>
     </div>
@@ -940,6 +940,31 @@ function renderDigest(){
       ? "Needs you on " + nDeals + (nDeals === 1 ? " deal" : " deals") +
         (q ? " and 1 question" : "") + ": " + needs.join(", ") + "."
       : "Needs you: " + needs.join(", ") + ".";
+  /* Hero card is the five-second surface: render it from the same
+     live sections as the digest below, never hard-coded seed text.
+     A static card kept ordering "Start with Jonah" beside a digest
+     whose rank 1 was Tom's overdue invoice, and never moved after
+     Done/snooze/add. Top two actionable rows, digest order. */
+  var heroRows = [];
+  digestSections().forEach(function(sec){
+    if (!needWords[sec[0]]) return;
+    sec[1].forEach(function(d){
+      var act = sec[0] === "Invoices overdue, chase payment" ? "Chase payment"
+        : sec[0] === "Won, not invoiced yet" ? "Send invoice"
+        : d.next || (d.stage === "Won" ? "Decide the follow-through" : "Decide the next step");
+      heroRows.push({d:d, act:act, note:sec[2](d)});
+    });
+  });
+  $("dcNeeds").textContent = $("needsLine").textContent;
+  $("dcList").innerHTML = heroRows.slice(0,2).map(function(r){
+    return "<li><strong>" + esc(r.act) + "</strong> — " + esc(r.d.person) +
+      ", " + (r.d.amount === null ? "amount ?" : dealMoney(r.d)) +
+      ' <span class="late">' + esc(r.note) + "</span></li>";
+  }).join("");
+  $("dcFoot").textContent = heroRows.length
+    ? "Start with " + heroRows[0].d.person.split(" ")[0] +
+      ". A draft waits below; you approve it, you send it."
+    : "Nothing needs you. Drafts still wait for your approval; the agent never sends.";
   var clearWords = {
     "overdue":"Nothing is overdue", "due today":"Nothing is due today",
     "stale, no touch in 14+ days":"No deal has gone stale",

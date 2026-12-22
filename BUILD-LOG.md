@@ -1723,3 +1723,94 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   uncertain-answer undo. Mockup tests 12/12, suite 307/307 root
   and repo. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Lane C 2026-12-22 15:29 WIB: pro seller journey, HubSpot switch-in fixed
+- Timed journey (benchmark/journey-pro-seller.md, runner + 14-row
+  HubSpot CSV in benchmark/): import dry-run/real, 4 forwards incl
+  hedged amount and uncertain due date, answers, morning digest,
+  correct/reschedule/snooze/done, draft gate, backup/corrupt/
+  verify/restore/undo. 38 CLI calls, 34.6s machine under load.
+- Highest bark: HubSpot export dialect unread. Record ID and Next
+  Activity Date ignored, duplicate-title $4,200 deal skipped,
+  custom stages dropped whole, 8/14 rows, open USD $27,800 of
+  $85,800, digest false dated all-clear, Start here missed the
+  $18,500 overdue promise.
+- Fixed generally: Record ID identity, Next/Last Activity dates,
+  common custom stages, k/m amounts, undated-import digest honesty.
+  After: 12/14 rows, open USD $76,300, Start here Sarah $18,500.
+  Regression test added. Tests 308/308 root and repo, six engine
+  copies identical (scripts copies also caught up the 14:38 fix).
+  Spend $0, no push, stack in benchmark/lane-c-manifest.md.
+  Q2 PARTIAL unchanged, Q8 PASS strengthened, Q9 PASS unchanged,
+  Q10 PARTIAL strengthened. Q5 PARTIAL channel owner-gated.
+
+## Lane A 2026-12-22 15:28 WIB: fresh profile, routing 3/3, wizard owner-step fix
+- Fresh profile wizard 128.68s, engine ready, 4 owner steps.
+  Live profile 3 fresh sessions routing 3/3, confirm 8 facts
+  each, forwards 26-37s at 9-10 calls/~117k prompt tokens,
+  timeline 7.5s, cron digest produced, delivery not-delivered
+  channel required. Spend about $0.0754/$0.08 cap. Digest
+  wall time polluted by my proxy restart, stated in notes.
+- Fixed top bark: wizard owner steps dropped --profile and
+  store default pointed at cwd, not workspace root. Exact
+  commands now printed, regression tests, dogfood clean.
+  SKILL intake exactly three tool calls. Tests wizard 11/11,
+  wizard+proxy 15/15. Q2/Q3/Q5/Q13 PARTIAL unchanged.
+  Q5 channel owner-gated, never faked. No push, stacked.
+
+## Lane B 2026-12-22: adversarial unseen fixture 2, no tidy summaries
+- New fixture-unseen2 (46 messages, 11 deals, surname collision plus
+  ambiguous surname note, multi-party colleague senders, revised and
+  conditional/hedged amounts, chatter, injection, lost, paid-in-full,
+  relative/ambiguous dates, no-amount discovery), ground truth
+  hash-sealed in SEAL.md before extraction, perfect-input core 1.0.
+- Before fixes, 3 fresh repeats: core 75.00% amount 81.82% gate fail
+  all, duplicates 1, extra deals/contacts 0, questions 5/5/4, open
+  $130,100 vs $129,350 expected, legacy replay 0. Qualified never
+  emitted, counter read as proposal, relative dates and their steps
+  omitted, no-amount discovery stored no deal, revised amount queued
+  at confidence 0.8 leaving stale total, one invented email.
+  Injection never stored; conditional amounts queued, base intact.
+- General prompt fixes only (stage definitions, owner-step-only
+  next_action, relative-day arithmetic, no-amount discovery deal,
+  colleague sender is the person, ambiguous surname as written,
+  literal-only email, forwarded instruction person-only); prompt
+  6,080 to 7,526 bytes, growth stated as dilution risk in BENCHMARK.
+  Fix-1 repeats core 90.91/90.91/88.64 gate pass/pass/fail; final
+  prompt repeats unseen2b7/b8 core 90.91% amount 100% gate pass
+  both under totals-exact formula, duplicates/extra 0, questions 3,
+  totals exact open $129,350 won $12,600 lost $5,900, legacy 0.
+- Remaining plain: all final core misses are stage got discovery
+  (qualified/proposal never emitted for 4 deals), colleague IT
+  sender still substituted, ambiguous surname still guessed
+  person-only. Engine not edited (Lane C claim inside window);
+  patch specs in benchmark/lane-b-manifest.md. Spend $0.144968 of
+  $0.15 cap. Tests 310/310 root discovery. No push, stack locally.
+  Q6 PASS unchanged, evidence strengthened, stage flip distance is
+  the engine regression guard; Q7 PASS unchanged, injection and
+  conditional-queue behaviour strengthened. Q5 PARTIAL channel
+  owner-gated, never faked.
+
+## Loop 2026-12-22 15:38 WIB: hero morning list renders live, not seed text
+- Five-second bark: hero card was hard-coded seed copy ordering
+  "Start with Jonah" while the digest below ranked Tom Becker's
+  overdue $2,500 invoice first, and it never moved after Done,
+  snooze, or adding a deal beside live totals/digest. A pro
+  catches that contradiction in the demo path.
+- Fixed: hero needs line, top-two rows, and Start-with foot render
+  from the same digestSections() state as the digest (digest
+  order, invoice chase first), empty state honest. Static pre-JS
+  fallback corrected to Tom/Jonah. Mockup tests 12/12 root+repo,
+  full suite 310/310 root, JS syntax checked, copies identical.
+  Spend $0/$0.05. No push: coordinator batch stack owns push.
+  Q13 PARTIAL strengthened, grade unchanged. Q5 PARTIAL channel.
+
+## 2026-12-22 15:48 WIB big-lane engine guards + coordinator batch
+Lane B unseen2 standing gaps closed engine-side: stage inference
+from checked words (proposal/quote, contract/terms, authority+
+budget+timeline), invented-email queue for new identities,
+plain revised amount at confidence >=0.8 stores, conditional
+still queues. Replay unseen2b7/b8 core 90.91 -> 100, stage 100,
+gate pass, totals exact, q3, dup/extra 0. Replay, not fresh
+extraction; fresh repeat owed. Tests 314/314 root+repo, engine
+280, scorer 10/10. Spend $0/$0.05. Batch push A/B/C/Q13+this next.
