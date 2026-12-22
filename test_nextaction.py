@@ -3251,6 +3251,60 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(t["collected"], 3000)
         self.assertEqual(t["outstanding"], 6000)
 
+    def test_one_payment_covering_two_invoices(self):
+        # Pro bark 2026-12-23: one $9,000 transfer paying Website
+        # $6,000 + Branding $3,000. The which-deal question offered
+        # one deal only; answering Website inflated it to $9,000,
+        # won read $12,000, Branding stayed outstanding.
+        s = Store()
+        for i, (title, amt) in enumerate(
+                [("Website", 6000), ("Branding", 3000)]):
+            s.apply_event({"source_msg_id": f"b{i}",
+                           "person": "Maya Chen",
+                           "company": "Northwind",
+                           "deal_title": title, "amount": amt,
+                           "stage": "won",
+                           "payment_status": "invoiced"},
+                          today="2026-12-21")
+        r = s.apply_event({"source_msg_id": "b9",
+                           "person": "Maya Chen", "amount": 9000,
+                           "payment_status": "paid"},
+                          today="2026-12-21")
+        self.assertEqual(r["queued"], ["deal_ambiguous"])
+        self.assertIn("exactly covers both unpaid deals",
+                      r["queued_question"])
+        self.assertIn("Reply both", r["queued_question"])
+        # Naming one deal must not inflate it to the transfer.
+        bad = s.answer(deal_id="d001", today="2026-12-21")
+        self.assertFalse(bad["ok"], bad)
+        self.assertIn("--all-deals", bad["error"])
+        self.assertEqual(len(s.data["questions"]), 1)
+        self.assertEqual(s.totals()["won"], 9000)
+        # Both: each paid at its own amount, totals exact.
+        r = s.answer(all_deals=True, today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(
+            [(d["title"], d["amount"], d["payment_status"])
+             for d in s.data["deals"]],
+            [("Website", 6000, "paid"),
+             ("Branding", 3000, "paid")])
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"]), (9000, 9000, 0))
+        self.assertEqual(s.data["questions"], [])
+        # One undo reverses the whole answer, question back.
+        s.undo()
+        self.assertEqual([d["payment_status"]
+                          for d in s.data["deals"]],
+                         ["invoiced", "invoiced"])
+        self.assertEqual(len(s.data["questions"]), 1)
+        # A genuinely raised total still lands when the owner
+        # names the new amount explicitly.
+        r = s.answer(deal_id="d001", amount=9000,
+                     today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 9000)
+
 
 class HumanSurfaceTests(unittest.TestCase):
     def test_digest_question_plain_words_one_money_format(self):

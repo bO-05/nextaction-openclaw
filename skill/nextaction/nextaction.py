@@ -398,10 +398,42 @@ def _which_deal_question(name, deals, ev):
         what = f"the update ({ev['next_action']})"
     else:
         what = "this update"
+    covers = _payment_covers_all(deals, ev)
+    if covers:
+        both = "both" if len(covers) == 2 else "all of them"
+        return (f"Which deal for {name} is {what} about: "
+                + "; ".join(_deal_label(d) for d in deals)
+                + f"? That amount exactly covers {both} unpaid "
+                  f"deals together. Reply {both} to mark every "
+                  "one paid at its own amount, or reply with one "
+                  "deal name or its id; nothing is stored yet.")
     return (f"Which deal for {name} is {what} about: "
             + "; ".join(_deal_label(d) for d in deals)
             + "? Reply with the deal name or its id and I will "
               "store it; nothing is stored yet.")
+
+
+def _payment_covers_all(deals, ev):
+    """Unpaid deals a held payment exactly covers together, or
+    None. One transfer paying two invoices is everyday seller
+    life; forcing it onto one deal inflated that deal to the
+    transfer total and left the other invoice outstanding, so
+    won and outstanding both lied (2026-12-23 bark)."""
+    if ev.get("payment_status") != "paid" \
+            or ev.get("amount") is None:
+        return None
+    cur = ev.get("currency") or "USD"
+    unpaid = [d for d in deals
+              if d.get("payment_status") != "paid"
+              and d.get("amount") is not None
+              and float(d["amount"]) > 0
+              and (d.get("currency") or "USD") == cur]
+    if len(unpaid) < 2:
+        return None
+    if abs(sum(float(d["amount"]) for d in unpaid)
+           - float(ev["amount"])) > 0.005:
+        return None
+    return unpaid
 
 
 def _has_cjk(s):
@@ -4744,7 +4776,8 @@ class Store:
                close_date=None, champion=None,
                economic_buyer=None,
                stage=None, next_action=None, today=None,
-               person_id=None, new_person=False, new_deal=False):
+               person_id=None, new_person=False, new_deal=False,
+               all_deals=False):
         """Owner answers a waiting question in plain words, no
         hand-crafted apply JSON with a remembered source id.
         --yes confirms the held values exactly as the question
@@ -4757,13 +4790,14 @@ class Store:
             question, yes, dismiss, name, company, email, deal_id,
             deal_title, amount, due_date, stage, next_action, today,
             close_date, champion, economic_buyer,
-            person_id, new_person, new_deal))
+            person_id, new_person, new_deal, all_deals))
 
     def _answer(self, question, yes, dismiss, name, company, email,
                 deal_id, deal_title, amount, due_date, stage,
                 next_action, today, close_date=None,
                 champion=None, economic_buyer=None,
-                person_id=None, new_person=False, new_deal=False):
+                person_id=None, new_person=False, new_deal=False,
+                all_deals=False):
         today = parse_date(today) if today else owner_today()
         questions = self.data["questions"]
         if not questions:
@@ -4884,7 +4918,7 @@ class Store:
         undo_before = len(self.data.get("undo_stack") or [])
         result = self._answer_inner(
             q, number, yes, dismiss, overrides, today,
-            person_id, new_person, deal_id, new_deal)
+            person_id, new_person, deal_id, new_deal, all_deals)
         if not result.get("ok"):
             self.data = backup
             if self.path:
@@ -4901,7 +4935,8 @@ class Store:
 
     def _answer_inner(self, q, number, yes, dismiss, overrides,
                       today, person_id=None, new_person=False,
-                      deal_id=None, new_deal=False):
+                      deal_id=None, new_deal=False,
+                      all_deals=False):
         fields = list(q.get("fields") or [])
         if dismiss:
             self._snapshot("dismiss question", today)
@@ -4911,6 +4946,92 @@ class Store:
                     "note": "question dismissed and nothing held "
                             "behind it was stored; undo brings "
                             "the question back"}
+        if all_deals:
+            if yes or overrides or person_id or new_person \
+                    or deal_id or new_deal:
+                return {"ok": False, "error":
+                        "all deals means the held payment covers "
+                        "every unpaid deal together; it cannot "
+                        "combine with --yes, a corrected value, "
+                        "or naming one deal. Nothing was changed"}
+            held = q.get("event") or {}
+            person = self.person(q["person_id"]) \
+                if q.get("person_id") else None
+            mine = [d for d in self.data["deals"]
+                    if person and d["person_id"] == person["id"]]
+            covers = _payment_covers_all(mine, held) \
+                if "deal_title" in fields else None
+            if not covers:
+                return {"ok": False, "error":
+                        "this question does not hold a payment "
+                        "that exactly covers every unpaid deal "
+                        "together, so all deals cannot answer "
+                        "it; nothing was changed. Still "
+                        "waiting: " + q["question"]}
+            for deal in covers:
+                ev = dict(held)
+                ev["amount"] = deal["amount"]
+                ev["source_msg_id"] = q["source_msg_id"]
+                ev.pop("uncertain_fields", None)
+                ev.pop("confidence", None)
+                ev["owner_confirmed"] = True
+                ev["correction"] = True
+                result = self._apply_event(
+                    ev, today, owner_channel=True,
+                    forced_person_id=person["id"],
+                    forced_deal_id=deal["id"])
+                if not result.get("ok") or result.get("queued"):
+                    return {"ok": False, "error":
+                            "that answer still does not settle "
+                            "it, so nothing new was stored. "
+                            "Still waiting: " + q["question"]}
+            if q in self.data["questions"]:
+                self.data["questions"].remove(q)
+            self.save()
+            return {"ok": True, "person": person["name"],
+                    "applied": ["payment_status"],
+                    "note": f"payment stored across all "
+                            f"{len(covers)} unpaid deals for "
+                            f"{person['name']}, each at its own "
+                            "amount, sourced to the original "
+                            "message; one undo reverses the "
+                            "whole answer"}
+        if deal_id and "deal_title" in fields \
+                and "amount" not in overrides:
+            # Naming one deal for a payment bigger than that deal
+            # silently inflated it to the transfer total. The
+            # owner may mean exactly that (a raised total paid
+            # in full), but then they confirm the new amount
+            # explicitly; the question never named it.
+            held = q.get("event") or {}
+            chosen, err = self._deal_or_error(deal_id)
+            if not err and held.get("payment_status") == "paid" \
+                    and held.get("amount") is not None \
+                    and chosen.get("amount") is not None \
+                    and float(held["amount"]) \
+                    > float(chosen["amount"]) + 0.005:
+                cur = held.get("currency") or "USD"
+                person = self.person(q["person_id"]) \
+                    if q.get("person_id") else None
+                mine = [d for d in self.data["deals"]
+                        if person
+                        and d["person_id"] == person["id"]]
+                both = (" Reply both, or answer --all-deals, "
+                        "if it covers every unpaid deal "
+                        "together." if _payment_covers_all(
+                            mine, held) else "")
+                return {"ok": False, "error":
+                        f"that payment is "
+                        f"{_fmt_money(held['amount'], cur)} and "
+                        f"{_deal_label(chosen)} is smaller, so "
+                        "storing it on that one deal would "
+                        "raise the deal to the payment total "
+                        "and leave the rest outstanding." + both
+                        + " If the deal total really rose and "
+                        "was paid in full, answer with "
+                        "--deal-id and --amount naming the new "
+                        "total; otherwise --dismiss. Nothing "
+                        "was changed"}
         if new_deal:
             held_stage = (q.get("held_values") or {}).get("stage")
             if held_stage == "lost":
@@ -8171,6 +8292,11 @@ def main(argv=None):
                          "add-on still owed; open a separate "
                          "deal for the same contact and keep the "
                          "closed record whole")
+    an.add_argument("--all-deals", action="store_true",
+                    help="which-deal payment question: the held "
+                         "payment exactly covers every unpaid "
+                         "deal together; mark each paid at its "
+                         "own amount")
     an.add_argument("--today", default=None)
     tg = sub.add_parser("target", help="set or show the sales target the open pipeline must cover")
     tg.add_argument("--amount", default=None,
@@ -8412,7 +8538,7 @@ def main(argv=None):
                 economic_buyer=a.economic_buyer, stage=a.stage,
                 next_action=a.next_action, today=a.today,
                 person_id=a.person_id, new_person=a.new_person,
-                new_deal=a.new_deal)
+                new_deal=a.new_deal, all_deals=a.all_deals)
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "target":

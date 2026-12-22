@@ -746,3 +746,9 @@ unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Which-deal
 question now names the held update and each candidate's stage,
 amount, payment state, and id (was bare titles beside an unnamed
 $3,000 payment). Tests 368/368 root, spend $0.
+2026-12-23 03:08 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. One payment
+exactly covering two invoices now offers both and lands each
+paid at its own amount; naming one smaller deal refuses instead
+of inflating it to the transfer total. Tests 369/369 root,
+spend $0.

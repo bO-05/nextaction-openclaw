@@ -2506,3 +2506,26 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 03:08 WIB one payment covers two invoices (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey. Bark reproduced via fresh CLI store:
+  Website $6,000 and Branding $3,000 both won/invoiced, one $9,000
+  transfer paying both queued a which-deal question offering one
+  deal only; answering Website inflated it to $9,000, won read
+  $12,000, Branding stayed outstanding.
+- Fix: when a held payment exactly covers every unpaid deal of
+  that contact together, the question says so and offers reply
+  both/all; answer --all-deals marks each paid at its own amount,
+  sourced to the original message, one undo reverses all. Naming
+  one smaller deal for a bigger payment now refuses with the
+  consequence named; a genuinely raised total still lands when
+  the owner names --amount explicitly. SKILL mapping added.
+- Dogfooded exact path in fresh CLI store: question offers both,
+  --all-deals lands won $9,000 collected $9,000 outstanding $0,
+  digest clear. Tests 369/369 root, six engine copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live. Next bark noted: numeric part-payment
+  ($2,000 paid on $6,000 invoiced, no deposit wording) still
+  reads collected in full before its question is answered.
