@@ -26,7 +26,25 @@
 # self-tests through the installed skill, and prints the exact
 # owner steps remaining. See wizard.py --help.
 set -euo pipefail
+# Remember where the owner ran this from: printed next commands and
+# an explicit relative --store must work from that folder, not only
+# from the repo root this script cds into.
+CALLER_DIR="$PWD"
 cd "$(dirname "$0")"
+SCRIPT_DIR="$PWD"
+if [ "$CALLER_DIR" = "$SCRIPT_DIR" ]; then
+  SKILL_PATH="./skill/nextaction"
+  SKILL_SHOWN="./skill/nextaction"
+  WIZARD_CMD="python3 wizard.py"
+  SETUP_CMD="bash setup.sh"
+  ENGINE_SHOWN="skill/nextaction/scripts/nextaction.py"
+else
+  SKILL_PATH="$SCRIPT_DIR/skill/nextaction"
+  SKILL_SHOWN="$(printf '%q' "$SCRIPT_DIR/skill/nextaction")"
+  WIZARD_CMD="python3 $(printf '%q' "$SCRIPT_DIR/wizard.py")"
+  SETUP_CMD="bash $(printf '%q' "$SCRIPT_DIR/setup.sh")"
+  ENGINE_SHOWN="$(printf '%q' "$SCRIPT_DIR/skill/nextaction/scripts/nextaction.py")"
+fi
 # Restore the executable bit when the file arrived without it
 # (some download and push routes drop file modes), so a later
 # ./setup.sh works too. Never fatal.
@@ -41,6 +59,7 @@ if [ "${1:-}" = "--wizard" ]; then
   exec python3 "$(dirname "$0")/wizard.py" "$@"
 fi
 STORE="nextaction-store.json"
+STORE_GIVEN=0
 SKIP_OPENCLAW=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -50,12 +69,28 @@ while [ $# -gt 0 ]; do
         echo "  bash setup.sh --store nextaction-store.json"
         exit 2
       fi
-      STORE="$2"; shift 2 ;;
+      STORE="$2"; STORE_GIVEN=1; shift 2 ;;
     --skip-openclaw) SKIP_OPENCLAW=1; shift ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (try --help)"; exit 2 ;;
   esac
 done
+# An explicit relative --store is relative to the folder the owner
+# ran setup from; the default store stays beside this script.
+if [ "$STORE_GIVEN" = "1" ]; then
+  case "$STORE" in
+    /*) ;;
+    *) STORE="$CALLER_DIR/$STORE" ;;
+  esac
+fi
+if [ "$CALLER_DIR" = "$SCRIPT_DIR" ]; then
+  STORE_SHOWN="$STORE"
+else
+  case "$STORE" in
+    /*) STORE_SHOWN="$(printf '%q' "$STORE")" ;;
+    *) STORE_SHOWN="$(printf '%q' "$SCRIPT_DIR/$STORE")" ;;
+  esac
+fi
 
 echo "NextAction setup"
 echo "================"
@@ -74,28 +109,28 @@ if [ "$SKIP_OPENCLAW" = "1" ]; then
   echo "2. Skipping OpenClaw skill install (--skip-openclaw)."
 elif command -v openclaw >/dev/null 2>&1; then
   echo "2. Installing the skill into OpenClaw..."
-  if openclaw skills install ./skill/nextaction; then
+  if openclaw skills install $SKILL_PATH; then
     LIVE_STATE="skill-installed"
     echo "   Skill installed. Keep the Gateway alive as a service:"
     echo "     openclaw gateway install   (once; restart: openclaw gateway restart)"
   else
     echo "   Skill install did not complete. The usual cause is an"
     echo "   unconfigured Gateway. Configure the Gateway, then run:"
-    echo "     openclaw skills install ./skill/nextaction"
+    echo "     openclaw skills install $SKILL_SHOWN"
   fi
 else
   echo "2. OpenClaw CLI not found on PATH, so the skill is not installed yet."
   echo "   Install OpenClaw and configure its Gateway, model provider, and"
   echo "   channel (your accounts, your keys), then run exactly:"
-  echo "     openclaw skills install ./skill/nextaction"
+  echo "     openclaw skills install $SKILL_SHOWN"
   echo "   The engine setup below still runs, so the store is ready."
 fi
 
-echo "3. Store file: $STORE"
+echo "3. Store file: $STORE_SHOWN"
 if [ -d "$STORE" ]; then
   echo "   That path is a folder, not a file. Nothing was changed."
   echo "   Rerun with a file path, for example:"
-  echo "     bash setup.sh --store nextaction-store.json"
+  echo "     $SETUP_CMD --store nextaction-store.json"
   exit 1
 fi
 STORE_DIR="$(dirname "$STORE")"
@@ -105,7 +140,7 @@ if [ ! -d "$STORE_DIR" ]; then
   else
     echo "   Could not create the folder $STORE_DIR."
     echo "   Nothing was changed. Pick a folder you can write to:"
-    echo "     bash setup.sh --store nextaction-store.json"
+    echo "     $SETUP_CMD --store nextaction-store.json"
     exit 1
   fi
 fi
@@ -143,7 +178,7 @@ except OSError as exc:
 PYEOF
   then
     echo "   Nothing was changed. Pick a file path you can write to:"
-    echo "     bash setup.sh --store nextaction-store.json"
+    echo "     $SETUP_CMD --store nextaction-store.json"
     exit 1
   fi
   verify_store
@@ -173,7 +208,7 @@ echo "   The Gateway must stay running for cron to fire. One command"
  echo "   Restart after config changes: openclaw gateway restart"
  echo "   Confirm the first digest actually arrives in your chat."
 echo
-echo "Routing: run python3 wizard.py once; it writes the NextAction"
+echo "Routing: run $WIZARD_CMD once; it writes the NextAction"
 echo "routing block into your OpenClaw workspace AGENTS.md (idempotent,"
 echo "with a backup), so fresh sessions read the skill instead of"
 echo "generic task or memory tools."
@@ -185,15 +220,15 @@ echo "  openclaw channels add --channel telegram"
 echo "and approve your own pairing. No shared NextAction bot or account."
 echo
 if [ "$LIVE_STATE" = "skill-installed" ]; then
-  echo "Engine ready and skill installed. Run python3 wizard.py to"
+  echo "Engine ready and skill installed. Run $WIZARD_CMD to"
   echo "check Gateway, model, channel, and cron before forwarding"
   echo "your first message; it names any owner step left."
 else
   echo "Engine store ready; live chat is not ready yet, so there is"
   echo "nowhere to forward a message to. Install OpenClaw, configure"
   echo "Gateway, model provider, and channel, then rerun:"
-  echo "  bash setup.sh"
-  echo "  python3 wizard.py"
+  echo "  $SETUP_CMD"
+  echo "  $WIZARD_CMD"
 fi
 echo "Backup any time with:"
-echo "  python3 $ENGINE --store $STORE backup"
+echo "  python3 $ENGINE_SHOWN --store $STORE_SHOWN backup"

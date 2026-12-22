@@ -791,3 +791,11 @@ disaster restore (corrupt or missing store) no longer walks into
 the backup's own undo history and wipes recovered deals; undo
 starts empty there, normal restore undo unchanged. Tests 375/375
 root+repo, engine 332, spend $0.
+2026-12-23 06:28 WIB: Q2/Q3 PARTIAL strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. First-run
+commands now work from any folder: demo copy-paste/reset/remove
+lines name the sample store by absolute path outside the repo,
+setup resolves an explicit relative --store against the caller's
+folder and prints absolute next commands there (was silent cd to
+repo, store in the wrong folder, printed commands failing from
+the caller). Tests 376/376 root+repo, spend $0.

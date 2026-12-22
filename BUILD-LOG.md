@@ -2674,3 +2674,32 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   home disk. Spend $0/$0.05. Q10/Q12/Q2 strengthened, grades
   unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live.
+
+## 2026-12-23 06:28 WIB first-run commands work from any folder (big lane Q2/Q3)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units and
+  the money-correction lane had repeated overnight, so big-lane
+  noob first-run journey: fresh repo copy, README commands run
+  verbatim from a different folder than the repo. Bark reproduced:
+  demo printed a bare relative sample-store path, so its
+  copy-paste, reset, and remove lines acted on a different file
+  after any cd (remove said nothing to remove, sample left
+  behind); setup silently cd'd into the repo, put an explicit
+  relative --store there instead of the caller's folder, printed
+  the store as a bare name, and printed rerun, wizard, skill
+  install, and backup commands that only worked from the repo
+  root.
+- Fix at both doors: demo names the sample store by absolute path
+  in every printed line when run outside the repo (short relative
+  lines unchanged inside it); setup remembers the caller folder,
+  resolves an explicit relative --store against it (default store
+  stays beside the script), and prints absolute store, skill,
+  wizard, rerun, and backup paths when run from elsewhere, quoted
+  for spaces. In-repo output unchanged.
+- Dogfooded fresh copy from another folder end to end: demo
+  lines name the absolute sample, printed remove deletes exactly
+  it from a third folder, setup --store mystore.json creates it
+  in the caller's folder and prints working absolute next
+  commands. Tests 376/376 root and repo, engine 332 unchanged.
+  Spend $0/$0.05. Q2/Q3 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

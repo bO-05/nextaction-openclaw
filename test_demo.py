@@ -211,6 +211,56 @@ class DemoTest(unittest.TestCase):
         self.assertTrue(os.path.exists(nested))
         self.assertNotIn("Traceback", proc.stdout + proc.stderr)
 
+    def test_first_run_commands_work_from_another_folder(self):
+        # Bark 2026-12-23: demo run from another folder printed a
+        # bare relative sample-store path, so its copy-paste and
+        # remove lines acted on a different file after a cd; setup
+        # silently cd'd to the repo, put an explicit relative
+        # --store there instead of the caller's folder, and printed
+        # rerun/wizard/backup commands that failed from the caller.
+        here = os.path.dirname(os.path.abspath(__file__))
+        work = tempfile.mkdtemp()
+        elsewhere = tempfile.mkdtemp()
+        shutil.copy(os.path.join(here, "setup.sh"),
+                    os.path.join(work, "setup.sh"))
+        shutil.copy(os.path.join(here, "demo.py"),
+                    os.path.join(work, "demo.py"))
+        engine_dir = os.path.join(work, "skill", "nextaction",
+                                  "scripts")
+        os.makedirs(engine_dir)
+        for name in ("nextaction.py",):
+            shutil.copy(os.path.join(here, "skill", "nextaction",
+                                     "scripts", name),
+                        os.path.join(engine_dir, name))
+        shutil.copy(os.path.join(here, "nextaction.py"),
+                    os.path.join(work, "nextaction.py"))
+
+        proc = subprocess.run(
+            ["python3", os.path.join(work, "demo.py")],
+            cwd=elsewhere, capture_output=True, text=True,
+            timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        sample = os.path.join(elsewhere, "nextaction-demo-store.json")
+        self.assertTrue(os.path.exists(sample))
+        remove_line = next(l for l in proc.stdout.splitlines()
+                           if "Remove it:" in l)
+        self.assertIn(f"--store {sample}", remove_line)
+
+        proc = subprocess.run(
+            ["bash", os.path.join(work, "setup.sh"),
+             "--skip-openclaw", "--store", "mystore.json"],
+            cwd=elsewhere, capture_output=True, text=True,
+            timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(os.path.exists(
+            os.path.join(elsewhere, "mystore.json")))
+        self.assertFalse(os.path.exists(
+            os.path.join(work, "mystore.json")))
+        self.assertIn(os.path.join(elsewhere, "mystore.json"),
+                      proc.stdout)
+        self.assertIn(os.path.join(work, "wizard.py"), proc.stdout)
+        self.assertIn(os.path.join(work, "setup.sh"), proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

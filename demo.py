@@ -177,9 +177,15 @@ def main(argv=None):
 
     if exists and not args.reset:
         store = Store(args.store)
-        hint = "python3 demo.py --reset"
-        if args.store != DEFAULT_STORE:
-            hint += f" --store {shlex.quote(args.store)}"
+        if os.path.abspath(os.getcwd()) == HERE:
+            hint = "python3 demo.py --reset"
+            if args.store != DEFAULT_STORE:
+                hint += f" --store {shlex.quote(args.store)}"
+        else:
+            hint = ("python3 "
+                    + shlex.quote(os.path.join(HERE, "demo.py"))
+                    + " --reset --store "
+                    + shlex.quote(os.path.abspath(args.store)))
         print("Sample pipeline already here. Showing it as you "
               f"left it. Rebuild fresh any time with: {hint}")
     else:
@@ -197,7 +203,14 @@ def main(argv=None):
         engine = os.path.join(HERE, "skill/nextaction/scripts/nextaction.py")
         demo_cmd = ["python3", os.path.join(HERE, "demo.py")]
         setup_cmd = os.path.join(HERE, "setup.sh")
-    q_engine, q_store = shlex.quote(engine), shlex.quote(args.store)
+    # The sample store path is relative to where demo.py was run,
+    # so from any other folder the printed lines must name it by
+    # absolute path or they read, rebuild, or delete a different
+    # file than the sample just shown.
+    shown_store = (args.store
+                   if os.path.abspath(os.getcwd()) == HERE
+                   else os.path.abspath(args.store))
+    q_engine, q_store = shlex.quote(engine), shlex.quote(shown_store)
     print("Try next, copy and paste:")
     print(f"  python3 {q_engine} --store {q_store} "
           "search --format md -- 'maya'")
@@ -214,7 +227,7 @@ def main(argv=None):
     # Reset/remove must name the same store the sample lives in:
     # without --store they would rebuild or delete the default
     # sample and leave a custom-named one behind, untouched.
-    store_arg = ("" if args.store == DEFAULT_STORE
+    store_arg = ("" if shown_store == DEFAULT_STORE
                  else f" --store {q_store}")
     print(f"Start over:  {q_demo} --reset{store_arg}")
     print(f"Remove it:   {q_demo} --remove{store_arg}")
