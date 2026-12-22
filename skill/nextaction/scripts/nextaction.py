@@ -4763,10 +4763,72 @@ class Store:
                     f"that deal already says "
                     f"{_fmt_money(new_amount, deal.get('currency'))}; "
                     f"nothing was changed"}
+        # Money already received bounds the correction. A part
+        # payment is cash in hand: correcting the total below it
+        # would hide an overpayment (collected silently capped,
+        # digest still chasing the customer), and correcting to
+        # exactly it left the deal invoiced and chased though
+        # settled. Paid in full is different: amount_paid mirrors
+        # the total, so a downward typo fix moves both, while an
+        # upward fix must not invent collected money.
+        cur0 = deal.get("currency") or "USD"
+        paid_recorded = float(deal.get("amount_paid") or 0.0)
+        paid_full = deal.get("payment_status") == "paid" and \
+            old_amount is not None and \
+            paid_recorded >= float(old_amount) - 0.005
+        if paid_recorded > 0 and not paid_full and \
+                new_amount < paid_recorded - 0.005:
+            return {"ok": False, "error":
+                    f"{_fmt_money(paid_recorded, cur0)} is already "
+                    f"recorded as paid on this deal, so correcting "
+                    f"the total to {_fmt_money(new_amount, cur0)} "
+                    f"would hide "
+                    f"{_fmt_money(paid_recorded - new_amount, cur0)} "
+                    f"the customer overpaid; nothing was changed. "
+                    f"If the total really is "
+                    f"{_fmt_money(new_amount, cur0)}, that "
+                    f"{_fmt_money(paid_recorded - new_amount, cur0)} "
+                    f"is a refund or credit owed back, not a "
+                    f"correction; correct to at least "
+                    f"{_fmt_money(paid_recorded, cur0)}, or undo "
+                    f"the part payment first if it was recorded "
+                    f"by mistake"}
         person = self.person(deal["person_id"])
         self._snapshot(f"correct {person['name']}", today)
         src = f"owner:correct:{today.isoformat()}"
         deal["amount"] = new_amount
+        settle_note = ""
+        if paid_full and new_amount < float(old_amount):
+            deal["amount_paid"] = new_amount
+            settle_note = ("; it stays paid in full at the "
+                           "corrected amount")
+        elif paid_recorded > 0 and \
+                abs(new_amount - paid_recorded) <= 0.005:
+            deal["payment_status"] = "paid"
+            deal["invoice_due_date"] = None
+            if (deal.get("next_action") or "").lower() \
+                    .startswith("collect"):
+                deal["next_action"] = None
+                deal["due_date"] = None
+            settle_note = (f"; the "
+                           f"{_fmt_money(paid_recorded, cur0)} "
+                           f"already paid settles it in full, so "
+                           f"the chase is cleared")
+        elif paid_recorded > 0 and new_amount > paid_recorded:
+            balance = new_amount - paid_recorded
+            if paid_full:
+                # The extra was never invoiced or collected.
+                deal["payment_status"] = "uninvoiced"
+            if not deal.get("next_action") or \
+                    (deal.get("next_action") or "").lower() \
+                    .startswith("collect"):
+                deal["next_action"] = (
+                    f"Collect {_fmt_money(balance, cur0)} balance")
+            settle_note = (f"; "
+                           f"{_fmt_money(paid_recorded, cur0)} is "
+                           f"already paid, so "
+                           f"{_fmt_money(balance, cur0)} stays owed "
+                           f"and on the chase list")
         deal.setdefault("amount_history", []).append(
             {"amount": new_amount, "source_msg_id": src,
              "on": today.isoformat()})
@@ -4781,8 +4843,8 @@ class Store:
                if old_amount is not None else "not set")
         note = (f"{person['name']} amount corrected from {was} "
                 f"to {_fmt_money(new_amount, cur)}; totals now "
-                f"count the corrected amount, undo brings the "
-                f"old one back")
+                f"count the corrected amount{settle_note}, undo "
+                f"brings the old one back")
         return {"ok": True, "deal_id": deal_id,
                 "person": person["name"], "amount": new_amount,
                 "was_amount": old_amount, "note": note}
@@ -7678,6 +7740,11 @@ class Store:
                 "next_action": raw.get("next_action") or None,
                 "due_date": due_date, "close_date": close_date,
                 "payment_status": payment_status,
+                # Derived uninvoiced (won, no payment column) is a
+                # fill for new deals, never a sync overwrite of a
+                # stated invoiced/paid state on file.
+                "payment_status_stated": bool(
+                    payment_word or invoice_due_date),
                 "amount_paid": amount_paid,
                 "invoice_due_date": invoice_due_date,
                 "champion": raw.get("champion") or None,
@@ -8076,7 +8143,23 @@ class Store:
                 filled.append("currency")
         elif row["amount"] is not None and \
                 deal["amount"] != row["amount"]:
-            if update:
+            paid_on_file = float(deal.get("amount_paid") or 0.0)
+            paid_full_file = deal.get("payment_status") == "paid" \
+                and paid_on_file >= float(deal["amount"]) - 0.005
+            if update and paid_on_file > 0 and \
+                    not paid_full_file and \
+                    row["amount"] < paid_on_file - 0.005:
+                # Cash already recorded as paid bounds the total
+                # here too: a sync row below it would hide an
+                # overpayment and keep chasing the customer.
+                conflicts.append(
+                    f"the file amount {_fmt_num(row['amount'])} "
+                    f"is below the {_fmt_num(paid_on_file)} "
+                    f"already recorded as paid, so the amount on "
+                    f"file ({_fmt_num(deal['amount'])}) stays; "
+                    f"the difference would be a refund or credit "
+                    f"owed, not a sync update")
+            elif update:
                 old = deal["amount"]
                 deal["amount"] = row["amount"]
                 deal["amount_history"].append(
@@ -8086,6 +8169,38 @@ class Store:
                                       "source_msg_id": src})
                 updated.append(
                     f"amount {_fmt_num(old)} to {_fmt_num(row['amount'])}")
+                paid_now = float(deal.get("amount_paid") or 0.0)
+                if paid_now > 0 and \
+                        deal.get("payment_status") == "paid" and \
+                        paid_now >= float(old) - 0.005 and \
+                        row["amount"] < float(old):
+                    deal["amount_paid"] = row["amount"]
+                elif paid_now > 0 and \
+                        abs(row["amount"] - paid_now) <= 0.005 and \
+                        deal.get("payment_status") != "paid":
+                    deal["payment_status"] = "paid"
+                    deal["invoice_due_date"] = None
+                    if (deal.get("next_action") or "").lower() \
+                            .startswith("collect"):
+                        deal["next_action"] = None
+                        deal["due_date"] = None
+                    updated.append(
+                        "payment status settled paid in full by "
+                        "the amount already paid; chase cleared")
+                elif paid_now > 0 and row["amount"] > paid_now:
+                    if deal.get("payment_status") == "paid":
+                        deal["payment_status"] = "uninvoiced"
+                        updated.append(
+                            "payment status 'paid' to 'uninvoiced' "
+                            "(corrected total above the amount "
+                            "already paid)")
+                    if not deal.get("next_action") or \
+                            (deal.get("next_action") or "").lower() \
+                            .startswith("collect"):
+                        deal["next_action"] = (
+                            "Collect "
+                            f"{_fmt_money(row['amount'] - paid_now, deal.get('currency', 'USD'))}"
+                            " balance")
                 if deal.get("currency", "USD") != row["currency"]:
                     set_field("currency", row["currency"])
             else:
@@ -8138,6 +8253,10 @@ class Store:
                              ("snoozed_until", "snoozed until"),
                              ("last_touched", "last activity date")):
             incoming = row.get(field)
+            if field == "payment_status" and \
+                    not row.get("payment_status_stated") and \
+                    deal.get(field):
+                continue
             if not incoming or field in cleared:
                 # A date the terminal-stage sync just cleared is
                 # the pre-close promise, not a fresh obligation;

@@ -3454,6 +3454,110 @@ class AnswerTests(unittest.TestCase):
                       "never the full amount", packet["relay"])
         self.assertIn("amount paid $2,000", packet["relay"])
 
+    def test_correct_total_reconciles_money_already_paid(self):
+        # Pro bark 2026-12-23: $4,000 part-paid on a $6,000
+        # invoiced deal, then the owner corrects the total.
+        # Below $4,000 silently capped collected and kept chasing
+        # the customer; exactly $4,000 stayed invoiced and chased
+        # though settled; $5,000 kept a stale "Collect $2,000".
+        # Paid in full corrected up invented collected money.
+        def part_paid():
+            s = Store()
+            s.apply_event({"source_msg_id": "w1",
+                           "person": "Maya Chen",
+                           "company": "Northwind",
+                           "deal_title": "Website", "amount": 6000,
+                           "stage": "won",
+                           "payment_status": "invoiced",
+                           "invoice_due_date": "2026-12-18"},
+                          today="2026-12-21")
+            text = "Transferred $4,000 today for the website"
+            s.apply_event(
+                {"source_msg_id": "p2", "person": "Maya Chen",
+                 "deal_title": "Website", "amount": 4000,
+                 "payment_status": "paid",
+                 "evidence": text, "source_text": text},
+                today="2026-12-21")
+            r = s.answer(part_payment=True, today="2026-12-21")
+            self.assertTrue(r["ok"], r)
+            return s
+
+        s = part_paid()
+        r = s.correct("d001", amount=3000, today="2026-12-22",
+                      confirm="d001")
+        self.assertFalse(r["ok"], r)
+        self.assertIn("hide $1,000 the customer overpaid",
+                      r["error"])
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["amount_paid"]),
+                         (6000, 4000))
+        # The sync door refuses the same break, naming it.
+        r = s.import_csv(
+            "person,title,stage,amount,currency\n"
+            "Maya Chen,Website,won,3000,USD\n",
+            today="2026-12-22", update=True)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["payment_status"]),
+                         (6000, "invoiced"))
+        self.assertIn("below the 4,000 already recorded as paid",
+                      str(r))
+
+        s = part_paid()
+        r = s.correct("d001", amount=4000, today="2026-12-22",
+                      confirm="d001")
+        self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["payment_status"],
+                          deal["next_action"],
+                          deal["invoice_due_date"]),
+                         ("paid", None, None))
+        self.assertNotIn("chase payment",
+                         s.digest_markdown("2026-12-23"))
+        s.undo()
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["payment_status"],
+                          deal["next_action"]),
+                         (6000, "invoiced", "Collect $2,000 balance"))
+
+        s = part_paid()
+        r = s.correct("d001", amount=5000, today="2026-12-22",
+                      confirm="d001")
+        self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["next_action"],
+                         "Collect $1,000 balance")
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (4000, 1000))
+
+        # Paid in full: down is a typo fix moving both numbers,
+        # up owes the extra instead of claiming it collected.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1", "person": "Maya Chen",
+                       "deal_title": "Website", "amount": 6000,
+                       "stage": "won", "payment_status": "paid"},
+                      today="2026-12-21")
+        r = s.correct("d001", amount=7000, today="2026-12-22",
+                      confirm="d001")
+        self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount_paid"],
+                          deal["payment_status"],
+                          deal["next_action"]),
+                         (6000, "uninvoiced",
+                          "Collect $1,000 balance"))
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (6000, 1000))
+        s.undo()
+        r = s.correct("d001", amount=5000, today="2026-12-22",
+                      confirm="d001")
+        self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["amount_paid"],
+                          deal["payment_status"]),
+                         (5000, 5000, "paid"))
+
 
 class HumanSurfaceTests(unittest.TestCase):
     def test_digest_question_plain_words_one_money_format(self):

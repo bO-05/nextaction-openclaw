@@ -776,3 +776,12 @@ chase surfaces quote the balance still owed with the split, the
 review headline collected/outstanding matches totals, and the
 draft packet guards against asking for the full amount. Tests
 373/373 root+repo, spend $0.
+
+2026-12-23 06:00 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Correcting a
+part-paid total now reconciles cash already received at both the
+correct and import-update doors: below the paid amount refused as
+a refund owed (was collected silently capped while digest chased
+the customer), exactly it settles and clears the chase, above it
+re-chases the exact balance; paid-in-full up no longer invents
+collected money. Tests 374/374 root+repo, spend $0.

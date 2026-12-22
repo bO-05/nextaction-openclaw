@@ -2621,3 +2621,31 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   330, six copies identical. Spend $0/$0.05. Q10/Q7 strengthened,
   grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live.
+
+## 2026-12-23 06:00 WIB correcting a part-paid total reconciles cash (big lane Q10/Q7)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey: $4,000 part-paid on a $6,000 invoiced
+  deal, then the owner corrects the total. Bark reproduced on a
+  fresh CLI store: correcting to $3,000 silently capped collected
+  at $3,000 (the extra $1,000 received vanished) while digest
+  still chased Maya for $3,000 plus a stale "Collect $2,000
+  balance"; correcting to exactly $4,000 stayed invoiced and
+  chased though settled; $5,000 kept the stale $2,000 chase over a
+  $1,000 balance. Paid in full corrected up invented collected
+  money. Import --update broke the same invariant and a sync row
+  with no payment column downgraded invoiced to uninvoiced.
+- Fix at both doors: a total below money already part-paid is
+  refused naming the overpayment as a refund or credit owed;
+  exactly the paid amount settles paid in full and clears the
+  chase; above it re-chases the exact balance. Paid-in-full down
+  stays a typo fix moving amount_paid with the total, up owes the
+  extra as uninvoiced instead of claiming it collected. Derived
+  uninvoiced on import fills new deals only, never overwrites a
+  stated invoiced/paid state. SKILL correct line updated, README
+  engine count 331 claim-gated by the existing test.
+- Dogfooded fresh CLI store end to end: part payment, refused
+  $3,000 correction, settling $4,000 correction, digest nothing
+  needs you, collected $4,000 outstanding $0. Tests 374/374 root
+  and repo, engine 331, six copies identical. Spend $0/$0.05.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
