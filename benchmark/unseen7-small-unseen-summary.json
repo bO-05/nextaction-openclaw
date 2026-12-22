@@ -1,0 +1,252 @@
+{
+ "model": "mistral-small-2603",
+ "batch_size": 1,
+ "roster_intake": true,
+ "roster_deal_context": true,
+ "prompt": "INTAKE-PROMPT.md current (evidence+source_text mandatory)",
+ "fixture": "fixture-unseen",
+ "messages": 46,
+ "messages_total": 46,
+ "events": 46,
+ "prompt_tokens": 99748,
+ "completion_tokens": 5062,
+ "seconds": 95.94,
+ "latency_s": {
+  "mean": 1.881,
+  "median": 1.864,
+  "p95": 2.16,
+  "max": 2.42
+ },
+ "list_price_usd_per_1m": [
+  0.15,
+  0.6
+ ],
+ "cost_usd_list_price": 0.017999,
+ "cost_per_message_usd": 0.000391,
+ "cap_usd": 0.08,
+ "aborted_at_cap": false,
+ "evidence_compliance": {
+  "events": 51,
+  "evidence_present": 51,
+  "source_present": 51,
+  "source_exact": 50,
+  "evidence_in_source": 47,
+  "apply_ok": 46,
+  "apply_rejected": 5,
+  "parse_fail_messages": 0,
+  "no_event_messages": 0,
+  "retries": 5,
+  "retry_recovered": 5
+ },
+ "reject_reasons": {
+  "the champion Carlos Mendez is not named in the evidence quote, so nothing was stored; quote the sentence that names them": 1,
+  "that evidence quote is not in the message, so nothing was stored; copy the words exactly, without paraphrasing": 4
+ },
+ "live_store_totals": {
+  "open_pipeline": 120800.0,
+  "weighted_pipeline": 63730.0,
+  "by_stage": {
+   "discovery": {
+    "deals": 2,
+    "amount": 12300.0,
+    "weighted": 1230.0
+   },
+   "qualified": {
+    "deals": 2,
+    "amount": 21500.0,
+    "weighted": 5375.0
+   },
+   "proposal": {
+    "deals": 2,
+    "amount": 32500.0,
+    "weighted": 16250.0
+   },
+   "negotiation": {
+    "deals": 2,
+    "amount": 54500.0,
+    "weighted": 40875.0
+   },
+   "won": {
+    "deals": 1,
+    "amount": 28000.0,
+    "weighted": 28000.0
+   },
+   "lost": {
+    "deals": 1,
+    "amount": 6500.0,
+    "weighted": 0.0
+   }
+  },
+  "won": 28000.0,
+  "lost": 6500.0,
+  "collected": 28000.0,
+  "outstanding": 0.0,
+  "invoiced_outstanding": 0.0,
+  "uninvoiced_won": 0.0,
+  "open_deals": 8,
+  "currency": "USD",
+  "mixed_currencies": false,
+  "coverage": null,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 120800.0,
+    "weighted_pipeline": 63730.0,
+    "won": 28000.0,
+    "lost": 6500.0,
+    "collected": 28000.0,
+    "outstanding": 0.0,
+    "invoiced_outstanding": 0.0,
+    "uninvoiced_won": 0.0,
+    "by_stage": {
+     "discovery": {
+      "deals": 2,
+      "amount": 12300.0,
+      "weighted": 1230.0
+     },
+     "qualified": {
+      "deals": 2,
+      "amount": 21500.0,
+      "weighted": 5375.0
+     },
+     "proposal": {
+      "deals": 2,
+      "amount": 32500.0,
+      "weighted": 16250.0
+     },
+     "negotiation": {
+      "deals": 2,
+      "amount": 54500.0,
+      "weighted": 40875.0
+     },
+     "won": {
+      "deals": 1,
+      "amount": 28000.0,
+      "weighted": 28000.0
+     },
+     "lost": {
+      "deals": 1,
+      "amount": 6500.0,
+      "weighted": 0.0
+     }
+    }
+   }
+  }
+ },
+ "live_store_questions": 1,
+ "score": {
+  "expected_deals": 10,
+  "events": 46,
+  "entity_accuracy": 1.0,
+  "stage_accuracy": 1.0,
+  "next_action_accuracy": 1.0,
+  "date_accuracy": 1.0,
+  "amount_accuracy": 1.0,
+  "core_accuracy": 1.0,
+  "all_field_accuracy": 1.0,
+  "alias_merge_rate": 0.2778,
+  "aliases_merged": "5/18",
+  "duplicate_people": 0,
+  "extra_contacts": 0,
+  "extra_people_with_deals": 0,
+  "extra_deals": 0,
+  "queued_questions": 1,
+  "rejected_events": 0,
+  "false_alarms": 1,
+  "claim_gate_pass": true,
+  "sourced_fact_rate": 1.0,
+  "facts": 103,
+  "totals": {
+   "open_pipeline": 120800.0,
+   "weighted_pipeline": 63730.0,
+   "by_stage": {
+    "discovery": {
+     "deals": 2,
+     "amount": 12300.0,
+     "weighted": 1230.0
+    },
+    "qualified": {
+     "deals": 2,
+     "amount": 21500.0,
+     "weighted": 5375.0
+    },
+    "proposal": {
+     "deals": 2,
+     "amount": 32500.0,
+     "weighted": 16250.0
+    },
+    "negotiation": {
+     "deals": 2,
+     "amount": 54500.0,
+     "weighted": 40875.0
+    },
+    "won": {
+     "deals": 1,
+     "amount": 28000.0,
+     "weighted": 28000.0
+    },
+    "lost": {
+     "deals": 1,
+     "amount": 6500.0,
+     "weighted": 0.0
+    }
+   },
+   "won": 28000.0,
+   "lost": 6500.0,
+   "collected": 28000.0,
+   "outstanding": 0.0,
+   "invoiced_outstanding": 0.0,
+   "uninvoiced_won": 0.0,
+   "open_deals": 8,
+   "currency": "USD",
+   "mixed_currencies": false,
+   "coverage": null,
+   "by_currency": {
+    "USD": {
+     "open_pipeline": 120800.0,
+     "weighted_pipeline": 63730.0,
+     "won": 28000.0,
+     "lost": 6500.0,
+     "collected": 28000.0,
+     "outstanding": 0.0,
+     "invoiced_outstanding": 0.0,
+     "uninvoiced_won": 0.0,
+     "by_stage": {
+      "discovery": {
+       "deals": 2,
+       "amount": 12300.0,
+       "weighted": 1230.0
+      },
+      "qualified": {
+       "deals": 2,
+       "amount": 21500.0,
+       "weighted": 5375.0
+      },
+      "proposal": {
+       "deals": 2,
+       "amount": 32500.0,
+       "weighted": 16250.0
+      },
+      "negotiation": {
+       "deals": 2,
+       "amount": 54500.0,
+       "weighted": 40875.0
+      },
+      "won": {
+       "deals": 1,
+       "amount": 28000.0,
+       "weighted": 28000.0
+      },
+      "lost": {
+       "deals": 1,
+       "amount": 6500.0,
+       "weighted": 0.0
+      }
+     }
+    }
+   }
+  },
+  "legacy_replay_events": 0,
+  "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
+  "misses": []
+ }
+}

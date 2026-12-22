@@ -249,3 +249,50 @@ Fresh single-message repeats, mistral-small-2603, roster incremental from empty,
 The unseen fixture broke the perfect streak, which is what it was for. Four general failure classes, none naming a fixture person, amount, or date: (1) a meta sender ("Owner", "Assistant") was emitted as the person while the text named a known customer, creating duplicate people and extra deals; (2) a revised or final-offer amount quoted in the evidence was omitted from the amount field, leaving the stale amount stored; (3) a stated loss ("chose a cheaper competitor, deal is lost") was emitted with no stage; (4) a person-only chatter event created a phantom discovery deal. Fixes: the prompt now states meta senders are never the person, chose-another-vendor is lost with a reason, and a revised/final/counter amount stated in the message must emit amount; the engine salvages from checked words only (meta person remapped when the text names exactly one known customer, a single revised/final/counter/budget/offer amount in the evidence fills an omitted amount unless conditional wording rides along, stated-loss wording fills an omitted stage), and a person-only event records identity without inventing a deal. Five regression tests cover the four classes plus the conditional-amount refusal. The injection never landed in any run: the targeted deal stayed negotiation at its stated amount in all six.
 
 Rescoring the before-fix events under the fixed engine, no model spend: core 85.00% to 100%, 92.50% to 95.00%, 75.00% to 100%, totals exact in all three, extra deals zero. The fresh after-fix repeats above prove it live rather than by rescore. The claim gate still fails in every after-fix run on duplicate people 1: the pure-chatter sender is recorded as a person with no deal, and the scorer counts any stored person beyond the expected deals as a duplicate. That is the every-message-yields-an-event identity rule working as designed against a deals-only ground truth, published rather than tuned away; core and amount accuracy are 100% and totals exact in all three after-fix repeats, with one to two queued questions per run. Scored lane cost $0.1131 at list price including the failed ministral-14b generation; the timed-out generation retry returned no usage and is not counted. Events, summaries, and scores are in `benchmark/unseen*-small-unseen-*.json`; raw responses stay local.
+
+### Chatter-sender duplicate decision, 2026-12-22
+
+The gate failure above forced a product decision, and both sides of it
+were wrong in different ways. A deal-less contact is a legitimate CRM
+state (a lead with a company or email, no deal yet), so calling one a
+"duplicate person" was a scorer lie: duplicate of whom? At the same
+time, name-only chatter from an unknown sender ("Lunch tomorrow?",
+no company, no email, no deal fact) is not a CRM record worth
+keeping: it gives the owner nothing to act on and pollutes the roster
+every later extraction reads.
+
+General fix, no fixture person named in code: the engine stores
+nothing for name-only person-only chatter from an unknown sender,
+with a plain relay saying so; a known contact's chatter still touches
+them (and never queues a which-deal question), an unknown person with
+a company or email still lands as a deal-less lead, and the owner
+naming a person on their own channel still records them. The scorer
+now counts duplicate_people only for unmatched stored people who look
+like an expected person (same name, alias, or name fragment: a split
+identity), and reports deal-less unmatched people separately as
+extra_contacts, which deals-only ground truth cannot adjudicate;
+expected deal-less contacts can be listed under "contacts" and then
+match. The claim gate still requires duplicate_people and extra_deals
+zero; extra_contacts is published, not gated. Six regression tests
+cover the engine paths and the scorer distinction. Historical
+duplicate counts from before this definition are not comparable where
+a deal-less contact was stored; runs with duplicates zero are
+unaffected.
+
+Rescoring the saved unseen events under the fixed engine and scorer,
+no model spend: unseen1 core 100% gate pass, unseen2 core 95.00%
+amount 90% gate pass with lost total $0 against $6,500 expected (the
+gate does not check lost totals; published, not hidden), unseen3
+100% gate pass, unseen4-6 100% gate pass, duplicates and extra
+contacts zero in all six, totals otherwise exact. Rescore files are
+`benchmark/unseen*-small-unseen-rescore.json`.
+
+Fresh repeat after the fix, mistral-small-2603, one message per call,
+roster incremental, evidence plus source_text mandatory, lane cap
+$0.08 stated before the call: unseen7 core and amount 100%, claim
+gate pass, duplicate_people 0, extra_contacts 0, extra_deals 0, one
+queued question, totals exact (open $120,800, won $28,000, lost
+$6,500), legacy replay zero, cost $0.0180 at list price, median
+latency 1.86s per message. The chatter message extracted as a
+person-only event and stored nothing. One fresh repeat proves the
+class closed on this fixture; it is not a variance claim.

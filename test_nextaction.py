@@ -532,8 +532,10 @@ class TestDroidReviewFixes(unittest.TestCase):
 
     def test_alias_of_existing_person_not_poisoned(self):  # M3
         s = Store()
-        s.apply_event({"source_msg_id": "m1", "person": "Jonah Park"})
-        s.apply_event({"source_msg_id": "m2", "person": "Jonathan Lee"})
+        s.apply_event({"source_msg_id": "m1", "person": "Jonah Park",
+                       "company": "Park Dental"})
+        s.apply_event({"source_msg_id": "m2", "person": "Jonathan Lee",
+                       "company": "Lee Studio"})
         r = s.apply_event({"source_msg_id": "m3", "person": "Jonah Park",
                            "aliases": ["Jonathan Lee"]})
         self.assertIn("alias_conflict", r["queued"])
@@ -728,10 +730,10 @@ class TestRoster(unittest.TestCase):
         s = self.s
         for i in range(60):
             s.apply_event(ev(source_msg_id=f"m{i}", person=f"Person {i:02d}",
-                             company=None, deal_title=None),
+                             company=f"Company {i:02d}", deal_title=None),
                           today=f"2026-11-{(i % 28) + 1:02d}")
         s.apply_event(ev(source_msg_id="mX", person="Person 00",
-                         company=None, deal_title=None),
+                         company="Company 00", deal_title=None),
                       today="2026-12-20")
         r = s.roster()
         self.assertEqual(len(r["people"]), 50)
@@ -4598,11 +4600,56 @@ class TestUnseenFixtureSalvage20261222(unittest.TestCase):
 
 
     def test_person_only_chatter_creates_no_phantom_deal(self):
+        # Name-only chatter from an unknown sender is not a CRM
+        # record: no contact, no deal, no question, plain relay.
         s = Store()
         r = s.apply_event({"source_msg_id": "e1", "person": "Sam Ortiz",
                            "evidence": "Lunch tomorrow",
                            "source_text": "Lunch tomorrow? Weather looks great.",
                            "confidence": 0.9}, today="2026-12-20")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["applied"], [])
+        self.assertIn("nothing was stored", r["relay"])
+        self.assertEqual(s.data["people"], [])
+        self.assertEqual(s.data["deals"], [])
+        self.assertEqual(s.data["questions"], [])
+        self.assertEqual(s.data.get("undo_stack") or [], [])
+
+    def test_person_only_lead_with_company_is_recorded(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "e1", "person": "Sam Ortiz",
+                           "company": "Ortiz Dental",
+                           "evidence": "Sam Ortiz from Ortiz Dental",
+                           "source_text": "Sam Ortiz from Ortiz Dental, "
+                                          "just saying hello.",
+                           "confidence": 0.9}, today="2026-12-20")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual([q["name"] for q in s.data["people"]],
+                         ["Sam Ortiz"])
+        self.assertEqual(s.data["deals"], [])
+
+    def test_person_only_chatter_touches_known_multi_deal_contact(self):
+        s = Store()
+        s.apply_event(ev(source_msg_id="d1", deal_title="Website",
+                         amount=5000), today="2026-12-18")
+        s.apply_event(ev(source_msg_id="d2", deal_title="Branding",
+                         amount=7000), today="2026-12-18")
+        r = s.apply_event({"source_msg_id": "e1", "person": "Maya Chen",
+                           "evidence": "Lunch tomorrow",
+                           "source_text": "Lunch tomorrow? Weather looks great.",
+                           "confidence": 0.9}, today="2026-12-20")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(len(s.data["deals"]), 2)
+        self.assertEqual(s.data["questions"], [])
+        self.assertEqual(s.data["people"][0]["last_touched"],
+                         "2026-12-20")
+
+    def test_person_only_owner_channel_records_person(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "e1", "person": "Sam Ortiz",
+                           "confidence": 0.9}, today="2026-12-20",
+                          owner_channel=True)
         self.assertTrue(r["ok"], r)
         self.assertEqual([q["name"] for q in s.data["people"]],
                          ["Sam Ortiz"])

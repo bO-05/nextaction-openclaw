@@ -21,6 +21,7 @@ class TestScorer(unittest.TestCase):
             self.assertEqual(r[f"{k}_accuracy"], 1.0, k)
         self.assertEqual(r["alias_merge_rate"], 1.0)
         self.assertEqual(r["duplicate_people"], 0)
+        self.assertEqual(r["extra_contacts"], 0)
         self.assertEqual(r["false_alarms"], 0)
         self.assertEqual(r["sourced_fact_rate"], 1.0)
         self.assertEqual(r["misses"], [])
@@ -50,7 +51,7 @@ class TestScorer(unittest.TestCase):
         self.assertLess(r["stage_accuracy"], 1.0)
         self.assertLess(r["date_accuracy"], 1.0)
         self.assertLess(r["next_action_accuracy"], 1.0)
-        self.assertGreaterEqual(r["duplicate_people"], 1)
+        self.assertGreaterEqual(r["extra_people_with_deals"], 1)
         self.assertGreaterEqual(r["rejected_events"], 1)
         self.assertGreater(r["false_alarms"], 0)
         self.assertTrue(r["misses"])
@@ -58,6 +59,51 @@ class TestScorer(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDealLessContacts(unittest.TestCase):
+    def test_deal_less_lead_is_extra_contact_not_duplicate(self):
+        events = copy.deepcopy(scorer.expected_events(EXPECTED))
+        events.append({"source_msg_id": "lead-1", "person": "Ruth Alvarez",
+                       "company": "Alvarez Dental",
+                       "evidence": "Ruth Alvarez from Alvarez Dental",
+                       "source_text": "Ruth Alvarez from Alvarez Dental, "
+                                      "just saying hello.",
+                       "confidence": 0.9})
+        r = scorer.score(events, EXPECTED)
+        self.assertEqual(r["duplicate_people"], 0)
+        self.assertEqual(r["extra_contacts"], 1)
+        self.assertEqual(r["extra_deals"], 0)
+        self.assertTrue(r["claim_gate_pass"], r["misses"])
+
+    def test_split_fragment_person_is_duplicate(self):
+        events = copy.deepcopy(scorer.expected_events(EXPECTED))
+        first = EXPECTED["deals"][0]["person"].split()[-1]
+        events.append({"source_msg_id": "frag-1", "person": first,
+                       "company": "Unrelated Co",
+                       "evidence": f"{first} from Unrelated Co",
+                       "source_text": f"{first} from Unrelated Co, hello.",
+                       "confidence": 0.9})
+        r = scorer.score(events, EXPECTED)
+        self.assertEqual(r["duplicate_people"], 1)
+        self.assertEqual(r["extra_contacts"], 0)
+        self.assertFalse(r["claim_gate_pass"])
+
+    def test_expected_contact_matches_deal_less_person(self):
+        expected = copy.deepcopy(EXPECTED)
+        expected["contacts"] = [{"person": "Ruth Alvarez",
+                                 "company": "Alvarez Dental"}]
+        events = copy.deepcopy(scorer.expected_events(EXPECTED))
+        events.append({"source_msg_id": "lead-1", "person": "Ruth Alvarez",
+                       "company": "Alvarez Dental",
+                       "evidence": "Ruth Alvarez from Alvarez Dental",
+                       "source_text": "Ruth Alvarez from Alvarez Dental, "
+                                      "just saying hello.",
+                       "confidence": 0.9})
+        r = scorer.score(events, expected)
+        self.assertEqual(r["duplicate_people"], 0)
+        self.assertEqual(r["extra_contacts"], 0)
+        self.assertTrue(r["claim_gate_pass"], r["misses"])
 
 
 class TestDroidScorerFixes(unittest.TestCase):

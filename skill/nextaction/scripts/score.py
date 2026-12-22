@@ -11,8 +11,13 @@ deals count against the score:
   This is a deterministic stand-in for semantic judging; a human or judge
   model pass can replace it, and the threshold is printed with results.
 - duplicate merges: aliases from expected.json that resolve to the same
-  stored person as the canonical name; duplicate_people counts stored
-  people beyond the matched expected persons
+  stored person as the canonical name; duplicate_people counts unmatched
+  stored people who still look like an expected person (same name, alias,
+  or name fragment), i.e. a split identity. A stored person with no deal
+  and no expected match is an extra_contact, not a duplicate: a deal-less
+  lead is a legitimate CRM state, and deals-only ground truth cannot
+  call it a copy of anybody. Expected deal-less contacts may be listed
+  under "contacts" in expected.json and then match like deals do.
 - false alarms: queued questions + rejected events + unmatched extra deals
 - sourced-fact rate: stored facts carrying a source_msg_id / all facts
 
@@ -162,10 +167,50 @@ def score(events, expected):
             alias_total += 1
             alias_merged += norm(alias) in names_of(person)
 
+    # Expected deal-less contacts, when ground truth lists them.
+    for want in expected.get("contacts") or []:
+        want_names = {norm(want["person"])} | \
+            {norm(a) for a in want.get("aliases") or []}
+        person = next((q for q in people.values()
+                       if q["id"] not in matched_person_ids
+                       and names_of(q) & want_names
+                       and norm(q.get("company")) ==
+                       norm(want.get("company"))), None)
+        if person is not None:
+            matched_person_ids.add(person["id"])
+
     n = len(expected["deals"])
     facts = [f for d in deals for f in d["facts"]]
     extra_deals = len(deals) - len(matched_deal_ids)
     questions = len(store.data["questions"])
+    deal_person_ids = {d["person_id"] for d in deals}
+    expected_names = set()
+    for want in list(expected["deals"]) + \
+            list(expected.get("contacts") or []):
+        expected_names.add(norm(want["person"]))
+        expected_names |= {norm(a) for a in want.get("aliases") or []}
+    expected_fragments = {tok for name in expected_names
+                          for tok in name.split() if len(tok) > 1}
+
+    def looks_like_expected(person):
+        names = names_of(person)
+        if names & expected_names:
+            return True
+        # A fragment of an expected name ("Maya", "Chen") stored as
+        # its own person is a split identity, deal or no deal.
+        return any(len(name.split()) == 1 and name in expected_fragments
+                   for name in names)
+
+    unmatched = [q for q in people.values()
+                 if q["id"] not in matched_person_ids]
+    duplicate_people = sum(1 for q in unmatched
+                           if looks_like_expected(q))
+    extra_contacts = sum(1 for q in unmatched
+                         if q["id"] not in deal_person_ids
+                         and not looks_like_expected(q))
+    extra_people_with_deals = sum(
+        1 for q in unmatched if q["id"] in deal_person_ids
+        and not looks_like_expected(q))
     result = {
         "expected_deals": n, "events": len(events),
         **{f"{k}_accuracy": round(v / n, 4) for k, v in hits.items()},
@@ -177,7 +222,9 @@ def score(events, expected):
         "all_field_accuracy": round(sum(hits.values()) / (5 * n), 4),
         "alias_merge_rate": round(alias_merged / alias_total, 4) if alias_total else 1.0,
         "aliases_merged": f"{alias_merged}/{alias_total}",
-        "duplicate_people": len(people) - len(matched_person_ids),
+        "duplicate_people": duplicate_people,
+        "extra_contacts": extra_contacts,
+        "extra_people_with_deals": extra_people_with_deals,
         "extra_deals": extra_deals,
         "queued_questions": questions,
         "rejected_events": rejected,
@@ -185,7 +232,7 @@ def score(events, expected):
         "claim_gate_pass": bool(
             sum(hits[k] for k in ("entity", "stage", "next_action", "date")) / (4 * n) >= 0.9
             and hits["amount"] / n >= 0.9
-            and len(people) - len(matched_person_ids) == 0
+            and duplicate_people == 0
             and extra_deals == 0),
         "sourced_fact_rate": round(
             sum(1 for f in facts if f.get("source_msg_id")) / len(facts), 4) if facts else 0.0,

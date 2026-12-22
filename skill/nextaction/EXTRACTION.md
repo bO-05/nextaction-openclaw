@@ -220,7 +220,10 @@ was doing identity work the contract must now do explicitly. General
 rules, not tuned to any fixture answer:
 
 - Every message yields at least one event. A message with no new fact is
-  a person-only event, never an empty array.
+  a person-only event, never an empty array. The engine touches a known
+  contact and records an unknown lead only with a company or email;
+  name-only chatter from an unknown sender stores nothing. Never invent
+  a company or deal fact to force a record.
 - `person` is the deal contact the message is about, never a sender role,
   team, or channel label. An owner note about a contact names that
   contact as `person`. A short form exactly as written ("Jon", "Maya

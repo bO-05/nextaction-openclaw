@@ -1485,3 +1485,39 @@ scorer 4/4, six engine copies identical. Q5 PARTIAL channel.
 - Fresh repeats mistral-small evidence mandatory: before fixes core 85.00/92.50/75.00 gate fail dup 3/2/3 extra 3/2/3. Classes: meta sender as person, revised amount omitted, stated loss no stage, person-only phantom deal. Injection never landed.
 - General fixes prompt+engine salvage from checked words, person-only no phantom deal, 5 regression tests. Rescore before-fix events core 100/95/100 totals exact. Fresh after-fix repeats core+amount 100% x3 totals exact, gate fail dup 1 (chatter sender recorded, scorer counts duplicate), questions 2/1/1.
 - Lane scored cost $0.1131/$0.15 cap. Tests 294 root, engine 267. Q5 PARTIAL channel owner-gated.
+
+## Loop 2026-12-22 09:58 WIB: mockup Done on won deal status truth
+- Owner bark on mockup (parallel unseen-fixture lane held engine/
+  benchmark, pushed 18f02c2 mid-run): Done on Tom Becker's won
+  kickoff said "the deal shows under no due date", but that section
+  is open deals only; his overdue $2,500 invoice chase still leads
+  the digest. Reproduced from seed logic before fix.
+- Fixed Done status: won deals name the money side (overdue chase /
+  invoice waiting / send invoice / decide follow-through by payment
+  state), open deals keep the no-due-date landing, blank finished
+  step reads "the dated promise". One regression test, mockup tests
+  8/8 root and repo, JS syntax checked, copies identical. Pushed
+  4551b60 (mockup + test only), live head read back. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.
+
+## Unseen gate duplicate lane, 2026-12-22 10:02 WIB
+- Decision: both sides wrong. Deal-less lead is legitimate, scorer
+  calling it duplicate was a lie; name-only chatter from unknown
+  sender is not a CRM record, engine storing it polluted roster.
+- Engine: unknown name-only person-only stores nothing, plain relay,
+  no undo snapshot; known chatter touches, never which-deal queue;
+  unknown with company/email lands deal-less lead; owner channel
+  records. Prompt/extraction state rule, never invent company/deal
+  to force record.
+- Scorer: duplicate_people = unmatched split-identity lookalikes
+  (name/alias/fragment); extra_contacts and extra_people_with_deals
+  reported separately; expected "contacts" match; gate still dup +
+  extra deals zero, extra_contacts published not gated.
+- Rescore unseen1-6 saved events: core 100/95/100/100/100/100,
+  gate pass all six, dup/extra contacts 0; unseen2 lost total $0 vs
+  $6,500 expected, gate does not check lost totals, published.
+- Fresh unseen7 mistral-small cap $0.08: core+amount 100%, gate
+  pass, dup 0, extra contacts 0, q1, totals exact, legacy 0,
+  cost $0.0180, median 1.86s. Chatter event stored nothing.
+- Tests 298 root, engine 270, scorer 7/7, six engine copies
+  identical. Q5 PARTIAL channel owner-gated.

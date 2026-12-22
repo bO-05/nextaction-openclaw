@@ -2663,7 +2663,9 @@ class Store:
                 ev["person"], email, company, aliases,
                 confirmed=bool(ev.get("correction")),
                 owner_correction=owner_correction, context=context)
-        if resolved is not None and not res_ambiguous \
+        person_only = not storable and not ev.get("deal_title") \
+            and not forced_deal_id
+        if resolved is not None and not res_ambiguous and not person_only \
                 and not ev.get("deal_title") and not forced_deal_id:
             mine_pre = [d for d in self.data["deals"]
                         if d["person_id"] == resolved["id"]]
@@ -2676,6 +2678,27 @@ class Store:
                 self.save()
                 return {"ok": False, "queued_question": q["question"],
                         "queued": ["deal_ambiguous"]}
+        if person_only and resolved is None and not res_ambiguous \
+                and not company and not email and not owner_channel \
+                and not forced_person_id and not new_person:
+            # Name-only chatter from someone the store does not know
+            # is not a CRM record: no company, email, or deal fact
+            # gives the owner anything to act on, and recording it
+            # pollutes the roster every later extraction reads. A
+            # known contact's chatter still touches them below, and
+            # an unknown person with a company or email still lands
+            # as a deal-less lead. The owner saying so on their own
+            # channel still records the person.
+            stack = self.data.get("undo_stack") or []
+            if stack and stack[-1].get("label") == \
+                    f"apply {src} ({ev['person']})":
+                stack.pop()
+            self.data["applied_events"].append(digest)
+            self.save()
+            return {"ok": True, "applied": [], "queued": [],
+                    "relay": f"No deal fact in that message, so "
+                             f"nothing was stored for {ev['person']}. "
+                             f"Source {src}."}
         known_ids = {q["id"] for q in self.data["people"]}
         person, ambiguous, conflicts, id_facts = self.upsert_person(
             ev["person"], email, company, src, aliases=aliases,
@@ -2693,11 +2716,12 @@ class Store:
                     "queued": ["person_ambiguous"]}
 
         mine = [d for d in self.data["deals"] if d["person_id"] == person["id"]]
-        if not storable and not ev.get("deal_title") \
-                and not forced_deal_id and not mine:
+        if person_only:
             # Person-only event (chatter, nudge, first mention with
-            # no deal fact): identity is recorded, but no phantom
-            # discovery deal is invented for them.
+            # no deal fact): a known contact is touched and a lead
+            # with company/email is recorded, but no phantom
+            # discovery deal is invented, and chatter never queues
+            # a which-deal question against their real deals.
             person["last_touched"] = today.isoformat()
             self.data["applied_events"].append(digest)
             self.save()
