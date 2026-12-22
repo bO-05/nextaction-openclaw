@@ -449,3 +449,11 @@ and lost_reason while claiming restore; both columns now export
 and round-trip, older exports still restore. Q7 trust / safety
 backup strengthened, grades unchanged. Tests 301/301 root+repo.
 Spend $0.
+
+Fixed 11:08 loop run 2026-12-22: nobody-to-sign and stuck warnings
+now render on search, timeline, markdown export and queue
+no-due-date rows, not only digest/review; export undated/closed
+tables no longer drop the flag or the lost reason, and champion/
+signs escape like every other surface. Q7 trust / Q8 daily
+usefulness strengthened, grades unchanged. Tests 302/302 root.
+Spend $0.

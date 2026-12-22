@@ -4158,12 +4158,12 @@ class Store:
                         f"message, and one undo reverses the "
                         f"whole answer"}
 
-    def timeline(self, query):
+    def timeline(self, query, today=None):
 
         """Per-person history: every sourced fact across their
         deals, grouped by message, oldest first. Facts recorded
         before dates were kept say so instead of inventing one."""
-        results = self.search(query)
+        results = self.search(query, today)
         if not results:
             return {"ok": False, "error":
                     f"no contact matches '{query}'; try part of a "
@@ -4212,14 +4212,14 @@ class Store:
                 "person_id": person["id"],
                 "company": person.get("company"),
                 "aliases": person.get("aliases", []),
-                "deals": [self._deal_row(d) for d in deals],
+                "deals": [self._deal_row(d, parse_date(today) if today else date.today()) for d in deals],
                 "questions": [q for q in self.data["questions"]
                               if q.get("person_id") == person["id"]],
                 "entries": entries}
 
-    def timeline_markdown(self, query):
+    def timeline_markdown(self, query, today=None):
         esc = _esc_md
-        r = self.timeline(query)
+        r = self.timeline(query, today)
         if not r.get("ok"):
             return r["error"] + "\n"
         labels = {"person": "contact", "company": "company",
@@ -4252,10 +4252,7 @@ class Store:
                    if deal.get("close_date") else "")
                 + (f" · snoozed until {_fmt_date(deal['snoozed_until'])}"
                    if deal.get("snoozed_until") else "")
-                + (f" · champion {esc(deal['champion'])}"
-                   if deal.get("champion") else "")
-                + (f" · signs: {esc(deal['economic_buyer'])}"
-                   if deal.get("economic_buyer") else "")
+                + self._risk_bits(deal)
                 + (f" · in {deal['stage']} since "
                    f"{_fmt_date(deal['stage_since'])}"
                    if deal.get("stage_since") else "")
@@ -5501,14 +5498,15 @@ class Store:
                     + f" — {esc(r['next_action']) or 'no next action set'}")
                 lines.append(f"  {_fmt_money(r['amount'], r['currency'])}"
                              f" · {r['stage'].title()}"
+                             + self._risk_bits(r)
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
         return "\n".join(lines) + "\n"
 
-    def search_markdown(self, query):
+    def search_markdown(self, query, today=None):
         esc = _esc_md
-        results = self.search(query)
+        results = self.search(query, today)
         if not results:
             return (f"No contact matches '{esc(query)}'. Try part of "
                     f"a name, a company, or a deal word. Nothing was "
@@ -5541,17 +5539,14 @@ class Store:
                     + (f" · snoozed until "
                        f"{_fmt_date(deal['snoozed_until'])}"
                        if deal.get("snoozed_until") else "")
-                    + (f" · champion {esc(deal['champion'])}"
-                       if deal.get("champion") else "")
-                    + (f" · signs: {esc(deal['economic_buyer'])}"
-                       if deal.get("economic_buyer") else "")
+                    + self._risk_bits(deal)
                     + (f" · lost because: {esc(deal['lost_reason'])}"
                        if deal["stage"] == "lost"
                        and deal.get("lost_reason") else "")
                     + f" · {deal['deal_id']}")
         return "\n".join(lines) + "\n"
 
-    def search(self, query):
+    def search(self, query, today=None):
         """Partial-name lookup over people and deals: name, alias, company,
         email, deal title, next action. Accent-insensitive via norm().
         Matching is token-prefix, never raw substring, so "sam" finds
@@ -5612,7 +5607,7 @@ class Store:
                 "email": person.get("email"),
                 "last_touched": person.get("last_touched"),
                 "matched_on": matched,
-                "deals": [self._deal_row(d) for d in deals]}))
+                "deals": [self._deal_row(d, parse_date(today) if today else date.today()) for d in deals]}))
         return [r for _, _, r in sorted(results, key=lambda x: (x[0], x[1]))]
 
     ROSTER_FIELD_MAX = 80
@@ -6443,18 +6438,17 @@ class Store:
                         if dated and r.get("days_overdue", 0) > 0 else "")
                 if r.get("close_date"):
                     flag += f" · closes {_fmt_date(r['close_date'])}"
-                if r.get("champion"):
-                    flag += f" · champion {r['champion']}"
-                if r.get("economic_buyer"):
-                    flag += f" · signs: {r['economic_buyer']}"
+                flag += self._risk_bits(r)
                 if r.get("payment_status") \
                         and r.get("obligation") != "invoice":
                     flag += f" · {r['payment_status']}"
                     if r.get("invoice_due_date"):
                         flag += (" invoice due "
                                  + _fmt_date(r["invoice_due_date"]))
+                if r.get("lost_reason"):
+                    flag += f" · lost because: {esc(r['lost_reason'])}"
                 if r.get("also_next_action"):
-                    flag += (f" · also {r['also_next_action']}"
+                    flag += (f" · also {esc(r['also_next_action'])}"
                              + (f" due {_fmt_date(r['also_due_date'])}"
                                 if r.get("also_due_date") else ""))
                 out.append(
@@ -6462,18 +6456,22 @@ class Store:
                     + (f"{esc(_real_title(r['title']) or '')} | "
                        if show_title else "")
                     + f"{r['stage'].title()} | {amount(r)} | "
-                    f"{esc(r['next_action'])} |"
+                    f"{esc(r['next_action'])}"
+                    # Undated/closed tables have no Due cell, so the
+                    # flag rides on the next-action cell instead of
+                    # being computed and dropped.
+                    + ("" if dated else
+                       flag if r.get("next_action")
+                       else flag.removeprefix(" · ")) + " |"
                     + (f" {_fmt_date(r['due_date'])}{flag} |"
-                       if dated else
-                       (f" closes {_fmt_date(r['close_date'])} |"
-                        if r.get("close_date") else ""))
+                       if dated else "")
                     + f" {esc(sources(r['deal_id']))} |")
             return out
 
         dated = self.queue(today)
         if dated:
             lines += table(dated)
-        unscheduled = self.unscheduled()
+        unscheduled = self.unscheduled(today)
         if unscheduled:
             lines += ["", "## Unscheduled open deals"]
             lines += table(unscheduled, dated=False)
@@ -6584,6 +6582,7 @@ def main(argv=None):
     dg.add_argument("--format", choices=["json", "md"], default="md")
     se = sub.add_parser("search", help="find a person or deal by partial name")
     se.add_argument("query", nargs="+")
+    se.add_argument("--today", default=date.today().isoformat())
     se.add_argument("--format", choices=["json", "md"], default="json")
     un = sub.add_parser("undo", help="undo the last apply, import, or delete")
     un.add_argument("--preview", action="store_true",
@@ -6714,6 +6713,7 @@ def main(argv=None):
     tg.add_argument("--today", default=None)
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
+    tl.add_argument("--today", default=date.today().isoformat())
     tl.add_argument("--format", choices=["md", "json"], default="md")
     dl = sub.add_parser("delete", help="delete one person or deal by id, with confirmation")
     dl.add_argument("--person-id"); dl.add_argument("--deal-id")
@@ -6763,9 +6763,9 @@ def main(argv=None):
                 print(_json_dumps(store.digest(a.today, a.stale_days), indent=1))
         elif a.cmd == "search":
             if a.format == "md":
-                sys.stdout.write(store.search_markdown(" ".join(a.query)))
+                sys.stdout.write(store.search_markdown(" ".join(a.query), a.today))
             else:
-                print(_json_dumps(store.search(" ".join(a.query)), indent=1))
+                print(_json_dumps(store.search(" ".join(a.query), a.today), indent=1))
         elif a.cmd == "undo":
             result = store.undo_preview() if a.preview else store.undo()
             print(_json_dumps(result))
@@ -6929,9 +6929,9 @@ def main(argv=None):
         elif a.cmd == "timeline":
             query = " ".join(a.query)
             if a.format == "md":
-                sys.stdout.write(store.timeline_markdown(query))
-                return 0 if store.timeline(query).get("ok") else 1
-            result = store.timeline(query)
+                sys.stdout.write(store.timeline_markdown(query, a.today))
+                return 0 if store.timeline(query, a.today).get("ok") else 1
+            result = store.timeline(query, a.today)
             print(_json_dumps(result, indent=1))
             return 0 if result.get("ok") else 1
         elif a.cmd == "delete":

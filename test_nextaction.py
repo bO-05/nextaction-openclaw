@@ -3863,6 +3863,26 @@ class TestChampionBuyerAndAgeInStage(unittest.TestCase):
         self.assertIn("nobody named to sign", md)
         self.assertIn("nobody named to sign",
                       s.review_markdown("2026-12-05"))
+        # 11:08 bark: search, timeline and export listed the deal
+        # with its champion but hid nobody-to-sign (and stuck),
+        # while digest/review flagged both. Every human surface
+        # that lists a deal carries the same risk bits.
+        for md in (s.search_markdown("Maya Chen", "2026-12-22"),
+                   s.timeline_markdown("Maya Chen", "2026-12-22"),
+                   s.export_markdown("2026-12-22")):
+            self.assertIn("nobody named to sign", md)
+            self.assertIn("stuck 21d in negotiation", md)
+            self.assertIn("champion Sarah Lim", md)
+        # Undated negotiation deal: queue's no-due-date section too.
+        s2 = Store()
+        s2.apply_event({"source_msg_id": "r3", "person": "Ana Ruiz",
+                        "amount": 8500, "stage": "negotiation",
+                        "next_action": "Confirm dates"},
+                       today="2026-12-01")
+        self.assertIn("nobody named to sign",
+                      s2.queue_markdown("2026-12-05"))
+        self.assertIn("nobody named to sign",
+                      s2.export_markdown("2026-12-05"))
         # Naming the buyer later clears it.
         s.apply_event({"source_msg_id": "r2", "person": "Maya Chen",
                        "economic_buyer": "Tom Reed"},

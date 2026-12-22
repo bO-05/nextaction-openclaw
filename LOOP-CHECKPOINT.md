@@ -302,3 +302,8 @@ Pushed 6c5ffae1df7ae635c758f2d44d71e25124ac7008, live head read back. Spend $0/$
 Run start 2026-12-22 10:58 WIB. Last: CSV email+lost_reason pushed 6c5ffae, tests 301. Claimed: queue top vs digest Start here parity bark (next-resume; nextaction.py + test_nextaction.py + copies + logs if fix lands). Anti-duplicate: last claim 10:48 done, no same-files claim within 30m. Cap $0.05 planned $0. Timeouts: 0.
 Run 10:58 WIB done locally: digest Start here vs queue top one ranking rule (most days overdue, amount tiebreak), tests 302/302 root+repo, six copies identical. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed 22bbd0aa692c44d7ed1a201a5f61ed4373f332b9, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 11:08 WIB. Last: Start-here/queue parity pushed 22bbd0a, tests 302. Claimed: bark as owner fresh surfaces for next lowest bounded gap (nextaction.py + test_nextaction.py + copies + logs if fix lands; mockup only if engine clean). Anti-duplicate: last claim 10:58 done, no open same-files claim. Cap $0.05 planned $0. Timeouts: 0.
+Run 11:08 WIB done locally: risk flags (nobody-to-sign, stuck) on search/timeline/export/queue-unscheduled, export undated flag + lost reason rendered, tests 302/302 root, six copies identical. Live head before push 22bbd0a. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).

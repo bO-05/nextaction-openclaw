@@ -1587,3 +1587,20 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   273 corrected. Tests 302/302 root and repo, six engine copies
   identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 11:08 WIB: risk flags on every human surface
+- Owner bark on fresh demo store: digest/review flagged Ana Ruiz
+  negotiation "nobody named to sign" and Priya Nair stuck 25d, but
+  search, timeline and markdown export listed both deals with
+  champion only and hid the warnings. _risk_bits claimed "wherever
+  it is listed"; only digest/review/queue-dated used it. Export
+  also left champion/signs unescaped in the table flag.
+- Fixed: search/timeline/export/queue-unscheduled all render
+  _risk_bits; search/timeline thread today (CLI --today) so stuck
+  computes instead of days_in_stage null. Test caught export
+  undated/closed tables computing the flag and dropping it; flag
+  now rides the next-action cell there, and lost deals show their
+  lost reason in export. Regression assertions added to
+  test_negotiation_without_buyer_flagged_everywhere (now actually
+  everywhere). Tests 302/302 root, six engine copies identical.
+  Spend $0/$0.05. Q5 PARTIAL channel owner-gated, never faked.
