@@ -1973,3 +1973,19 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   test), mockup copies identical. Spend $0/$0.05. Q13
   strengthened, grade unchanged PARTIAL; parallel lane moved
   Q5 to PASS for Telegram (WhatsApp unproven), not this unit.
+
+## 2026-12-22 18:10 WIB reliability at pro scale
+- Bark reproduced: 500 overdue deals made a 64KB morning digest;
+  3,000 deals made 385KB digest (3.2s) and 2MB queue. Neither
+  arrives in Telegram (4,096-char messages) nor reads on a phone,
+  so the one-screen promise broke exactly for a pro seller.
+  Concurrent applies held: 30 parallel CLI applies, 30/30 stored,
+  totals exact.
+- Fix: chat surfaces cap rows with honest counts. Digest sections
+  show top 8 plus "and N more here"; queue shows top 20 dated and
+  top 8 undated. Section counts, needs-you line, and money totals
+  still cover every deal; JSON digest/queue keep every row.
+- Measured after: 500-deal digest 1,853 bytes, 3,000-deal queue
+  2,491 bytes. Regression test added. Tests 327/327 root+repo,
+  copies identical. Spend $0/$0.05. Q8/Q10 strengthened, grades
+  unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL.

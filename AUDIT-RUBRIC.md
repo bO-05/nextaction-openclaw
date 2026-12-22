@@ -593,3 +593,9 @@ opening now clears a hiding filter and says so. Chromium
 1280x900 + 390x844 verified. Tests 326/326 root+repo. Q13
 PARTIAL strengthened unchanged; Q5 PASS Telegram via parallel
 lane, WhatsApp unproven.
+
+Fixed 2026-12-22 18:10 run: digest/queue chat surfaces capped at
+pro scale (500-deal digest 64KB to 1.9KB, 3,000-deal queue 2MB to
+2.5KB, counts and totals still exact, JSON complete). Concurrent
+applies 30/30 stored. Tests 327/327 root+repo. Q8/Q10 strengthened
+unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL.

@@ -5234,7 +5234,12 @@ class Store:
         """Phone-first morning view. Leads with what needs the owner,
         collapses empty sections into one clear line, never prints a
         made-up $0 for an unset amount, and keeps each deal to two
-        short lines so it reads in a chat bubble."""
+        short lines so it reads in a chat bubble. Each section
+        shows its top rows only, with the rest counted, so a
+        500-deal pipeline still arrives as one chat message
+        instead of a 64KB wall no channel will deliver; the
+        JSON digest and queue keep every row."""
+        SECTION_CAP = 8
         esc = _esc_md
         def money(r):
             return _fmt_money(r["amount"], r["currency"])
@@ -5438,7 +5443,7 @@ class Store:
                     clear.append(clear_label or title.lower())
                 return
             lines.extend(["", f"## {title} ({len(rows)})"])
-            for r in rows:
+            for r in rows[:SECTION_CAP]:
                 lines.append(
                     f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company") else "")
@@ -5451,6 +5456,15 @@ class Store:
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
+            if len(rows) > SECTION_CAP:
+                lines.append(
+                    f"- …and {len(rows) - SECTION_CAP} more here. "
+                    f"Ask for the full queue to see every one.")
+        def more_line(rows):
+            if len(rows) > SECTION_CAP:
+                lines.append(
+                    f"- …and {len(rows) - SECTION_CAP} more here. "
+                    f"Ask for the full queue to see every one.")
         section("Overdue on you", d["overdue"],
                 lambda r: f" (was due {short_date(r['due_date'])}, "
                           f"{r['days_overdue']}d late)",
@@ -5485,7 +5499,7 @@ class Store:
         if d.get("recently_imported"):
             lines.extend(["", f"## Recently imported "
                               f"({len(d['recently_imported'])})"])
-            for r in d["recently_imported"]:
+            for r in d["recently_imported"][:SECTION_CAP]:
                 lines.append(
                     f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company") else "")
@@ -5498,6 +5512,8 @@ class Store:
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
+        if d.get("recently_imported"):
+            more_line(d["recently_imported"])
         section("No due date", d["unscheduled"], lambda r: "",
                 clear_label="every open deal has a due date",
                 suppress_clear=bool(undated_imported))
@@ -5532,7 +5548,7 @@ class Store:
                        ", no champion named either"))
         if d.get("snoozed"):
             lines.extend(["", f"## Snoozed ({len(d['snoozed'])})"])
-            for r in d["snoozed"]:
+            for r in d["snoozed"][:SECTION_CAP]:
                 lines.append(
                     f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company")
@@ -5543,10 +5559,12 @@ class Store:
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
+        if d.get("snoozed"):
+            more_line(d["snoozed"])
         if d.get("recently_lost"):
             lines.extend(["", f"## Recently lost "
                               f"({len(d['recently_lost'])})"])
-            for r in d["recently_lost"]:
+            for r in d["recently_lost"][:SECTION_CAP]:
                 lines.append(
                     f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company")
@@ -5555,11 +5573,13 @@ class Store:
                     + (f" · lost because: {esc(r['lost_reason'])}"
                        if r.get("lost_reason")
                        else " · no lost reason recorded"))
+        if d.get("recently_lost"):
+            more_line(d["recently_lost"])
         def invoice_section(title, rows, note):
             if not rows:
                 return
             lines.extend(["", f"## {title} ({len(rows)})"])
-            for r in rows:
+            for r in rows[:SECTION_CAP]:
                 lines.append(
                     f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company")
@@ -5573,6 +5593,7 @@ class Store:
                                 + (f" due {short_date(r['due_date'])}"
                                    if r.get("due_date") else "")
                                 if r.get("next_action") else ""))
+            more_line(rows)
         invoice_section(
             "Invoices overdue, chase payment",
             d.get("overdue_invoices", []),
@@ -5593,8 +5614,12 @@ class Store:
                        "waiting on them"))
         if d["questions"]:
             lines.extend(["", f"## Questions waiting ({len(d['questions'])})"])
-            for i, q in enumerate(d["questions"], 1):
+            for i, q in enumerate(d["questions"][:SECTION_CAP], 1):
                 lines.append(f"{i}. {esc(q['question'])}")
+            if len(d["questions"]) > SECTION_CAP:
+                lines.append(
+                    f"…and {len(d['questions']) - SECTION_CAP} more "
+                    f"questions waiting. Ask to see them all.")
         else:
             clear.append("no questions waiting")
         if clear and (need or d["questions"]):
@@ -5620,7 +5645,7 @@ class Store:
         if not rows:
             lines.append("No dated follow-ups. Forward a message with a "
                          "promise and it will rank here.")
-        for i, r in enumerate(rows, 1):
+        for i, r in enumerate(rows[:20], 1):
             late = r["days_overdue"]
             when = (f"{late}d overdue" if late > 0 else
                     "due today" if late == 0 else
@@ -5642,12 +5667,17 @@ class Store:
                             + (f" due {_fmt_date(r['also_due_date'])}"
                                if r.get("also_due_date") else "")
                             if r.get("also_next_action") else ""))
+        if len(rows) > 20:
+            lines.append(
+                f"…and {len(rows) - 20} more dated follow-ups "
+                f"below these. Ask for a name or a stage to narrow "
+                f"the list.")
         unsched = self.unscheduled(today)
         if unsched:
             # Names alone give the owner nothing to act on; show the
             # promise and money, same two lines as dated rows.
             lines.extend(["", f"## No due date ({len(unsched)})"])
-            for r in unsched:
+            for r in unsched[:8]:
                 lines.append(
                     f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company")
@@ -5659,6 +5689,10 @@ class Store:
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
+        if len(unsched) > 8:
+            lines.append(
+                f"- …and {len(unsched) - 8} more with no due date. "
+                f"Ask for a name or a stage to narrow the list.")
         return "\n".join(lines) + "\n"
 
     def search_markdown(self, query, today=None):

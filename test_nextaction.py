@@ -5253,5 +5253,30 @@ class TestUnseen2StageEmailAmount20261222(unittest.TestCase):
             self.assertIn("Nobody Here", payload["relay"])
 
 
+
+class TestChatSurfaceCapsAtScale20261222(unittest.TestCase):
+    def test_digest_and_queue_stay_one_chat_message(self):
+        # Pro-seller scale bark 2026-12-22: 500 overdue deals made
+        # a 64KB digest and a 2MB queue, undeliverable in Telegram
+        # and unreadable on a phone. Chat surfaces show top rows
+        # with honest counts; JSON keeps every row.
+        s = Store()
+        for i in range(60):
+            s.apply_event(ev(
+                source_msg_id=f"scale-{i}", person=f"Person {i}",
+                company=f"Co {i}", amount=1000,
+                due_date="2026-12-20", next_action="Send quote"),
+                today="2026-12-22")
+        md = s.digest_markdown("2026-12-22")
+        self.assertLess(len(md), 4096)
+        self.assertIn("Overdue on you (60)", md)
+        self.assertIn("and 52 more here", md)
+        self.assertIn("Overdue on you: $60,000", md)
+        q = s.queue_markdown("2026-12-22")
+        self.assertLess(len(q), 4096)
+        self.assertIn("and 40 more dated follow-ups", q)
+        self.assertEqual(len(s.digest("2026-12-22")["overdue"]), 60)
+        self.assertEqual(len(s.queue("2026-12-22")), 60)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
