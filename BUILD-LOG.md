@@ -2649,3 +2649,28 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   and repo, engine 331, six copies identical. Spend $0/$0.05.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 06:15 WIB undo after disaster restore cannot wipe recovered deals (big lane Q10/Q12/Q2)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units and
+  the money-correction lane had repeated since 03:18, so big-lane
+  pro import-to-restore journey: messy HubSpot-style CSV (duplicate
+  row, won IDR, empty amount, lost, EUR decimal comma) imported
+  clean, digest/totals/export sane, backup taken, store corrupted,
+  restore recovered all 5 deals. Bark reproduced: restore said
+  "undo does not bring it back", but undo then undid the import
+  inside the backup and wiped every recovered deal to an empty
+  digest. Same hole on a missing store (fresh machine).
+- Fix at the root: when no readable current store was snapshotted
+  (corrupt or missing), the restored store starts with an empty
+  undo stack and the note says so; the backup's own undo history
+  no longer rides along. Normal restore over a readable store
+  still snapshots and one undo brings it back. README engine
+  count 332 claim-gated by the existing test.
+- Dogfooded fresh CLI store end to end: import 5 deals, backup,
+  corrupt, restore 5/5, undo refused "nothing to undo", digest
+  still Start here Maya Chen $6,000. Tests 375/375 root and repo,
+  engine 332, six copies identical. Note: /tmp was 100% full from
+  other lanes mid-run; dogfood and tests ran with TMPDIR on the
+  home disk. Spend $0/$0.05. Q10/Q12/Q2 strengthened, grades
+  unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live.

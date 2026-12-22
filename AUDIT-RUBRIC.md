@@ -785,3 +785,9 @@ a refund owed (was collected silently capped while digest chased
 the customer), exactly it settles and clears the chase, above it
 re-chases the exact balance; paid-in-full up no longer invents
 collected money. Tests 374/374 root+repo, spend $0.
+2026-12-23 06:15 WIB: Q10/Q12/Q2 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Undo after a
+disaster restore (corrupt or missing store) no longer walks into
+the backup's own undo history and wipes recovered deals; undo
+starts empty there, normal restore undo unchanged. Tests 375/375
+root+repo, engine 332, spend $0.

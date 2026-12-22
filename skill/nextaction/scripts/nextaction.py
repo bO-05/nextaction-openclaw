@@ -2267,6 +2267,7 @@ class Store:
         restored = _json_loads(_json_dumps(backup.data))
         def commit():
             corrupt_aside = None
+            snapshotted = False
             if os.path.exists(self.path):
                 try:
                     self._load()
@@ -2294,6 +2295,15 @@ class Store:
                                    today)
                     restored["undo_stack"] = (self.data.get(
                         "undo_stack") or [])
+                    snapshotted = True
+            if not snapshotted:
+                # No readable current store was snapshotted (corrupt
+                # or missing), so there is nothing undo may bring
+                # back. The backup's own undo history must not ride
+                # along: undo after a disaster restore would walk
+                # into pre-backup changes and could wipe the very
+                # deals just recovered. Undo starts empty here.
+                restored["undo_stack"] = []
             self.data = restored
             self.save()
             result = {"ok": True,
@@ -2308,7 +2318,14 @@ class Store:
                 result["note"] = ("the store being replaced was not "
                                   "readable, so it was preserved "
                                   "untouched at corrupt_store_preserved "
-                                  "and undo does not bring it back")
+                                  "and undo does not bring it back; "
+                                  "undo starts empty, so the recovered "
+                                  "deals cannot be undone away")
+            elif not snapshotted:
+                result["note"] = ("there was no readable store to "
+                                  "bring back, so undo starts empty "
+                                  "and the restored deals cannot be "
+                                  "undone away")
             return result
         return self._locked(commit, reload=False)
 

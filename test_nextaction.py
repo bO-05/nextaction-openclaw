@@ -2676,6 +2676,51 @@ class TestDailyWeekBarks(unittest.TestCase):
             self.assertTrue(r["ok"], r)
             self.assertEqual(Store(path).totals()["open_pipeline"], 500)
 
+    def test_undo_after_disaster_restore_cannot_wipe_recovered_deals(self):
+        # Pro import-to-restore journey bark: import, backup, corrupt
+        # the store, restore, then undo. Restore said undo does not
+        # bring the corrupt store back, but the backup's own undo
+        # history rode along, so undo undid the import inside the
+        # backup and wiped every recovered deal. Same on a missing
+        # store (fresh machine). Undo must start empty in both cases;
+        # a normal restore over a readable store still undoes.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            csv_path = os.path.join(d, "hubspot.csv")
+            with open(csv_path, "w") as f:
+                f.write("Deal Name,Contact,Amount,Deal Stage\n"
+                        "Website,Maya Chen,6000,Open\n"
+                        "Branding,Rudi Hartono,3000,Open\n")
+            s = Store(path)
+            with open(csv_path) as f:
+                s.import_csv(f.read(), "hubspot.csv", today="2026-12-23")
+            b = s.backup(os.path.join(d, "backup.json"))
+            self.assertEqual(Store(path).totals()["open_pipeline"], 9000)
+            for wreck in ("corrupt", "missing"):
+                if wreck == "corrupt":
+                    with open(path, "w") as f:
+                        f.write('{"people": [broken')
+                elif os.path.exists(path):
+                    os.remove(path)
+                r = Store(path, load_existing=False).restore(
+                    b["backup"], today="2026-12-23")
+                self.assertTrue(r["ok"], r)
+                self.assertIn("undo starts empty", r["note"])
+                u = Store(path).undo()
+                self.assertFalse(u["ok"], u)
+                self.assertEqual(
+                    Store(path).totals()["open_pipeline"], 9000)
+                self.assertEqual(len(Store(path).data["deals"]), 2)
+            # Readable store: restore still snapshots, undo brings back.
+            s = Store(path)
+            s.apply_event({"source_msg_id": "m9", "person": "Ana Ruiz",
+                           "amount": 500}, today="2026-12-23")
+            Store(path).restore(b["backup"], today="2026-12-23")
+            self.assertEqual(Store(path).totals()["open_pipeline"], 9000)
+            Store(path).undo()
+            self.assertEqual(Store(path).totals()["open_pipeline"], 9500)
+
     def test_weekly_review_closed_and_stuck(self):
         s = Store()
         s.apply_event({"source_msg_id": "m1", "person": "Sam Lee",
