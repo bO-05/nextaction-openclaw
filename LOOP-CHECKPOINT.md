@@ -202,3 +202,13 @@ NaN/Infinity/1e999 refused at boundaries, legacy benchmark replay
 labelled in scorer/BENCHMARK (97.92/97.73/97.73 unchanged,
 17/15/16 legacy events). Tests 257 root OK engine 237 scorer 4/4,
 spend $0. Push next. Q5 PARTIAL channel owner-gated.
+Run 07:32 WIB done: review win-rate per currency (was IDR+USD summed as $60,003,000), waiting clear-label truth, invoice singular; tests 258 root/engine 238, six copies identical. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Live efficiency lane 2026-12-22: SKILL 15,193->7,036 chars +
+REFERENCE.md, prep one-call intake, relay line, verbatim timeline
+contract, placeholder-None guard, timeline order. Live cap $0.08
+spend about $0.040: routing misroute x2 fresh sessions (generic
+task/cron, empty store), description strengthened, post-restart
+forward routed correctly but 8 calls + tick timeout + proxy 429.
+Timeline verbatim unproven live. Push next. Q5 PARTIAL channel.

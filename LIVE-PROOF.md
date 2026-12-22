@@ -144,3 +144,40 @@ Channel boundary unchanged and honest: intake from a real
 WhatsApp or Telegram account and digest delivery into that chat
 remain unproven until the owner connects a channel. Everything
 upstream ran live, repeatedly, with failures published above.
+
+## Live efficiency lane, 2026-12-22
+
+Cap $0.08 stated first; measured about $0.040 at list price across
+three bounded trajectories (258,787 prompt and 2,612 completion
+tokens, mistral-small-2603). Honest result: routing, not context
+size, is the live bottleneck.
+
+Offline cuts shipped: SKILL.md 15,193 to 7,036 chars (rare surfaces
+moved to REFERENCE.md, read only on demand; about 2,000 fewer
+approximate tokens every call once loaded). New `prep` command
+prints extraction prompt plus delimited roster in one tool call, so
+intake is prep then apply. Apply returns an engine-written one-line
+`relay` the agent copies verbatim. Digest, queue, timeline, review,
+and search markdown are relay-verbatim by contract; timeline
+specifically never becomes a one-line summary. Timeline same-day
+facts keep recorded order (an owner correction no longer sorts
+before the message it corrected), placeholder next_action "None"
+from the agent means absent and never stores, and an already-won
+deal re-confirmed signed/paid drops a leftover pre-close promise.
+
+Live barks, published not hidden: in two fresh sessions the agent
+never read the skill and used generic task/cron/memory tools
+instead; the store stayed empty while replies claimed stored.
+Skill was eligible and model-visible; routing is model choice
+among 26 visible skills and mistral-small chose wrong. The skill
+description now says always read this skill first and never use
+generic task/reminder/cron/memory for a customer message. After a
+gateway restart (skill list is cached at startup) the forward did
+route to the engine: Maya Chen negotiation, $4,500, due 25 Dec,
+sourced wa-eff-001. That turn still took 8 model calls, prompt
+growing 9,206 to 14,434 tokens, and the gateway tick timed out
+before the reply; then the proxy hard cap returned 429 and the
+remaining turns burned retries. Timeline verbatim presentation
+remains unproven live; the contract and engine output are tested
+offline. Gateway startup under parallel load took about 155s,
+then about 135s on restart. Channel boundary unchanged.

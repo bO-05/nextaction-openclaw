@@ -1292,6 +1292,3 @@ each item. Spend $0. Q5 live PARTIAL, channel owner-gated.
   25 Dec) but took 8 calls, gateway tick timeout, proxy cap 429
   retries. Timeline verbatim still unproven live. Detail in
   LIVE-PROOF.md. Q5 PARTIAL channel owner-gated.
-
-## 2026-12-22 current-intake proof lane (evidence gate mandatory)
-Fresh single-message extraction, mistral-small-2603, roster deal context, evidence+source_text required, cap $0.15 stated first, spend $0.1494 list incl one pipe-truncated partial run. Measured core: fixture 77.08 -> 83.33 -> 87.50 across general prompt fixes, held-out 88.64 gate fail dup 3 totals exact, fresh 93.18 gate pass dup 0. Compliance 100% evidence/source presence final runs, legacy replay 0, median latency 1.81-2.01s. Fixes: prompt identity-first rewrite, examples carry evidence, same-month date year, hedged budget stores, no invented titles, roster amount not re-emitted, retry-once runner, unique-surname resolve, company never alias, evidence-verified low-confidence stores identity queues storable fields. Rescore saved events: fixture 93.75 gate pass dup 0, held-out/fresh unchanged. Variance same-prompt unmeasured, cap spent. Tests 261 root+repo, engine 241, scorer 4/4. BENCHMARK section published, pre-gate means labelled not current accuracy.
