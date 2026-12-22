@@ -22,7 +22,8 @@ class TestMockupProfessionalFloor(unittest.TestCase):
 
     def test_human_surfaces_and_coherent_hero(self):
         for needle in [
-            "Needs you: 3 overdue, 2 due today.",
+            "Needs you on 9 deals: 1 invoice overdue, ",
+            "needIds", "No invoice is waiting to come due",
             "Book demo call</strong> — Jonah Park, $6,800",
             "Nothing is snoozed",
             "Decide the next step",

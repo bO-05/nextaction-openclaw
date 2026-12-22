@@ -342,7 +342,7 @@
         <p class="bubble me">Forwarded to NextAction ✓<span class="when">you · Tue 21:41</span></p>
         <div class="digest-card">
           <div class="dc-title">Morning list · Sun 08:00</div>
-          <p class="dc-needs">Needs you: 3 overdue, 2 due today.</p>
+          <p class="dc-needs">Needs you on 9 deals: 1 invoice overdue, 3 overdue, 2 due today, 1 stale, 1 with no due date, 1 in negotiation with nobody named to sign.</p>
           <ol>
             <li><strong>Book demo call</strong> — Jonah Park, $6,800 <span class="late">3d overdue</span></li>
             <li><strong>Send proposal</strong> — Maya Chen, $9,500 <span class="late">2d overdue</span></li>
@@ -865,20 +865,47 @@ function renderDigest(){
     wrap.appendChild(ol); box.appendChild(wrap);
   });
   var q = pendingQuestion ? 1 : 0;
-  var needs = [];
-  if (nOverdue) needs.push(nOverdue + " overdue");
-  if (nDueToday) needs.push(nDueToday + " due today");
+  /* Needs line counts every actionable section, distinct deals:
+     clearing overdue and due-today must not read "Nothing needs
+     you" while an overdue invoice, a stale deal, or a negotiation
+     with nobody named to sign still sits in the list below. */
+  var needWords = {
+    "Invoices overdue, chase payment":"invoice overdue, chase payment",
+    "Won, not invoiced yet":"won but not invoiced yet",
+    "Overdue":"overdue", "Due today":"due today",
+    "Stale, no touch in 14+ days":"stale",
+    "No due date":"with no due date",
+    "Close date slipped, still open":"past their expected close date",
+    "Closing in the next 14 days":"closing in the next 14 days",
+    "Stuck in stage":"stuck in stage",
+    "Negotiation, nobody named to sign":
+      "in negotiation with nobody named to sign"};
+  var needs = [], needIds = {};
+  digestSections().forEach(function(sec){
+    if (!needWords[sec[0]] || !sec[1].length) return;
+    var word = needWords[sec[0]];
+    if (sec[1].length === 1)
+      word = word.replace("invoice overdue", "invoice overdue");
+    else
+      word = word.replace("invoice overdue", "invoices overdue");
+    needs.push(sec[1].length + " " + word);
+    sec[1].forEach(function(d){ needIds[d.id] = true; });
+  });
+  var nDeals = Object.keys(needIds).length;
   if (q) needs.push("1 question waiting");
-  $("needsLine").textContent = needs.length
-    ? "Needs you: " + needs.join(", ") + "."
-    : "Nothing needs you today.";
+  $("needsLine").textContent = !needs.length
+    ? "Nothing needs you today."
+    : nDeals
+      ? "Needs you on " + nDeals + (nDeals === 1 ? " deal" : " deals") +
+        (q ? " and 1 question" : "") + ": " + needs.join(", ") + "."
+      : "Needs you: " + needs.join(", ") + ".";
   var clearWords = {
     "overdue":"Nothing is overdue", "due today":"Nothing is due today",
     "stale, no touch in 14+ days":"No deal has gone stale",
     "no due date":"Every open deal has a due date",
     "close date slipped, still open":"No close date has slipped",
     "closing in the next 14 days":"Nothing closing in the next 14 days",
-    "invoices overdue, chase payment":"No invoice is overdue", "won, not invoiced yet":"Every won deal is invoiced or paid", "invoices waiting on them":"No invoice is waiting", "won, follow through":"No won deal needs follow-through",
+    "invoices overdue, chase payment":"No invoice is overdue", "won, not invoiced yet":"Every won deal is invoiced or paid", "invoices waiting on them":"No invoice is waiting to come due", "won, follow through":"No won deal needs follow-through",
     "snoozed":"Nothing is snoozed", "recently lost":"Nothing was lost recently",
     "stuck in stage":"No deal is stuck in its stage",
     "negotiation, nobody named to sign":"Every negotiation names who signs"
