@@ -6739,7 +6739,10 @@ def main(argv=None):
     dg = sub.add_parser("digest", help="one-screen morning digest")
     dg.add_argument("--today", default=date.today().isoformat())
     dg.add_argument("--stale-days", type=int, default=14)
-    dg.add_argument("--format", choices=["json", "md"], default="md")
+    dg.add_argument("--format", choices=["json", "md", "relay"],
+                    default="md",
+                    help="relay wraps the exact markdown in a JSON "
+                         "relay field for the agent to copy verbatim")
     se = sub.add_parser("search", help="find a person or deal by partial name")
     se.add_argument("query", nargs="+")
     se.add_argument("--today", default=date.today().isoformat())
@@ -6794,7 +6797,8 @@ def main(argv=None):
     rv = sub.add_parser("review", help="weekly review: closed, stuck, due next, questions")
     rv.add_argument("--today", default=date.today().isoformat())
     rv.add_argument("--days", type=int, default=7)
-    rv.add_argument("--format", choices=["md", "json"], default="md")
+    rv.add_argument("--format", choices=["md", "json", "relay"],
+                    default="md")
     sn = sub.add_parser("snooze", help="park a deal until a date; it resurfaces then, due date unchanged")
     sn.add_argument("--deal-id", required=True)
     sn.add_argument("--days", type=int, default=None,
@@ -6878,7 +6882,8 @@ def main(argv=None):
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
     tl.add_argument("--today", default=date.today().isoformat())
-    tl.add_argument("--format", choices=["md", "json"], default="md")
+    tl.add_argument("--format", choices=["md", "json", "relay"],
+                    default="md")
     dl = sub.add_parser("delete", help="delete one person or deal by id, with confirmation")
     dl.add_argument("--person-id"); dl.add_argument("--deal-id")
     dl.add_argument("--confirm", required=True,
@@ -6921,7 +6926,10 @@ def main(argv=None):
                 print(_json_dumps({"ok": False, "error":
                     "--stale-days cannot be negative; use 14 for two weeks"}))
                 return 2
-            if a.format == "md":
+            if a.format == "relay":
+                print(_json_dumps({"ok": True, "relay":
+                    store.digest_markdown(a.today, a.stale_days)}))
+            elif a.format == "md":
                 sys.stdout.write(store.digest_markdown(a.today, a.stale_days))
             else:
                 print(_json_dumps(store.digest(a.today, a.stale_days), indent=1))
@@ -7027,7 +7035,10 @@ def main(argv=None):
             print(_json_dumps(result, indent=1))
             return 0 if result.get("ok") else 1
         elif a.cmd == "review":
-            if a.format == "md":
+            if a.format == "relay":
+                print(_json_dumps({"ok": True, "relay":
+                    store.review_markdown(a.today, a.days)}))
+            elif a.format == "md":
                 sys.stdout.write(store.review_markdown(a.today, a.days))
             else:
                 print(_json_dumps(store.review(a.today, a.days), indent=1))
@@ -7102,6 +7113,11 @@ def main(argv=None):
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":
             query = " ".join(a.query)
+            if a.format == "relay":
+                ok = bool(store.timeline(query, a.today).get("ok"))
+                print(_json_dumps({"ok": ok, "relay":
+                    store.timeline_markdown(query, a.today)}))
+                return 0 if ok else 1
             if a.format == "md":
                 sys.stdout.write(store.timeline_markdown(query, a.today))
                 return 0 if store.timeline(query, a.today).get("ok") else 1

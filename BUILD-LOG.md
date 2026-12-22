@@ -1833,3 +1833,20 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Tests 314/314 root; CLI fresh-store digest dogfooded. Q6/Q7 PASS
   strengthened, grades unchanged; lowest Q5/Q2/Q13 PARTIAL
   owner-gated channel/setup. One fresh post-guard run, not pass@k.
+
+## Loop 2026-12-22 16:21 WIB: relay format for digest/timeline/review
+- Big-lane unit (grades unchanged three units; lowest Q5/Q2/Q13
+  PARTIAL owner-gated): Lane A live bark closed. Agent relaying raw
+  digest/timeline markdown dropped `#` headers live; intake already
+  had a mechanical `relay` line, read surfaces did not.
+- `digest|timeline|review --format relay` returns JSON
+  `{"ok": ..., "relay": "<exact markdown>"}`; timeline no-match is
+  ok false, exit 1, relay carries the plain no-match text. SKILL.md
+  digest/timeline/review and REFERENCE cron message now say reply
+  with the relay field exactly, nothing before or after.
+- Regression test asserts relay equals `--format md` byte for byte
+  on all three surfaces plus the no-match case. Tests 315/315 root
+  and repo, six engine copies identical, fresh-store and demo CLI
+  dogfooded. Spend $0/$0.05. Q5/Q3 PARTIAL strengthened, grade
+  unchanged: live re-dogfood of relay fidelity still owed, channel
+  still owner-gated, never faked.

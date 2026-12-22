@@ -553,3 +553,9 @@ Fresh unseen2b9 extraction core/all-field 100%, gate pass, totals
 exact, dup/extra 0, 4 questions, spend $0.019671/$0.05. Replay-only
 caveat retired; pass@k variance post-guards still n=1 fresh.
 Q5/Q2/Q13 PARTIAL remain lowest, channel owner-gated.
+
+2026-12-22 16:21 WIB: Q5/Q3 PARTIAL strengthened, grades unchanged.
+Digest/timeline/review `--format relay` wraps exact markdown in a
+relay field (Lane A header-drop bark); SKILL + cron message copy
+that field. Tests 315/315 root+repo. Live relay re-dogfood owed;
+Q5/Q2/Q13 PARTIAL remain lowest, channel owner-gated.

@@ -4986,5 +4986,44 @@ class TestUnseen2StageEmailAmount20261222(unittest.TestCase):
         self.assertEqual(s.data["deals"][0]["amount"], 10250.0)
         self.assertIn("amount", r["queued"])
 
+    def test_relay_format_wraps_exact_markdown(self):
+        # Live bark 2026-12-22 Lane A: agent relaying raw digest/
+        # timeline markdown dropped its headers. --format relay
+        # gives one field to copy, byte-identical to --format md.
+        import subprocess, sys
+        s = Store()
+        s.apply_event(ev(amount=4500, due_date="2026-12-20",
+                         next_action="Send revised terms"),
+                      today="2026-12-22")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(s.data, fh)
+            def run(*args):
+                return subprocess.run(
+                    [sys.executable,
+                     os.path.join(HERE, "nextaction.py"),
+                     "--store", path, *args],
+                    capture_output=True, text=True)
+            for args in (["digest", "--today", "2026-12-22"],
+                         ["review", "--today", "2026-12-22"],
+                         ["timeline", "--today", "2026-12-22"]):
+                tail = ["--", "Maya Chen"] if args[0] == "timeline" else []
+                md = run(*args, "--format", "md", *tail)
+                relay = run(*args, "--format", "relay", *tail)
+                self.assertEqual(md.returncode, 0, md.stderr)
+                self.assertEqual(relay.returncode, 0, relay.stderr)
+                payload = json.loads(relay.stdout)
+                self.assertTrue(payload["ok"])
+                self.assertEqual(payload["relay"], md.stdout)
+                self.assertTrue(payload["relay"].startswith("#"))
+            missing = run("timeline", "--today", "2026-12-22",
+                          "--format", "relay", "--", "Nobody Here")
+            self.assertEqual(missing.returncode, 1)
+            payload = json.loads(missing.stdout)
+            self.assertFalse(payload["ok"])
+            self.assertIn("Nobody Here", payload["relay"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

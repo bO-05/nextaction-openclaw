@@ -50,10 +50,13 @@ the workspace root before applying anything.
    The engine owns those. You extract language, it decides state.
 5. Relay engine output verbatim, character for character, including
    the `#` and `##` headers, bold markers, weighted line, and closing
-   line. Digest, queue, timeline, review, and search markdown are
-   presented exactly as returned: no summary, no reformat, no
-   dropped lines, no recomputed totals. Live barks 2026-12-22:
-   headers dropped on digest and timeline replies. After intake, reply with the apply
+   line. For digest, timeline, and review use `--format relay` and
+   reply with the returned `relay` field exactly, nothing before or
+   after it; that field is the exact markdown, headers included.
+   Queue and search markdown are presented exactly as returned: no
+   summary, no reformat, no dropped lines, no recomputed totals.
+   Live barks 2026-12-22: headers dropped on digest and timeline
+   replies when raw markdown was relayed from memory. After intake, reply with the apply
    result's `relay` line exactly, plus the one queued question if any.
    Nothing else. Short replies keep the session cheap and the record
    honest.
@@ -125,11 +128,11 @@ is not a name.
 
 ## Morning queue
 
-Owner asks what is due, queue, pipeline, or digest: one call, relay
-verbatim.
+Owner asks what is due, queue, pipeline, or digest: one call, reply
+with the `relay` field exactly.
 
 ```bash
-python3 skills/nextaction/scripts/nextaction.py --store nextaction-store.json digest --today <YYYY-MM-DD>
+python3 skills/nextaction/scripts/nextaction.py --store nextaction-store.json digest --today <YYYY-MM-DD> --format relay
 ```
 
 Never soften a stuck, overdue, or nobody-named-to-sign flag; that warning
@@ -141,9 +144,10 @@ their plain wording, never internal field codes. Cron setup for the
 
 Never hand-crafted JSON, one call each, relay the result line:
 
-- what happened with X = `timeline -- '<name>'`, relay the sourced fact
-  list verbatim, oldest first, evidence quotes included. Never replace
-  it with a one-line summary; the quotes are the proof.
+- what happened with X = `timeline --format relay -- '<name>'`, reply
+  with the `relay` field exactly: sourced fact list, oldest first,
+  evidence quotes included. Never replace it with a one-line
+  summary; the quotes are the proof.
 - find X = `search --format md -- '<partial name>'` (always `--`,
   single-quoted, escape a quote as `'\''`).
 - park/snooze/not this week = `snooze --deal-id <id> --until <date>`
@@ -158,7 +162,8 @@ Never hand-crafted JSON, one call each, relay the result line:
   (bare `target` reports, `--clear` removes).
 - undo = `undo --preview` first when a question waits, confirm, run
   once, report what was undone. Depth 20, no redo.
-- weekly view = `review --today <YYYY-MM-DD>`, relay verbatim.
+- weekly view = `review --today <YYYY-MM-DD> --format relay`, reply
+  with the `relay` field exactly.
 
 Deal and person ids come from search and timeline output. Import, export,
 backup, restore, delete, drafting a follow-up, and measuring extraction

@@ -381,3 +381,8 @@ Run start 2026-12-22 16:13 WIB. Lowest PARTIAL Q5/Q2/Q13 owner-gated (channel/se
 
 Run 16:13 WIB done locally: fresh unseen2b9 core/all-field 100%, gate pass, totals exact, dup/extra 0, 4 questions, tests 314/314 root, spend $0.019671/$0.05. README/BENCHMARK fresh claim updated. Q6/Q7 PASS strengthened unchanged; lowest Q5/Q2/Q13 PARTIAL owner-gated.
 Next resume: second fresh unseen2 repeat for pass@k or Q13/Q2 big lane; Q5 channel owner-gated (openclaw channels add).
+Pushed 21cce7d80514e2480d066ba2256fb6bdf7f10567, live head read back next run. Spend $0.019671/$0.05.
+
+Run start 2026-12-22 16:21 WIB. Lowest PARTIAL Q5/Q2/Q13 (channel/setup owner-gated); last three units grades unchanged so big-lane mandatory. Claimed: live relay fidelity (Lane A engine patch spec, still open): digest/timeline/review --format relay returns exact markdown in a relay field like apply, SKILL copies that field; live bark was headers dropped in chat relay. Files: nextaction.py + test_nextaction.py + copies, skill/nextaction/SKILL.md + copies, BUILD-LOG/AUDIT/LOOP appends. Anti-duplicate: last claim 16:13 done/pushed 21cce7d, no open claim. Cap $0.05 planned $0. Timeouts: 0.
+Run 16:21 WIB done locally: digest/timeline/review --format relay (exact markdown in relay field, Lane A header-drop spec closed), SKILL/cron copy relay field, tests 315/315 root+repo, six copies identical. Spend $0/$0.05. Timeouts: 0.
+Next resume: live relay re-dogfood (cap stated first) or second fresh unseen2 pass@k; Q5 channel owner-gated (openclaw channels add).
