@@ -30,6 +30,9 @@ class TestMockupProfessionalFloor(unittest.TestCase):
             "stuckInStage",
             "nobody named to sign",
             "champion",
+            "coverageLine",
+            "Gap to the usual 3x cover",
+            "sample target, owner-set",
         ]:
             self.assertIn(needle, self.html)
         for robot in ["stage=<b>", "amount=<b>", "Clear: \" + clear.join"]:

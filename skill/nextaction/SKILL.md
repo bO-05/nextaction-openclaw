@@ -208,9 +208,13 @@ promise pushed to a new date = `reschedule`; amount typo =
 contacts are one person = search both ids, then
 `merge --from <duplicate-id> --into <kept-id>` (deals move whole, undo
 splits), only on the owner saying so; what happened = `timeline`,
-sourced facts oldest first; owner states a sales number/date =
-`target --amount <digits> --by <YYYY-MM-DD>` (digest then shows
-pipeline coverage; bare `target` reports, `--clear` removes). Deal
+sourced facts oldest first; owner states a sales number ("target 50000 this quarter", "hit
+50k by January") = `target --amount <digits> --period
+month|quarter|year` or `--by <YYYY-MM-DD>`; never invent a target
+the owner did not state. Digest, review, and totals then show
+coverage, weighted coverage, the gap to 3x cover in money and in
+deals at their average open deal, and the weekly pace needed;
+bare `target` reports, `--clear` removes, one undo reverses. Deal
 ids are on search and timeline.
 Undo depth is up to 20, bounded by serialized size. No redo.
 

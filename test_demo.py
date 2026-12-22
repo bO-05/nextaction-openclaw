@@ -27,7 +27,9 @@ class DemoTest(unittest.TestCase):
         for needle in ("Sample pipeline built", "Start here",
                        "Maya Chen", "Jonah Park", "Priya Nair",
                        "Sam Lee", "Recently lost", "Chose a cheaper",
-                       "demo.py --reset", "demo.py --remove"):
+                       "demo.py --reset", "demo.py --remove",
+                       "Target: $50,000", "Gap to the usual 3x",
+                       "--period quarter"):
             self.assertIn(needle, out)
         with open(self.store) as f:
             self.assertTrue(json.load(f)["nextaction_demo"])

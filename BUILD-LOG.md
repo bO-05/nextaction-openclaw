@@ -1116,3 +1116,30 @@ Pushed 9f64e09fa53ccd1420a3339e356e60fb81061ae7, live README read back verified.
 - Age-in-stage: stage_since stamped on creation, stage change, paid-implies-won, and import; legacy deals derive it from the last dated stage fact, never last touch. Limits discovery/qualified 21d, proposal/negotiation 14d. Stuck (touched, not moving) is distinct from stale (no touch); row-level flags ride wherever the deal is listed so a due-soon row cannot hide its warning. Digest/review stuck sections, timeline in-stage-since, mockup stageSince + advance stamps.
 - Dogfood bark found and fixed: stuck/no-buyer counts in the needs line while the only row sat under due-soon with no visible flag; flags now stamp the row itself. Invented economic buyer refused by evidence gate; real champion stored, timeline shows her name and in-negotiation-since.
 - Tests 226/226 root (engine 212, 8 new), scorer 4/4, six engine copies identical, mockup JS node --check clean (no Playwright in this shell, interactive click not re-verified). Rescore unchanged 97.92/97.73/97.73 gate pass duplicates 0. Spend $0/$0.05. Push next. Next pro queue: pipeline coverage vs target. Q5 PARTIAL channel owner-gated.
+
+## Pro round5 completion 2026-12-22: period, gap, deals needed
+- Core coverage landed in the 06:38 loop run (target command, raw
+  and weighted coverage in digest/review/totals). This lane closed
+  the remaining pro surface: `--period month|quarter|year` so the
+  whole owner input is "target 50000 this quarter" (window and end
+  date derived; only wins dated inside the window count toward it,
+  undated wins excluded and named in the line, prior-period wins
+  never flatter the number).
+- Gap math a pro acts on: gap to the usual 3x cover in money and
+  in deals at the owner's own average open deal (no open deals =
+  no invented average, said plainly), plus weekly pace needed
+  when a target date exists. Coverage JSON carries gap_to_3x,
+  avg_open_deal, deals_needed_for_3x, weekly_pace_needed,
+  won_undated_excluded.
+- Demo sample now carries a stated sample target ($50,000 by
+  +40d): digest shows 0.73x raw, 0.31x weighted, gap $99,700,
+  about 13 deals at $8,075 average, pace $7,700/week. Mockup
+  totals carry the same coverage line computed live from mock
+  state with engine stage odds, sample target named on its face.
+  SKILL chat mapping: owner states a number, never invent one.
+- Dogfood: quarter target with a November win counted, August
+  win excluded by window test; no-target store still claims
+  nothing. Tests 238 root / 234 repo (engine 224, 3 new), six
+  engine copies identical, mockup JS node --check clean.
+  Rescore published events unchanged 97.92/97.73/97.73.
+  Spend $0/$0.05. Q5 PARTIAL channel owner-gated.

@@ -93,6 +93,13 @@ def build(path, today):
     for event, days_ago in sample_events(today):
         store.apply_event(event, today=_day(today, -days_ago))
     store.data[MARKER] = True
+    # Sample target, set as sample construction (not an owner
+    # action, so no undo snapshot): the digest then shows pipeline
+    # coverage and the gap, the way a real owner's would.
+    store.data["target"] = {
+        "amount": 50000.0, "currency": "USD",
+        "by": _day(today, 40), "period": None, "start": None,
+        "set_on": today.isoformat()}
     store.save()
     return store
 
@@ -164,6 +171,8 @@ def main(argv=None):
           "search --format md -- 'maya'")
     print(f"  python3 {engine} --store {args.store} "
           "timeline -- 'Maya Chen'")
+    print(f"  python3 {engine} --store {args.store} "
+          "target --amount 50000 --period quarter")
     print(f"  python3 {engine} --store {args.store} undo")
     print(f"Start over:  {demo_cmd} --reset")
     print(f"Remove it:   {demo_cmd} --remove")

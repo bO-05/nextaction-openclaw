@@ -362,6 +362,7 @@
       <div class="total" id="tOverdueCell"><div class="label">Overdue</div>
         <div class="value" id="tOverdue">$0</div><div class="sub" id="tOverdueSub"></div></div>
     </div>
+    <p class="truth" id="coverageLine" role="status"></p>
     <p class="truth"><strong>Mockup, invented people.</strong> Totals and queue recompute live from mock state;
       no model ran here. Changes save in this browser only.
       <button class="btn secondary" id="resetBtn" type="button" style="min-height:48px;padding:6px 12px">Reset mock data</button></p>
@@ -731,6 +732,36 @@ function renderTotals(){
     (extraOverdue ? " · also overdue:" + extraOverdue + " (never added to dollars)" : "") +
     " · " + dueNow + " due now";
   $("tOverdueCell").className = "total" + (nOverdue ? " overdue" : "");
+  /* Pipeline coverage vs the owner's own target, same math as the
+     engine: open over still-to-win, weighted by stage odds, gap
+     to 3x sized in deals at the average open deal. The sample
+     target is stated on its face; no target, no coverage claim. */
+  var ODDS = {Discovery:.10, Qualified:.25, Proposal:.50, Negotiation:.75};
+  var TARGET = {amount:50000, by:"2026-12-31", period:"quarter"};
+  var weighted = 0, sized = [];
+  deals.forEach(function(d){
+    if (isOpen(d) && (d.currency || "USD") === "USD" && d.amount){
+      weighted += d.amount * (ODDS[d.stage] || 0); sized.push(d.amount);
+    }
+  });
+  var remaining = Math.max(TARGET.amount - won, 0);
+  var gap = Math.max(3 * remaining - open, 0);
+  var avg = sized.length ? open / sized.length : null;
+  var daysLeft = -daysLate(TARGET.by);
+  $("coverageLine").textContent = remaining ?
+    "Target: " + money(TARGET.amount) + " this " + TARGET.period +
+    " by " + fmtDate(TARGET.by) + " (sample target, owner-set). Won " +
+    money(won) + " (" + Math.round(won * 1000 / TARGET.amount) / 10 +
+    "%, collected " + money(collected) + "). Still to win: " +
+    money(remaining) + ". Open pipeline covers it " +
+    Math.round(open / remaining * 100) / 100 + "x, weighted by stage odds " +
+    Math.round(weighted / remaining * 100) / 100 + "x. Gap to the usual 3x cover: " +
+    money(gap) + " more open pipeline" +
+    (avg && gap ? ", about " + Math.ceil(gap / avg) +
+      " more deals at your average open deal of " + money(Math.round(avg)) : "") +
+    (daysLeft > 0 ? ". Pace: win about " +
+      money(Math.round(remaining * 7 / daysLeft)) + " a week from here." : ".")
+    : "Target reached on signed deals.";
 }
 
 function digestSections(){

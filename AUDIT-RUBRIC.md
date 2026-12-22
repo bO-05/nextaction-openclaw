@@ -384,3 +384,8 @@ pro-queue item. Owner `target` command, coverage raw and weighted
 over still-to-win in totals/digest/JSON, other currencies excluded,
 no target no claim, undo both ways. Tests 231/231 root+repo
 (engine 217). Q5 PARTIAL channel owner-gated.
+
+Round5 completion 2026-12-22: period windows scope won to the
+period (undated excluded and named), gap-to-3x sized in deals at
+the owner's average open deal, weekly pace, demo+mockup coverage
+surfaces. Tests engine 224. Q5 PARTIAL channel owner-gated.

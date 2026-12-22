@@ -3686,3 +3686,45 @@ class TestPipelineCoverageTarget(unittest.TestCase):
                      today="2026-12-22")
         self.assertIn("target date passed 21d ago",
                       s._coverage_line("2026-12-22"))
+
+    def test_period_target_counts_only_wins_inside_window(self):
+        s = self._store()  # won $10,000 paid, applied 2026-12-22
+        s.apply_event({"source_msg_id": "old", "person": "Old Win",
+                       "amount": 20000, "stage": "won",
+                       "evidence": "signed $20,000",
+                       "source_text": "signed $20,000"},
+                      today="2026-08-15")  # previous quarter
+        r = s.set_target(amount=50000, period="quarter",
+                         today="2026-12-22")
+        c = r["coverage"]
+        self.assertEqual((c["start"], c["by"], c["won"],
+                          c["remaining"]),
+                         ("2026-10-01", "2026-12-31", 10000.0,
+                          40000.0))
+        self.assertIn("this quarter", r["note"])
+        self.assertFalse(s.set_target(amount=1, period="week",
+                                      today="2026-12-22")["ok"])
+
+    def test_gap_deals_needed_and_pace(self):
+        s = self._store()  # open $90k proposal, won $10k
+        r = s.set_target(amount=100000, by="2027-01-19",
+                         today="2026-12-22")
+        c = r["coverage"]
+        # remaining 90k, 3x needs 270k open, gap 180k = 2 avg deals
+        self.assertEqual((c["gap_to_3x"], c["avg_open_deal"],
+                          c["deals_needed_for_3x"]),
+                         (180000.0, 90000.0, 2))
+        self.assertAlmostEqual(c["weekly_pace_needed"],
+                               90000 * 7 / 28)
+        self.assertIn("about 2 more deals", r["note"])
+        self.assertIn("Pace: win about $22,500 a week", r["note"])
+        self.assertIn("Gap to the usual 3x cover",
+                      s.review_markdown("2026-12-22"))
+
+    def test_gap_with_no_open_deals_invents_no_average(self):
+        s = Store()
+        r = s.set_target(amount=50000, period="month",
+                         today="2026-12-22")
+        self.assertIsNone(r["coverage"]["deals_needed_for_3x"])
+        self.assertIn("no open deals yet to size that in deals",
+                      r["note"])

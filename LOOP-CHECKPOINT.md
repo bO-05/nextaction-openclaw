@@ -160,3 +160,10 @@ Pushed 9f64e09fa53ccd1420a3339e356e60fb81061ae7, live README read back.
 Pro round3 2026-12-22: won vs collected shipped (payment_status + invoice_due_date, overdue invoice owner chase vs waiting, totals collected/outstanding), tests 218/218 root+repo, rescore 97.92/97.73/97.73, spend $0. Push next. Next pro queue: champion/economic buyer, age-in-stage, coverage vs target. Q5 PARTIAL channel owner-gated.
 Pro round3 pushed d68e57f6bcad88d5f00e79d16f229634327a9c2d, live README read back (204 tests, collected/outstanding).
 Pro round4 2026-12-22: champion/economic buyer (evidence-name gate, nobody-named-to-sign flag) + age-in-stage (stage_since, 21/21/14/14 limits, stuck distinct from stale) shipped, tests 226 root/engine 212, rescore 97.92/97.73/97.73, spend $0. Push next. Next pro queue: pipeline coverage vs target. Q5 PARTIAL channel owner-gated.
+
+Pro round5 completion 2026-12-22: period target (month/quarter/
+year window, wins inside only, undated excluded+named), gap to 3x
+in money+deals at avg open deal, weekly pace, demo sample target,
+mockup coverage line live-computed. Tests 238 root/234 repo,
+engine 224, rescore 97.92/97.73/97.73, spend $0. Push next.
+Pro queue empty; next bark as owner. Q5 PARTIAL channel.

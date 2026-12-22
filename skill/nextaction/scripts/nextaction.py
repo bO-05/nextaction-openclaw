@@ -409,6 +409,12 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
             # silence. It means absent, like an empty field.
             if key == "deal_title" and norm(v) == "untitled deal":
                 continue
+            # Live bark 2026-12-22: the agent emitted
+            # next_action "None" as a string and it stored as a
+            # fact. Placeholder words mean absent, like empty.
+            if norm(v) in ("none", "null", "n/a", "na", "unknown",
+                           "not stated", "not specified", "-"):
+                continue
             out[key] = v
     if ev.get("email") is not None:
         email = _clean_str(ev["email"])
@@ -913,7 +919,11 @@ def _validate_store(data):
         if not isinstance(cur, str) or not re.fullmatch(r"[A-Z]{3}", cur):
             raise _store_error("the sales target currency is broken")
         target["currency"] = cur
-        for key in ("by", "set_on"):
+        if target.get("period") not in (None, "month", "quarter",
+                                         "year"):
+            raise _store_error("the sales target period is broken")
+        target.setdefault("period", None)
+        for key in ("by", "set_on", "start"):
             if target.get(key) is not None:
                 try:
                     parse_date(target[key])
@@ -2645,7 +2655,8 @@ class Store:
         self.save()
         result = {"ok": True, "person_id": person["id"],
                   "deal_id": deal["id"], "applied": applied,
-                  "queued": sorted(set(queued))}
+                  "queued": sorted(set(queued)),
+                  "relay": self._relay_line(person, deal, src)}
         if surname_q:
             result["queued_question"] = surname_q
         if ev.get("owner_confirmed") and not owner_channel:
@@ -2654,6 +2665,24 @@ class Store:
                 "an apply marked as coming from the owner's own "
                 "channel can confirm a drastic or closing change")
         return result
+
+    def _relay_line(self, person, deal, src):
+        """One human line the agent relays verbatim after intake.
+        Engine-written so the confirmation cannot drift from stored
+        state, and short so session history stays lean."""
+        who = person["name"] + (f" ({person['company']})"
+                                if person.get("company") else "")
+        bits = [deal["stage"]]
+        if deal.get("amount") is not None:
+            bits.append(_fmt_money(deal["amount"],
+                                   deal.get("currency") or "USD"))
+        line = f"Stored: {who}, " + ", ".join(bits) + "."
+        if deal.get("next_action"):
+            line += f" Next: {deal['next_action']}"
+            if deal.get("due_date"):
+                line += f" by {_fmt_date(deal['due_date'])}"
+            line += "."
+        return line + f" Source {src}."
 
     def _split_candidate(self, person):
         """An existing short-form contact this new full-name person
@@ -3619,9 +3648,11 @@ class Store:
                     "facts": [{"field": f["field"],
                                "value": f.get("value")}
                               for f in facts]})
+        # Stable sort by date only: within one day, facts keep the
+        # order they were recorded. Sorting by source id put an
+        # owner correction before the message it corrected.
         entries.sort(key=lambda e: (e["on"] is not None,
-                                    e["on"] or "",
-                                    e["source_msg_id"]))
+                                    e["on"] or ""))
         return {"ok": True, "person": person["name"],
                 "person_id": person["id"],
                 "company": person.get("company"),
@@ -3716,6 +3747,9 @@ class Store:
                                     if d["deal_id"] == e["deal_id"]),
                                    "USD")
                         value = _fmt_money(value, cur)
+                    if isinstance(value, str) and \
+                            norm(value) in ("none", "null"):
+                        value = None  # legacy placeholder fact
                     if value is not None and str(value) not in shown:
                         shown.append(str(value))
                 if field == "person" and shown == [r["person"]]:
@@ -3724,8 +3758,15 @@ class Store:
                     continue
                 if field == "deal_title" and shown == [e["title"]]:
                     continue
-                bits.append(f"{label} " + " \u2192 ".join(
-                    esc(v) for v in shown) if shown else label)
+                if not shown and field in ("next_action",
+                                          "next_action_mention",
+                                          "due_date", "close_date"):
+                    bits.append("next action cleared"
+                                if "next_action" in field
+                                else label + " cleared")
+                else:
+                    bits.append(f"{label} " + " \u2192 ".join(
+                        esc(v) for v in shown) if shown else label)
             title = _real_title(e["title"])
             lines.append(f"- {when} · "
                          + (f"{esc(title)}: " if title else "")
@@ -3797,7 +3838,14 @@ class Store:
         if not target:
             return None
         cur = target.get("currency", "USD")
+        # A period target (this month/quarter/year) only counts
+        # deals won inside its window; last year's win must not
+        # flatter this quarter. Undated won deals are excluded and
+        # named, never silently counted. No period: every signed
+        # deal counts, as before.
+        start = target.get("start")
         open_amt = weighted = won = collected = 0.0
+        open_sizes, won_undated = [], 0.0
         for d in self.data["deals"]:
             if d.get("currency", "USD") != cur:
                 continue
@@ -3805,16 +3853,33 @@ class Store:
             if d["stage"] in OPEN_STAGES:
                 open_amt += amt
                 weighted += amt * STAGE_PROBABILITY[d["stage"]]
+                if amt > 0:
+                    open_sizes.append(amt)
             elif d["stage"] == "won":
+                since = d.get("stage_since")
+                if start and not since:
+                    won_undated += amt
+                    continue
+                if start and since < start:
+                    continue
                 won += amt
                 if d.get("payment_status") == "paid":
                     collected += amt
         remaining = max(target["amount"] - won, 0.0)
         today_d = parse_date(today) if today else date.today()
         by = target.get("by")
+        days_left = ((parse_date(by) - today_d).days if by else None)
+        # The gap a pro acts on: how much more open pipeline makes
+        # the usual 3x cover, sized in deals at the owner's own
+        # average open deal. No open deals, no invented average.
+        gap_3x = max(3 * remaining - open_amt, 0.0)
+        avg_open = (sum(open_sizes) / len(open_sizes)
+                    if open_sizes else None)
         return {"target": target["amount"], "currency": cur,
                 "by": by, "set_on": target.get("set_on"),
+                "period": target.get("period"), "start": start,
                 "won": won, "collected": collected,
+                "won_undated_excluded": won_undated,
                 "remaining": remaining,
                 "open_pipeline": open_amt,
                 "weighted_pipeline": weighted,
@@ -3824,8 +3889,17 @@ class Store:
                                       if remaining else None),
                 "attainment_pct": round(
                     won * 100 / target["amount"], 1),
-                "days_left": ((parse_date(by) - today_d).days
-                              if by else None)}
+                "days_left": days_left,
+                "gap_to_3x": gap_3x,
+                "avg_open_deal": avg_open,
+                "deals_needed_for_3x": (
+                    math.ceil(gap_3x / avg_open)
+                    if gap_3x and avg_open else
+                    (0 if not gap_3x else None)),
+                "weekly_pace_needed": (
+                    remaining * 7 / days_left
+                    if remaining and days_left and days_left > 0
+                    else None)}
 
     def _coverage_line(self, today=None):
         c = self.coverage(today)
@@ -3833,6 +3907,7 @@ class Store:
             return None
         cur = c["currency"]
         head = (f"Target: {_fmt_money(c['target'], cur)}"
+                + (f" this {c['period']}" if c.get("period") else "")
                 + (f" by {_fmt_date(c['by'])}" if c["by"] else "")
                 + f". Won {_fmt_money(c['won'], cur)} "
                   f"({c['attainment_pct']:g}%, collected "
@@ -3843,23 +3918,38 @@ class Store:
                 f"{_fmt_money(c['remaining'], cur)}. Open pipeline "
                 f"covers it {c['coverage']:g}x, weighted by stage "
                 f"odds {c['weighted_coverage']:g}x")
+        if c["gap_to_3x"]:
+            line += (f". Gap to the usual 3x cover: "
+                     f"{_fmt_money(c['gap_to_3x'], cur)} more open "
+                     f"pipeline")
+            if c["deals_needed_for_3x"]:
+                line += (f", about {c['deals_needed_for_3x']} more "
+                         f"deals at your average open deal of "
+                         f"{_fmt_money(c['avg_open_deal'], cur)}")
+            elif not c["avg_open_deal"]:
+                line += ("; no open deals yet to size that in deals")
+        if c["weekly_pace_needed"]:
+            line += (f". Pace: win about "
+                     f"{_fmt_money(c['weekly_pace_needed'], cur)} "
+                     f"a week from here")
+        if c["won_undated_excluded"]:
+            line += (f". {_fmt_money(c['won_undated_excluded'], cur)}"
+                     f" of won deals has no win date, so it is not "
+                     f"counted in this period")
         if c["days_left"] is not None and c["days_left"] < 0:
             line += (f". The target date passed "
                      f"{-c['days_left']}d ago; set a new one or "
                      f"clear it")
-        elif c["coverage"] < 3:
-            line += (". Under the usual 3x cover, so one slip "
-                     "puts the target out of reach")
         return line + "."
 
     def set_target(self, amount=None, currency=None, by=None,
-                   clear=False, today=None):
+                   period=None, clear=False, today=None):
         """Owner sets or clears the sales target coverage is read
         against. One undo reverses. Bare call just reports."""
         return self._locked(lambda: self._set_target(
-            amount, currency, by, clear, today))
+            amount, currency, by, period, clear, today))
 
-    def _set_target(self, amount, currency, by, clear, today):
+    def _set_target(self, amount, currency, by, period, clear, today):
         today_d = parse_date(today) if today else date.today()
         if clear:
             if not self.data.get("target"):
@@ -3877,8 +3967,9 @@ class Store:
             if not c:
                 return {"ok": True, "target": None,
                         "note": "No target set. Set one with "
-                                "target --amount 50000 --by "
-                                "2027-01-31 and the digest will "
+                                "target --amount 50000 "
+                                "--period quarter (or --by "
+                                "2027-01-31) and the digest will "
                                 "show whether the open pipeline "
                                 "covers what is still to win."}
             return {"ok": True, "coverage": c,
@@ -3894,7 +3985,32 @@ class Store:
             return {"ok": False, "error":
                     "the target currency must be a three-letter "
                     "code like USD or IDR; nothing was changed"}
+        period = (period or "").strip().lower() or None
+        if period not in (None, "month", "quarter", "year"):
+            return {"ok": False, "error":
+                    "the target period must be month, quarter, or "
+                    "year; nothing was changed"}
         by_iso = None
+        start_iso = None
+        if period:
+            # "50000 this quarter" is the whole input: the window
+            # is the current period, end date derived, win dates
+            # inside it count. An explicit --by still wins.
+            m = today_d.month
+            if period == "month":
+                start_d = today_d.replace(day=1)
+                end_d = (date(m // 12 + today_d.year, m % 12 + 1, 1)
+                         - timedelta(days=1))
+            elif period == "quarter":
+                qm = 3 * ((m - 1) // 3) + 1
+                start_d = date(today_d.year, qm, 1)
+                end_d = (date(today_d.year + (qm + 2) // 12,
+                              (qm + 2) % 12 + 1, 1)
+                         - timedelta(days=1))
+            else:
+                start_d = date(today_d.year, 1, 1)
+                end_d = date(today_d.year, 12, 31)
+            start_iso, by_iso = start_d.isoformat(), end_d.isoformat()
         if by:
             try:
                 by_iso = parse_date(by).isoformat()
@@ -3906,6 +4022,7 @@ class Store:
         self._snapshot("set sales target", today_d)
         self.data["target"] = {"amount": float(amount),
                                "currency": cur, "by": by_iso,
+                               "period": period, "start": start_iso,
                                "set_on": today_d.isoformat()}
         self.save()
         return {"ok": True, "coverage": self.coverage(today_d),
@@ -5708,6 +5825,10 @@ def main(argv=None):
     to.add_argument("--format", choices=["json", "md"], default="json")
     ro = sub.add_parser("roster", help="compact known-contacts list for intake")
     ro.add_argument("--limit", type=int, default=50)
+    pr = sub.add_parser("prep", help="one-call intake prep: extraction "
+                        "prompt plus known-contacts roster, so a forward "
+                        "costs two tool calls (prep, apply), not four")
+    pr.add_argument("--limit", type=int, default=50)
     qu = sub.add_parser("questions", help="questions waiting for the owner")
     qu.add_argument("--format", choices=["json", "md"], default="json")
     e = sub.add_parser("export", help="export the pipeline as markdown or CSV")
@@ -5809,6 +5930,10 @@ def main(argv=None):
     tg.add_argument("--currency", default=None,
                     help="three-letter code, default USD")
     tg.add_argument("--by", default=None, help="target date, YYYY-MM-DD")
+    tg.add_argument("--period", default=None,
+                    choices=["month", "quarter", "year"],
+                    help="this month/quarter/year: window and end "
+                         "date derived, only wins inside it count")
     tg.add_argument("--clear", action="store_true",
                     help="remove the target")
     tg.add_argument("--today", default=None)
@@ -5820,7 +5945,7 @@ def main(argv=None):
     dl.add_argument("--confirm", required=True,
                     help="repeat the exact person/deal id to confirm deletion")
     a = ap.parse_args(argv)
-    read_cmds = {"queue", "digest", "search", "totals", "roster",
+    read_cmds = {"queue", "digest", "search", "totals", "roster", "prep",
                  "questions", "export", "undo", "timeline"}
     if a.cmd in read_cmds and not os.path.exists(
             os.path.realpath(a.store)):
@@ -5874,6 +5999,29 @@ def main(argv=None):
                 print(json.dumps(store.totals()))
         elif a.cmd == "roster":
             print(json.dumps(store.roster(a.limit)))
+        elif a.cmd == "prep":
+            here = os.path.dirname(os.path.abspath(__file__))
+            prompt = None
+            for cand in (os.path.join(here, "INTAKE-PROMPT.md"),
+                         os.path.join(here, "skill", "nextaction",
+                                      "INTAKE-PROMPT.md"),
+                         os.path.join(os.getcwd(), "skills",
+                                      "nextaction", "INTAKE-PROMPT.md"),
+                         os.path.join(os.getcwd(), "skill",
+                                      "nextaction", "INTAKE-PROMPT.md")):
+                if os.path.exists(cand):
+                    with open(cand, encoding="utf-8") as fh:
+                        prompt = fh.read()
+                    break
+            if prompt is None:
+                print(json.dumps({"ok": False, "error":
+                    "INTAKE-PROMPT.md not found beside the engine or "
+                    "in skills/nextaction; nothing was changed"}))
+                return 2
+            sys.stdout.write(prompt.rstrip() + "\n\n"
+                             "<known_roster_data>\n"
+                             + json.dumps(store.roster(a.limit))
+                             + "\n</known_roster_data>\n")
         elif a.cmd == "questions":
             if a.format == "md":
                 qs = store.data["questions"]
@@ -5991,8 +6139,8 @@ def main(argv=None):
                     return 2
             result = store.set_target(amount=amount,
                                       currency=a.currency,
-                                      by=a.by, clear=a.clear,
-                                      today=a.today)
+                                      by=a.by, period=a.period,
+                                      clear=a.clear, today=a.today)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":
