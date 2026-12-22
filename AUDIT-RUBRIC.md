@@ -571,3 +571,9 @@ strengthened, grades unchanged. Salesforce `Currency ISO Code`
 import fix: IDR/EUR deals no longer counted as USD (digest had
 claimed $150,021,500 open). Tests 316/316 root+repo, spend $0.
 Q5/Q2/Q13 PARTIAL remain lowest, channel owner-gated.
+
+2026-12-22 17:38 WIB: import --update sync (fresher re-export takes
+file values with named changes + one undo; default still never
+overwrites, conflict report names the sync path). Q8/Q10
+strengthened, grades unchanged. Q5/Q2/Q13 PARTIAL remain lowest,
+channel owner-gated.

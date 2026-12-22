@@ -56,7 +56,11 @@ Header names match case-insensitively, including HubSpot and Salesforce
 names. Unread columns are ignored and listed; relay that list. The
 engine enforces: bad rows reported by number and skipped, existing
 person plus title fills empty fields only with differences reported,
-re-import creates nothing new, empty amount stays unset, ambiguous slash
+re-import creates nothing new. If the owner says the file is the
+fresher record (a re-export after deals moved), dry-run then run the
+same import with `--update`: matched deals take the file's amount,
+stage, dates, and next action, each change named in the report, one
+undo reverses the sync. Never add `--update` on your own guess, empty amount stays unset, ambiguous slash
 dates refused until `--date-format mdy|dmy`, every fact sourced to file
 and row, whole import one undo. Never edit their CSV silently or invent
 a value to make a row pass. After importing, run the digest. Imported

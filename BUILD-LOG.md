@@ -1883,3 +1883,34 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   fresh-store import+digest dogfooded. Spend $0/$0.05. Q8/Q10
   strengthened, grades unchanged; lowest Q5/Q2/Q13 PARTIAL
   owner-gated channel/setup, never faked.
+
+## Loop 2026-12-22 17:38 WIB: import --update sync for fresher exports
+- Big-lane unit (grades unchanged three units; lowest Q5/Q2/Q13
+  PARTIAL owner-gated): pro seller re-import journey. Bark
+  reproduced on the HubSpot fixture: re-export a week later with
+  Sarah Lim closed won at $20,000 (was proposal $18,500) and the
+  import reported the differences, kept the stale values, and
+  offered no path to accept the file. A seller syncing weekly
+  from the old tool hits a dead end and the digest keeps chasing
+  a won deal as overdue.
+- Fix: `import --update` (explicit opt-in, dry-run first in
+  REFERENCE) syncs matched deals to the file's amount, stage,
+  dates, next action, company, and email. Every change is named
+  row by row ("amount 18,500 to 20,000; stage 'proposal' to
+  'won'; due date cleared (deal won)"), amount history and facts
+  keep the old value with its source, a terminal stage clears
+  the pre-close promise and the file's stale next-activity date
+  cannot resurrect it, and one undo reverses the whole sync.
+  Default import unchanged; its conflict report now names the
+  --update path instead of dead-ending. Import help now lists
+  Pipedrive and Zoho, which already imported.
+- Dogfooded CLI fresh store: import, conflict report with hint,
+  --update --dry-run writes nothing, --update syncs, digest
+  stops chasing Sarah and counts 2 won-not-invoiced, undo
+  restores proposal $18,500 due 19 Dec. Regression test added.
+- Tests 323/323 root+repo (includes parallel lanes' unpushed
+  demo/mockup/Pipedrive/Zoho work in the shared tree; this unit
+  touched engine, its test, README, REFERENCE, logs only), six
+  engine copies identical. Spend $0/$0.05. Q8/Q10 strengthened,
+  grades unchanged; lowest Q5/Q2/Q13 PARTIAL owner-gated
+  channel/setup, never faked.

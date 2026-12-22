@@ -721,7 +721,17 @@ IMPORT_HEADERS = {
     "opportunity name": "title", "opportunity": "title",
     "deal": "title",
     "stage": "stage", "deal stage": "stage",
-    "pipeline stage": "stage", "status": "stage",
+    "pipeline stage": "stage",
+    # Pipedrive keeps Status (open/won/lost) apart from the stage a
+    # deal reached, and prefixes export headers with the entity:
+    # Deal - Title, Person - Name, Organization - Name. Ignoring
+    # the prefixes refused the whole file (no person column found),
+    # and reading stage alone would reopen won/lost deals.
+    "status": "deal_status", "deal status": "deal_status",
+    "person name": "person", "organization name": "company",
+    "organisation name": "company", "deal currency": "currency",
+    "deal expected close date": "close_date",
+    "deal lost reason": "lost_reason", "person email": "email",
     "amount": "amount", "deal amount": "amount", "value": "amount",
     "deal value": "amount", "price": "amount",
     "expected revenue": "amount",
@@ -782,6 +792,7 @@ IMPORT_STAGES = {
     "initial contact": "discovery", "open": "discovery",
     "discovery call booked": "discovery",
     "discovery call": "discovery", "intro call booked": "discovery",
+    "lead in": "discovery", "contact made": "discovery",
     "meeting booked": "discovery", "demo scheduled": "discovery",
     "demo booked": "discovery",
     "qualified": "qualified", "qualification": "qualified",
@@ -793,14 +804,32 @@ IMPORT_STAGES = {
     "proposal": "proposal", "proposal price quote": "proposal",
     "presentation scheduled": "proposal", "presentation": "proposal",
     "quote sent": "proposal", "quoted": "proposal",
-    "proposal sent": "proposal",
+    "proposal sent": "proposal", "proposal made": "proposal",
     "negotiation": "negotiation",
     "negotiation review": "negotiation",
     "decision maker bought in": "negotiation",
     "contract sent": "negotiation",
+    "negotiations started": "negotiation",
     "won": "won", "closed won": "won",
     "lost": "lost", "closed lost": "lost",
 }
+
+
+def _import_stage(word):
+    """Stage for a normalised import stage/status word, or None.
+
+    Zoho's default pipeline ends in "Closed-Lost to Competition",
+    and sellers rename the tail ("Closed Lost - No Budget").
+    Refusing those rows made lost deals vanish from totals, so
+    any closed-won/closed-lost prefix reads as won/lost.
+    """
+    if word in IMPORT_STAGES:
+        return IMPORT_STAGES[word]
+    if word.startswith("closed lost"):
+        return "lost"
+    if word.startswith("closed won"):
+        return "won"
+    return None
 EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
                   "email", "title", "stage", "amount", "currency",
                   "next_action", "due_date", "close_date",
@@ -5898,7 +5927,7 @@ class Store:
         return buf.getvalue()
 
     def import_csv(self, text, filename="import.csv", dry_run=False,
-                   date_format="auto", today=None):
+                   date_format="auto", today=None, update=False):
         """Import deals from CSV text as one undoable operation.
 
         The whole file is simulated on a copy first, so --dry-run
@@ -5913,9 +5942,14 @@ class Store:
         That is what lets duplicate titles and merged untitled deals
         survive a restore with totals intact. A row without ids
         whose person and deal title already exist merges by filling
-        empty fields only. It never overwrites a
+        empty fields only. By default it never overwrites a
         stored value; differences are reported as conflicts and the
-        stored value stays. Re-running the same file therefore
+        stored value stays. With update=True (the owner re-importing
+        a fresher export from the old tool on purpose) a matched
+        deal instead takes the file's amount, stage, dates, and
+        next action, every change is named in the report, and the
+        same one undo reverses the whole sync. Re-running the same
+        file therefore
         creates nothing new. Every imported fact carries a source id
         naming the file and row. Importing never stamps a fresh
         last_touched: only a last-activity date the file itself
@@ -5927,7 +5961,7 @@ class Store:
             if self.path and os.path.exists(self.path):
                 self._load()
             return self._import_csv(text, filename, dry_run,
-                                    date_format, today)
+                                    date_format, today, update)
         # Simulate the whole file outside the write lock so a large
         # import does not block applies for its full duration, then
         # take the lock only to commit. If the store changed under
@@ -5937,7 +5971,7 @@ class Store:
             self._load()
         base_hash = self._file_hash
         report, simulated = self._import_csv(
-            text, filename, dry_run, date_format, today,
+            text, filename, dry_run, date_format, today, update,
             simulate_only=True)
         if simulated is None:
             return report
@@ -5945,7 +5979,7 @@ class Store:
         def commit():
             if self._file_hash != base_hash:
                 return self._import_csv(text, filename, dry_run,
-                                        date_format, today)
+                                        date_format, today, update)
             base = os.path.basename(filename or "import.csv") \
                 or "import.csv"
             self._snapshot(
@@ -5959,9 +5993,10 @@ class Store:
         return self._locked(commit)
 
     def _import_csv_core(self, text, filename, dry_run, date_format,
-                         today, simulate_only=False):
+                         today, update=False, simulate_only=False):
         base = os.path.basename(filename or "import.csv") or "import.csv"
-        report = {"ok": True, "dry_run": bool(dry_run), "file": base,
+        report = {"ok": True, "dry_run": bool(dry_run),
+                  "update": bool(update), "conflicts": 0, "file": base,
                   "rows_total": 0, "created_deals": 0,
                   "created_people": 0, "merged": 0,
                   "skipped_duplicates": 0, "skipped_bad": 0,
@@ -6030,7 +6065,8 @@ class Store:
         self.data = copy.deepcopy(original)
         try:
             self._import_rows(rows, headers, col_field, own_export,
-                              base, date_format, report, today)
+                              base, date_format, report, today,
+                              update)
             simulated = self.data
         finally:
             self.data = original
@@ -6053,16 +6089,17 @@ class Store:
         return report
 
     def _import_csv(self, text, filename, dry_run, date_format, today,
-                    simulate_only=False):
+                    update=False, simulate_only=False):
         result = self._import_csv_core(
-            text, filename, dry_run, date_format, today,
+            text, filename, dry_run, date_format, today, update,
             simulate_only=simulate_only)
         if simulate_only and not isinstance(result, tuple):
             return result, None
         return result
 
     def _import_rows(self, rows, headers, col_field, own_export, base,
-                     date_format, report, today=None):
+                     date_format, report, today=None, update=False):
+        self._import_update = bool(update)
         # Index existing deals once; per-row scans made import
         # quadratic at a few thousand deals.
         self._import_deal_index = {}
@@ -6109,13 +6146,30 @@ class Store:
                 problems.append(f"the email {raw['email']!r} does not "
                                 f"read as an email address")
             stage_word = _norm_header(raw.get("stage") or "")
-            stage = IMPORT_STAGES.get(stage_word, "discovery") \
-                if stage_word else "discovery"
-            if stage_word and stage_word not in IMPORT_STAGES:
+            stage = _import_stage(stage_word) or "discovery"
+            if stage_word and _import_stage(stage_word) is None:
                 problems.append(
                     f"the stage {raw['stage']!r} is not a stage "
                     f"NextAction knows ({', '.join(STAGES)}; common "
                     f"HubSpot and Salesforce stage names also work)")
+            status_word = _norm_header(raw.get("deal_status") or "")
+            if status_word in ("won", "lost"):
+                # Status wins over the stage reached: a lost deal
+                # still records the stage it died in, and counting
+                # it open would invent pipeline money.
+                stage = status_word
+            elif status_word == "open":
+                pass  # stage column already says where it sits
+            elif status_word:
+                if not stage_word and \
+                        _import_stage(status_word) is not None:
+                    # A spreadsheet whose only stage column is
+                    # headed Status keeps working as before.
+                    stage = _import_stage(status_word)
+                elif _import_stage(status_word) is None:
+                    problems.append(
+                        f"the status {raw['deal_status']!r} is not "
+                        f"open, won, or lost")
             amount, amount_currency, amount_error = \
                 _parse_import_amount(raw.get("amount"), own_export)
             if amount_error:
@@ -6368,8 +6422,11 @@ class Store:
             self._bump_seq_past("p", person["id"])
             report["created_people"] += 1
         else:
-            _filled, conflicts = self._import_fill_person(
-                person, row, src, deal=None)
+            _filled, conflicts, _upd = self._import_fill_person(
+                person, row, src, deal=None,
+                update=getattr(self, "_import_update", False))
+            report["conflicts"] = report.get("conflicts", 0) + \
+                len(conflicts)
             for conflict in conflicts:
                 report["warnings"].append(
                     {"row": row_no,
@@ -6439,10 +6496,12 @@ class Store:
                                   "title": row["title"],
                                   "new_person": created_person})
 
-    def _import_fill_person(self, person, row, src, deal):
+    def _import_fill_person(self, person, row, src, deal,
+                            update=False):
         """Fill a missing company/email from an import row. Returns
-        (filled, conflicts) in owner wording; never overwrites."""
-        filled, conflicts = [], []
+        (filled, conflicts, updated) in owner wording. Overwrites
+        only when the owner asked for --update sync."""
+        filled, conflicts, updated = [], [], []
         for field in ("company", "email"):
             incoming, stored = row[field], person.get(field)
             if not incoming:
@@ -6455,19 +6514,40 @@ class Store:
                         {"field": field, "value": incoming,
                          "source_msg_id": src})
             elif norm(stored) != norm(incoming):
-                conflicts.append(
-                    f"the {field} on file is {stored!r}, the file "
-                    f"says {incoming!r}; the one on file stays")
-        return filled, conflicts
+                if update:
+                    person[field] = incoming
+                    updated.append(
+                        f"{field} {stored!r} to {incoming!r}")
+                    if deal is not None:
+                        deal["facts"].append(
+                            {"field": field, "value": incoming,
+                             "source_msg_id": src})
+                else:
+                    conflicts.append(
+                        f"the {field} on file is {stored!r}, the "
+                        f"file says {incoming!r}; the one on file "
+                        f"stays")
+        return filled, conflicts, updated
 
     def _import_merge(self, row_no, row, src, person, deal, report,
                       retitled=False):
-        filled, conflicts = self._import_fill_person(
-            person, row, src, deal)
+        update = getattr(self, "_import_update", False)
+        filled, conflicts, updated = self._import_fill_person(
+            person, row, src, deal, update=update)
+        cleared = set()
         if retitled:
             filled.append("deal title")
+
+        def set_field(field, value, label=None):
+            old = deal.get(field)
+            deal[field] = value
+            deal["facts"].append({"field": field, "value": value,
+                                  "source_msg_id": src})
+            updated.append(f"{label or field} {old!r} to {value!r}")
+
         # Currency fills only while no amount is stored: with an
         # amount on file the stored currency is part of that fact.
+        # --update sync is the one exception, and it names both.
         if deal["amount"] is None and row["amount"] is not None:
             deal["amount"] = row["amount"]
             deal["amount_history"].append(
@@ -6484,20 +6564,56 @@ class Store:
                 filled.append("currency")
         elif row["amount"] is not None and \
                 deal["amount"] != row["amount"]:
-            conflicts.append(
-                f"the amount on file is {deal['amount']:,.0f}, the "
-                f"file says {row['amount']:,.0f}; the one on file "
-                f"stays")
+            if update:
+                old = deal["amount"]
+                deal["amount"] = row["amount"]
+                deal["amount_history"].append(
+                    {"amount": row["amount"], "source_msg_id": src})
+                deal["facts"].append({"field": "amount",
+                                      "value": row["amount"],
+                                      "source_msg_id": src})
+                updated.append(
+                    f"amount {old:,.0f} to {row['amount']:,.0f}")
+                if deal.get("currency", "USD") != row["currency"]:
+                    set_field("currency", row["currency"])
+            else:
+                conflicts.append(
+                    f"the amount on file is {deal['amount']:,.0f}, "
+                    f"the file says {row['amount']:,.0f}; the one "
+                    f"on file stays")
         elif row["amount"] is not None and \
                 deal.get("currency", "USD") != row["currency"]:
-            conflicts.append(
-                f"the currency on file is "
-                f"{deal.get('currency', 'USD')}, the file says "
-                f"{row['currency']}; the one on file stays")
+            if update:
+                set_field("currency", row["currency"])
+            else:
+                conflicts.append(
+                    f"the currency on file is "
+                    f"{deal.get('currency', 'USD')}, the file says "
+                    f"{row['currency']}; the one on file stays")
         if deal["stage"] != row["stage"]:
-            conflicts.append(
-                f"the stage on file is {deal['stage']}, the file "
-                f"says {row['stage']}; the one on file stays")
+            if update:
+                set_field("stage", row["stage"])
+                deal["stage_since"] = (
+                    getattr(self, "_import_today", None)
+                    or date.today().isoformat())
+                if row["stage"] in ("won", "lost") and \
+                        not row.get("next_action"):
+                    # Terminal stage clears the pre-close promise,
+                    # same as closing in chat; a next action the
+                    # file itself states (kickoff, invoice) stays.
+                    for field in ("next_action", "due_date",
+                                  "snoozed_until"):
+                        if deal.get(field):
+                            deal[field] = None
+                            cleared.add(field)
+                            updated.append(
+                                f"{field.replace('_', ' ')} cleared "
+                                f"(deal {row['stage']})")
+            else:
+                conflicts.append(
+                    f"the stage on file is {deal['stage']}, the "
+                    f"file says {row['stage']}; the one on file "
+                    f"stays")
         for field, label in (("next_action", "next action"),
                              ("due_date", "due date"),
                              ("close_date", "close date"),
@@ -6508,7 +6624,10 @@ class Store:
                              ("lost_reason", "lost reason"),
                              ("last_touched", "last activity date")):
             incoming = row.get(field)
-            if not incoming:
+            if not incoming or field in cleared:
+                # A date the terminal-stage sync just cleared is
+                # the pre-close promise, not a fresh obligation;
+                # the file stating it again must not resurrect it.
                 continue
             if not deal.get(field):
                 deal[field] = incoming
@@ -6517,17 +6636,23 @@ class Store:
                                       "source_msg_id": src})
                 filled.append(field)
             elif deal[field] != incoming:
-                conflicts.append(
-                    f"the {label} on file is {deal[field]!r}, the "
-                    f"file says {incoming!r}; the one on file stays")
-        if filled:
+                if update:
+                    set_field(field, incoming, label)
+                else:
+                    conflicts.append(
+                        f"the {label} on file is {deal[field]!r}, "
+                        f"the file says {incoming!r}; the one on "
+                        f"file stays")
+        report["conflicts"] = report.get("conflicts", 0) + \
+            len(conflicts)
+        if filled or updated:
             if src not in person["sources"]:
                 person["sources"].append(src)
             report["merged"] += 1
             report["merged_rows"].append({
                 "row": row_no, "person": person["name"],
                 "title": deal["title"], "filled": filled,
-                "conflicts": conflicts})
+                "updated": updated, "conflicts": conflicts})
         else:
             # A duplicate row mutates nothing, which is what makes
             # re-running the same import a no-op.
@@ -6697,6 +6822,15 @@ def import_report_markdown(report):
             for c in report["ignored_columns"]))
     entries = []
     for entry in report["merged_rows"]:
+        if entry.get("updated"):
+            title = _real_title(entry["title"])
+            entries.append((entry["row"],
+                            f"Row {entry['row']} "
+                            f"({esc(entry['person'])}"
+                            + (f" / {esc(title)}" if title else "")
+                            + "): updated "
+                            + "; ".join(esc(u)
+                                        for u in entry["updated"])))
         if entry["conflicts"]:
             title = _real_title(entry["title"])
             entries.append((entry["row"],
@@ -6714,6 +6848,12 @@ def import_report_markdown(report):
         entries.append((entry["row"], esc(entry["message"])))
     for _row, text in sorted(entries, key=lambda e: e[0]):
         lines.append(f"- {text}")
+    if report.get("conflicts") and not report.get("update"):
+        lines.append("Differences above kept the values on file. "
+                     "If the file is the fresher record, run the "
+                     "same import with --update to take the file's "
+                     "values instead; every change is named and "
+                     "one undo reverses the whole sync.")
     if report["dry_run"]:
         lines.append("Run the same command without --dry-run to "
                      "import for real.")
@@ -6773,11 +6913,17 @@ def main(argv=None):
     e.add_argument("--format", choices=["csv", "md"], default="md")
     e.add_argument("--today", default=date.today().isoformat())
     im = sub.add_parser("import", help="import deals from a CSV file "
-                        "(NextAction export, HubSpot, Salesforce, or a "
-                        "spreadsheet)")
+                        "(NextAction export, HubSpot, Salesforce, "
+                        "Pipedrive, Zoho, or a spreadsheet)")
     im.add_argument("path", help="CSV file to import")
     im.add_argument("--dry-run", action="store_true",
                     help="report what would happen and write nothing")
+    im.add_argument("--update", action="store_true",
+                    help="sync matched deals to the file's amount, "
+                         "stage, dates, and next action (default: "
+                         "differences are reported and the values "
+                         "on file stay); every change is named "
+                         "and one undo reverses the sync")
     im.add_argument("--date-format", choices=["auto", "mdy", "dmy"],
                     default="auto",
                     help="how to read slash dates like 01/05/2027; "
@@ -7010,7 +7156,8 @@ def main(argv=None):
             result = store.import_csv(text, filename=a.path,
                                       dry_run=a.dry_run,
                                       date_format=a.date_format,
-                                      today=a.today)
+                                      today=a.today,
+                                      update=a.update)
             if a.format == "json":
                 print(_json_dumps(result, indent=1))
             else:

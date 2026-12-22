@@ -1452,6 +1452,52 @@ class TestCsvImport(unittest.TestCase):
         self.assertFalse(second["changed"])
         self.assertEqual(s.data, snapshot)
 
+    def test_import_update_syncs_fresher_export(self):
+        # Pro journey: the seller re-exports from HubSpot a week
+        # later. The deal closed won at a higher amount. Default
+        # import must keep stored values and say how to sync;
+        # --update takes the file's values, names each change,
+        # clears the pre-close promise, and one undo reverses it.
+        from nextaction import import_report_markdown
+        head = ("Record ID,Deal Name,Deal Stage,Amount,Close Date,"
+                "Associated Contact,Next Activity Date\n")
+        before = head + ("88412001,Website Rebuild,"
+                         "Presentation Scheduled,18500,2027-01-15,"
+                         "Sarah Lim,2026-12-19\n")
+        after = head + ("88412001,Website Rebuild,Closed Won,"
+                        "20000,2027-01-15,Sarah Lim,2026-12-19\n")
+        s = Store()
+        s.import_csv(before, "hubspot.csv", today="2026-12-22")
+        kept = s.import_csv(after, "hubspot.csv",
+                            today="2026-12-22")
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"]),
+                         ("proposal", 18500))
+        self.assertGreaterEqual(kept["conflicts"], 2)
+        self.assertIn("--update", import_report_markdown(kept))
+        dry = s.import_csv(after, "hubspot.csv", dry_run=True,
+                           today="2026-12-22", update=True)
+        self.assertTrue(dry["merged_rows"][0]["updated"], dry)
+        self.assertEqual(s.data["deals"][0]["stage"], "proposal")
+        synced = s.import_csv(after, "hubspot.csv",
+                              today="2026-12-22", update=True)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"]),
+                         ("won", 20000))
+        self.assertIsNone(deal["due_date"])
+        self.assertIsNone(deal["next_action"])
+        self.assertEqual(
+            [h["amount"] for h in deal["amount_history"]],
+            [18500, 20000])
+        text = import_report_markdown(synced)
+        self.assertIn("amount 18,500 to 20,000", text)
+        self.assertIn("stage 'proposal' to 'won'", text)
+        self.assertTrue(s.undo()["ok"])
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"],
+                          deal["due_date"]),
+                         ("proposal", 18500, "2026-12-19"))
+
     def test_export_ids_restore_duplicate_and_untitled_titles(self):
         # Two same-name contacts merged into one person leave two
         # deals sharing a title. Without identity columns the
@@ -1702,6 +1748,93 @@ class TestCsvImport(unittest.TestCase):
         digest = s.digest_markdown(today="2026-12-22")
         self.assertNotIn("$150,012,000", digest)
         self.assertIn("IDR 150,000,000", digest)
+
+    def test_pipedrive_entity_prefixed_export_imports(self):
+        # Pro journey bark 2026-12-22: Pipedrive list-view exports
+        # prefix headers with the entity (Deal - Title, Person -
+        # Name) and keep Status (open/won/lost) apart from Stage.
+        # Unmapped prefixes refused the whole file; stage alone
+        # would reopen won and lost deals as open pipeline.
+        pipedrive = (
+            "Deal - ID,Deal - Title,Deal - Value,Deal - Currency,"
+            "Deal - Stage,Deal - Status,Organization - Name,"
+            "Person - Name,Deal - Expected close date,"
+            "Deal - Lost reason\n"
+            "101,Website rebuild,18500,USD,Proposal Made,Open,"
+            "Acme Pte Ltd,Sarah Lim,2027-01-15,\n"
+            "102,Brand refresh,9500,EUR,Qualified,Open,Northwind,"
+            "Maya Chen,2027-01-10,\n"
+            "103,SEO retainer,7300,USD,Proposal Made,Won,"
+            "Park Dental,Jonah Park,2026-12-30,\n"
+            "104,Auto site,3000,USD,Qualified,Lost,Ortiz Auto,"
+            "Sam Ortiz,2026-12-15,Chose a cheaper vendor\n")
+        s = Store()
+        r = s.import_csv(pipedrive, "pipedrive.csv")
+        self.assertEqual(r["created_deals"], 4, r)
+        self.assertEqual(r["skipped_bad"], 0, r)
+        totals = s.totals()
+        self.assertEqual(totals["open_deals"], 2, totals)
+        self.assertEqual(
+            totals["by_currency"]["USD"]["open_pipeline"], 18500)
+        self.assertEqual(totals["by_currency"]["USD"]["won"], 7300)
+        self.assertEqual(totals["by_currency"]["USD"]["lost"], 3000)
+        self.assertEqual(
+            totals["by_currency"]["EUR"]["open_pipeline"], 9500)
+        lost = [d for d in s.data["deals"] if d["stage"] == "lost"]
+        self.assertEqual(lost[0]["lost_reason"],
+                         "Chose a cheaper vendor")
+        # A spreadsheet whose only stage column is headed Status
+        # still reads stage words from it.
+        sheet = ("Name,Title,Amount,Status\n"
+                 "Ana Ruiz,Retainer,6600,Qualified\n")
+        s2 = Store()
+        r2 = s2.import_csv(sheet, "sheet.csv")
+        self.assertEqual(r2["created_deals"], 1, r2)
+        self.assertEqual(s2.data["deals"][0]["stage"], "qualified")
+
+    def test_zoho_closed_lost_to_competition_imports(self):
+        # Pro journey bark 2026-12-22: Zoho's default pipeline
+        # ends in "Closed-Lost to Competition". That row was
+        # refused, so a $15,000 lost deal vanished and lost
+        # totals read $0 beside a pipeline that had lost it.
+        zoho = (
+            "Deal Name,Account Name,Contact Name,Stage,Amount,"
+            "Currency,Closing Date,Probability (%),"
+            "Expected Revenue,Lead Source\n"
+            "Website rebuild,Acme Studio,Maya Chen,"
+            "Proposal/Price Quote,12000,USD,2027-01-15,75,9000,"
+            "Referral\n"
+            "Retainer Q1,Beta Labs,Tom Alvarez,Negotiation/Review,"
+            "8500,USD,2026-12-30,90,7650,Web\n"
+            "Logo pack,Gamma Co,Sari Dewi,Closed Won,4200,USD,"
+            "2026-12-10,100,4200,Referral\n"
+            "App prototype,Delta Inc,Jonah Park,"
+            "Closed-Lost to Competition,15000,USD,2026-12-05,0,0,"
+            "Cold\n"
+            "Brand audit,Epsilon,Li Wei,Qualification,6000,EUR,"
+            "2027-02-01,10,600,Web\n")
+        s = Store()
+        r = s.import_csv(zoho, "zoho.csv")
+        self.assertEqual(r["created_deals"], 5, r)
+        self.assertEqual(r["skipped_bad"], 0, r)
+        totals = s.totals()
+        self.assertEqual(totals["open_deals"], 3, totals)
+        self.assertEqual(
+            totals["by_currency"]["USD"]["open_pipeline"], 20500)
+        self.assertEqual(totals["by_currency"]["USD"]["won"], 4200)
+        self.assertEqual(totals["by_currency"]["USD"]["lost"], 15000)
+        self.assertEqual(
+            totals["by_currency"]["EUR"]["open_pipeline"], 6000)
+        stages = {d["title"]: d["stage"] for d in s.data["deals"]}
+        self.assertEqual(stages["App prototype"], "lost")
+        self.assertEqual(stages["Website rebuild"], "proposal")
+        # A renamed closed tail reads the same way.
+        sheet = ("Name,Title,Amount,Stage\n"
+                 "Ana Ruiz,Retainer,6600,Closed Lost - No Budget\n")
+        s2 = Store()
+        r2 = s2.import_csv(sheet, "sheet.csv")
+        self.assertEqual(r2["created_deals"], 1, r2)
+        self.assertEqual(s2.data["deals"][0]["stage"], "lost")
 
     def test_formula_guard_round_trip(self):
         s = Store()
