@@ -4580,6 +4580,38 @@ class TestQueueEarliestObligation(unittest.TestCase):
         self.assertIn("next: send invoice · no due date",
                       s.timeline_markdown("Nina Park"))
 
+    def test_digest_start_here_matches_queue_top(self):
+        # 10:58 bark: demo digest Start here chased Sam's invoice
+        # 2d late while queue top was Maya's promise 3d overdue on
+        # the owner. One ranking rule: most days overdue wins,
+        # amount breaks ties, whichever lens listed the obligation.
+        def build(maya_due, maya_amount=4500):
+            s = Store()
+            s.apply_event({"source_msg_id": "q5", "person": "Maya Chen",
+                           "amount": maya_amount, "stage": "proposal",
+                           "next_action": "Send revised quote",
+                           "due_date": maya_due}, today="2026-12-18")
+            s.apply_event({"source_msg_id": "q6", "person": "Sam Lee",
+                           "amount": 6000, "stage": "won",
+                           "payment_status": "invoiced",
+                           "invoice_due_date": "2026-12-20"},
+                          today="2026-12-18")
+            return s
+        s = build("2026-12-19")  # Maya 3d late, invoice 2d late
+        self.assertEqual(s.queue("2026-12-22")[0]["person"],
+                         "Maya Chen")
+        self.assertIn("Start here: Send revised quote — Maya Chen",
+                      s.digest_markdown("2026-12-22"))
+        s = build("2026-12-21")  # Maya 1d late, invoice 2d late
+        self.assertEqual(s.queue("2026-12-22")[0]["person"], "Sam Lee")
+        self.assertIn("Start here: chase payment — Sam Lee",
+                      s.digest_markdown("2026-12-22"))
+        s = build("2026-12-20", maya_amount=9000)  # tie days, Maya bigger
+        self.assertEqual(s.queue("2026-12-22")[0]["person"],
+                         "Maya Chen")
+        self.assertIn("Start here: Send revised quote — Maya Chen",
+                      s.digest_markdown("2026-12-22"))
+
 class TestUnseenFixtureSalvage20261222(unittest.TestCase):
     """General omission classes measured on fixture-unseen."""
 

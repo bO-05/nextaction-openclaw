@@ -1573,3 +1573,17 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   test incl re-import no-op. Tests 301/301 root and repo, six
   engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 10:58 WIB: digest Start here matches queue top
+- Owner bark on fresh demo store: digest Start here chased Sam Lee's
+  invoice 2d late while queue top was Maya Chen's promise 3d overdue
+  on the owner. Reproduced before fix; the invoice lens won Start
+  here unconditionally, queue ranked purely by days overdue.
+- Fixed: one ranking rule, most days overdue wins and amount breaks
+  ties, whichever lens listed the obligation. Demo Start here now
+  Send revised quote, Maya Chen, matching queue top; invoice still
+  leads when it is the most overdue. Regression test covers both
+  directions plus the amount tiebreak. README engine count 270 to
+  273 corrected. Tests 302/302 root and repo, six engine copies
+  identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

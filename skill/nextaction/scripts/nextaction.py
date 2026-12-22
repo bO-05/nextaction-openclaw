@@ -5180,13 +5180,22 @@ class Store:
             lines.append("Nothing needs you today.")
         # Start here is the owner's move, never 'wait': a deal whose
         # ball sits with the customer becomes a chase only when
-        # nothing of the owner's own is due.
+        # nothing of the owner's own is due. One ranking rule with
+        # queue(): most days overdue wins, amount breaks ties, so an
+        # overdue invoice chase and an overdue promise of the owner's
+        # compete on lateness, not on which lens listed them. The
+        # digest top and the queue top must never disagree.
         mine = [r for r in (d["overdue"] + d["due_today"]
                             + d.get("due_soon", []))
                 if not r.get("waiting_on_them")]
         first = (mine or d["stale"] or d["unscheduled"]
                  or d.get("waiting_overdue"))
-        if d.get("overdue_invoices"):
+        invoice_first = bool(d.get("overdue_invoices")) and (
+            not mine
+            or (d["overdue_invoices"][0]["invoice_days_overdue"],
+                d["overdue_invoices"][0]["amount"] or 0)
+            >= (mine[0]["days_overdue"], mine[0]["amount"] or 0))
+        if invoice_first:
             r = d["overdue_invoices"][0]
             lines.append(
                 f"Start here: chase payment — {esc(r['person'])}"
