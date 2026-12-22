@@ -23,6 +23,8 @@ the first run arrived. The queue goes to the owner only. Isolated
 session is deliberate: the digest turn starts with a clean context
 instead of re-sending the whole intake history every morning.
 
+If OpenClaw runs on a machine in a different timezone than you (a UTC VPS is the common case), set `NEXTACTION_TZ` to your IANA zone, for example `NEXTACTION_TZ=Asia/Jakarta`, in the environment the engine runs in. Every command then reads "today" in your zone instead of the host's, so due-today and overdue never sit a day off in the evening. An unknown zone name is a plain error, never a silent fallback to host time. Passing `--today YYYY-MM-DD` still overrides it per command.
+
 ## Drafting a follow-up
 
 When the owner picks a queue item and asks for a draft:

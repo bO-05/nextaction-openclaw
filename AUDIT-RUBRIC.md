@@ -711,3 +711,10 @@ a chat after deleting its person or deal no longer relays
 "Already stored" beside an empty digest; it says not stored, no
 record on file, with the exact way back. Tests 352/352 root+repo,
 spend $0.
+
+2026-12-23 02:08 WIB: Q10/Q2 PARTIAL strengthened, grades
+unchanged. Owner timezone honored via NEXTACTION_TZ on every
+default date (was host date; UTC VPS read a day off for a
+Jakarta owner). Concurrency re-proven: 40/40 parallel distinct
+applies, same-message dedupe to 1. Tests 355/355 root+repo,
+spend $0. Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.

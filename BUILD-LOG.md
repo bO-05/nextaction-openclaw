@@ -2380,3 +2380,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   root+repo, six engine copies identical. Spend $0/$0.05.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 02:08 WIB owner timezone, not host timezone (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane live reliability. Concurrency first: 40/40 distinct
+  parallel applies stored, 10x same message deduped to 1; stale
+  questions already removed on delete. No bark there.
+- Bark reproduced: host UTC, owner Asia/Jakarta at 02:11 WIB on
+  23 Dec, digest read 22 Dec and a deal due 23 Dec read "due in
+  the next 7 days" instead of due today. NEXTACTION_TZ was ignored.
+  OpenClaw on a UTC VPS puts due-today/overdue a day off every
+  evening for an owner east of UTC, and every morning west of it.
+- Fix: owner_today()/owner_now() honor NEXTACTION_TZ (IANA name)
+  for every default date in the engine and CLI; --today still
+  overrides per command. Unknown zone is a plain error with
+  nothing changed, never a silent host fallback. README, SKILL,
+  and REFERENCE name the variable beside the cron setup.
+- Dogfooded exact failing path: NEXTACTION_TZ=Asia/Jakarta digest
+  reads 23 Dec, deal due today; bad zone exits 2 with plain error.
+  Tests 355/355 root+repo, six engine copies identical.
+  Spend $0/$0.05. Q10/Q2 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

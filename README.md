@@ -98,6 +98,8 @@ openclaw cron add --name nextaction-morning-digest --cron "0 8 * * *" \
 
 Cron runs via the Gateway, so the Gateway must be configured and stay running for the job to fire. A foreground Gateway dies with its terminal; install it as a persistent service with one command, `openclaw gateway install`, and restart it after config changes with `openclaw gateway restart`. Do not add `--no-deliver` to this job; that suppresses delivery of the queue. Confirm the delivery route and that the first run arrived.
 
+If OpenClaw runs on a machine in a different timezone than you (a UTC VPS is the common case), set `NEXTACTION_TZ` to your IANA zone, for example `NEXTACTION_TZ=Asia/Jakarta`, in the environment the engine runs in. Every command then reads "today" in your zone instead of the host's, so due-today and overdue never sit a day off in the evening. An unknown zone name is a plain error, never a silent fallback to host time. Passing `--today YYYY-MM-DD` still overrides it per command.
+
 ## Switching from HubSpot, Salesforce, Pipedrive, Zoho, or a spreadsheet
 
 Export your deals to CSV from the old tool, then import the file. Start with a dry run. It writes nothing and reports what would be created, filled in, skipped, and refused, row by row.

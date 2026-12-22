@@ -140,6 +140,8 @@ is the point. Surface every waiting question. Relay engine errors in
 their plain wording, never internal field codes. Cron setup for the
 08:00 digest is in `REFERENCE.md`.
 
+`<YYYY-MM-DD>` is the owner's calendar date, not the host's. When the host runs in another zone (UTC VPS), the engine honors `NEXTACTION_TZ=<owner-iana-zone>` for every default date; still pass `--today` with the owner's date when you know it.
+
 ## Owner words map to commands
 
 Never hand-crafted JSON, one call each, relay the result line:

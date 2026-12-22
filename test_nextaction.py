@@ -5896,6 +5896,61 @@ class TestReforwardAfterDelete20261223(unittest.TestCase):
         self.assertEqual(s.totals()["open_pipeline"], 6000)
 
 
+class TestOwnerTimezone(unittest.TestCase):
+    """OpenClaw on a UTC VPS, owner elsewhere: host date put
+    due-today/overdue a day off every evening (2026-12-23 bark)."""
+
+    def _with_tz(self, name, fn):
+        old = os.environ.get("NEXTACTION_TZ")
+        try:
+            if name is None:
+                os.environ.pop("NEXTACTION_TZ", None)
+            else:
+                os.environ["NEXTACTION_TZ"] = name
+            return fn()
+        finally:
+            if old is None:
+                os.environ.pop("NEXTACTION_TZ", None)
+            else:
+                os.environ["NEXTACTION_TZ"] = old
+
+    def test_owner_today_follows_nextaction_tz(self):
+        import nextaction as engine
+        # UTC+14 vs UTC-11 are 25 hours apart, so their calendar
+        # dates differ at every instant: no clock-dependent flake.
+        ahead = self._with_tz("Pacific/Kiritimati", engine.owner_today)
+        behind = self._with_tz("Pacific/Niue", engine.owner_today)
+        self.assertGreater(ahead, behind)
+
+    def test_bad_zone_is_plain_error_never_silent_fallback(self):
+        import nextaction as engine
+        with self.assertRaises(ValueError) as ctx:
+            self._with_tz("Not/AZone", engine.owner_today)
+        self.assertIn("not a known IANA timezone", str(ctx.exception))
+        rc = self._with_tz("Not/AZone",
+                           lambda: engine.main(["digest"]))
+        self.assertEqual(rc, 2)
+
+    def test_digest_default_date_is_owner_date(self):
+        import nextaction as engine
+        import contextlib, io
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            Store(path).apply_event(
+                ev(amount=5000, stage="proposal",
+                   next_action="Send quote", due_date="2027-01-05"),
+                today="2026-12-22")
+            for zone in ("Pacific/Kiritimati", "Pacific/Niue"):
+                today = self._with_tz(zone, engine.owner_today)
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    rc = self._with_tz(zone, lambda: engine.main(
+                        ["--store", path, "digest"]))
+                self.assertEqual(rc, 0)
+                self.assertIn(today.strftime("%d %b %Y"),
+                              buf.getvalue())
+
+
 if __name__ == "__main__":
 
     unittest.main(verbosity=2)

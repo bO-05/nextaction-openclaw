@@ -18,9 +18,48 @@ import unicodedata
 from datetime import date, datetime, timedelta
 
 try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # very old Python: NEXTACTION_TZ cannot be honored
+    ZoneInfo = None
+
+try:
     import fcntl
 except ImportError:  # non-POSIX fallback: locking becomes a no-op
     fcntl = None
+
+
+def _owner_zone():
+    """The owner's IANA zone from NEXTACTION_TZ, or None for host time.
+
+    OpenClaw commonly runs on a UTC VPS while the owner lives elsewhere;
+    host date then puts due-today and overdue a day off every evening.
+    An unreadable zone is a plain error, never a silent host fallback,
+    because a silent fallback is exactly the wrong-day bug."""
+    name = os.environ.get("NEXTACTION_TZ", "").strip()
+    if not name:
+        return None
+    if ZoneInfo is None:
+        raise ValueError(
+            f"NEXTACTION_TZ={name} cannot be honored on this Python "
+            "(no zoneinfo); unset it or pass --today explicitly. "
+            "Nothing was changed")
+    try:
+        return ZoneInfo(name)
+    except Exception:
+        raise ValueError(
+            f"NEXTACTION_TZ={name} is not a known IANA timezone; "
+            "use a name like Asia/Jakarta or America/New_York, or "
+            "unset it to use host time. Nothing was changed")
+
+
+def owner_today():
+    zone = _owner_zone()
+    return datetime.now(zone).date() if zone else date.today()
+
+
+def owner_now():
+    zone = _owner_zone()
+    return datetime.now(zone) if zone else datetime.now()
 
 
 def _strict_constant(value):
@@ -1890,7 +1929,7 @@ class Store:
                           if k != "undo_stack"},
                          ensure_ascii=False).encode()
         stack.append({"label": label,
-                      "on": (parse_date(today) if today else date.today()).isoformat(),
+                      "on": (parse_date(today) if today else owner_today()).isoformat(),
                       "data_z": base64.b64encode(
                           zlib.compress(raw, 6)).decode()})
         del stack[:-self.UNDO_LIMIT]
@@ -1965,7 +2004,7 @@ class Store:
                     f"nothing to back up; check --store"}
         self._load()  # validates shape before copying
         if to is None:
-            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            stamp = owner_now().strftime("%Y%m%d-%H%M%S")
             to = f"{self.path}.backup-{stamp}.json"
         if os.path.exists(to):
             return {"ok": False, "error":
@@ -2064,7 +2103,7 @@ class Store:
                     # store itself is unreadable. Preserve it aside
                     # untouched, then restore; undo cannot bring a
                     # corrupt file back, and the result says so.
-                    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+                    stamp = owner_now().strftime("%Y%m%d-%H%M%S")
                     corrupt_aside = f"{self.path}.corrupt-{stamp}.json"
                     n = 1
                     while os.path.exists(corrupt_aside):
@@ -2851,7 +2890,7 @@ class Store:
                                       f"about {ev['person']} was "
                                       f"forwarded before, so nothing "
                                       f"changed.")}
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         self._snapshot(f"apply {src} ({ev['person']})", today)
         # The event hash is recorded only once the event is held behind
         # a question or actually applied. A failed ambiguous apply must
@@ -3992,7 +4031,7 @@ class Store:
             deal_id, days, until, today))
 
     def _snooze(self, deal_id, days, until, today):
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         deal, err = self._deal_or_error(deal_id)
         if err:
             return err
@@ -4050,7 +4089,7 @@ class Store:
             deal_id, today, next_action, due_date))
 
     def _done(self, deal_id, today, next_action, due_date):
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         deal, err = self._deal_or_error(deal_id)
         if err:
             return err
@@ -4123,7 +4162,7 @@ class Store:
         so a person with two deals never queues a which-deal
         question the owner already answered by picking the item.
         Read-only; nothing is sent or stored."""
-        today_d = parse_date(today) if today else date.today()
+        today_d = parse_date(today) if today else owner_today()
         deal, err = self._deal_or_error(deal_id)
         if err:
             return err
@@ -4282,7 +4321,7 @@ class Store:
             deal_id, due_date, today, next_action))
 
     def _reschedule(self, deal_id, due_date, today, next_action):
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         deal, err = self._deal_or_error(deal_id)
         if err:
             return err
@@ -4350,7 +4389,7 @@ class Store:
             deal_id, amount, today, confirm))
 
     def _correct(self, deal_id, amount, today, confirm=None):
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         deal, err = self._deal_or_error(deal_id)
         if err:
             return err
@@ -4436,7 +4475,7 @@ class Store:
             person_id, name, today))
 
     def _rename(self, person_id, name, today):
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         person, err = self._person_or_error(person_id)
         if err:
             return err
@@ -4489,7 +4528,7 @@ class Store:
             from_id, into_id, today))
 
     def _merge_people(self, from_id, into_id, today):
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         if from_id == into_id:
             return {"ok": False, "error":
                     "those are the same contact id, so there is "
@@ -4575,7 +4614,7 @@ class Store:
                 next_action, today, close_date=None,
                 champion=None, economic_buyer=None,
                 person_id=None, new_person=False, new_deal=False):
-        today = parse_date(today) if today else date.today()
+        today = parse_date(today) if today else owner_today()
         questions = self.data["questions"]
         if not questions:
             return {"ok": False, "error":
@@ -5028,7 +5067,7 @@ class Store:
                 "person_id": person["id"],
                 "company": person.get("company"),
                 "aliases": person.get("aliases", []),
-                "deals": [self._deal_row(d, parse_date(today) if today else date.today()) for d in deals],
+                "deals": [self._deal_row(d, parse_date(today) if today else owner_today()) for d in deals],
                 "questions": [q for q in self.data["questions"]
                               if q.get("person_id") == person["id"]],
                 "entries": entries}
@@ -5257,7 +5296,7 @@ class Store:
                 if d.get("payment_status") == "paid":
                     collected += amt
         remaining = max(target["amount"] - won, 0.0)
-        today_d = parse_date(today) if today else date.today()
+        today_d = parse_date(today) if today else owner_today()
         days_left = ((parse_date(by) - today_d).days if by else None)
         # The gap a pro acts on: how much more open pipeline makes
         # the usual 3x cover, sized in deals at the owner's own
@@ -5366,7 +5405,7 @@ class Store:
             amount, currency, by, period, clear, today))
 
     def _set_target(self, amount, currency, by, period, clear, today):
-        today_d = parse_date(today) if today else date.today()
+        today_d = parse_date(today) if today else owner_today()
         if clear:
             if not self.data.get("target"):
                 return {"ok": False, "error":
@@ -6531,7 +6570,7 @@ class Store:
                 "email": person.get("email"),
                 "last_touched": person.get("last_touched"),
                 "matched_on": matched,
-                "deals": [self._deal_row(d, parse_date(today) if today else date.today()) for d in deals]}))
+                "deals": [self._deal_row(d, parse_date(today) if today else owner_today()) for d in deals]}))
         return [r for _, _, r in sorted(results, key=lambda x: (x[0], x[1]))]
 
     ROSTER_FIELD_MAX = 80
@@ -6883,7 +6922,7 @@ class Store:
             self._import_deal_index[key] = (
                 d if key not in self._import_deal_index else None)
         self._import_today = (parse_date(today).isoformat() if today
-                              else date.today().isoformat())
+                              else owner_today().isoformat())
         for offset, cells in enumerate(rows[1:]):
             row_no = offset + 2  # header is spreadsheet row 1
             if not any((c or "").strip() for c in cells):
@@ -7261,13 +7300,13 @@ class Store:
                 "champion": row.get("champion"),
                 "economic_buyer": row.get("economic_buyer"),
                 "stage_since": getattr(self, "_import_today", None)
-                or date.today().isoformat(),
+                or owner_today().isoformat(),
                 "lost_reason": row["lost_reason"],
                 "snoozed_until": row.get("snoozed_until"),
                 "last_touched": row.get("last_touched"),
                 "currency": row["currency"], "facts": [],
                 "imported_on": getattr(self, "_import_today", None)
-                or date.today().isoformat()}
+                or owner_today().isoformat()}
 
         def fact(field, value):
             if value is not None:
@@ -7463,7 +7502,7 @@ class Store:
                 set_field("stage", row["stage"])
                 deal["stage_since"] = (
                     getattr(self, "_import_today", None)
-                    or date.today().isoformat())
+                    or owner_today().isoformat())
                 if row["stage"] in ("won", "lost") and \
                         not row.get("next_action"):
                     # Terminal stage clears the pre-close promise,
@@ -7735,6 +7774,11 @@ def import_report_markdown(report):
     return "\n".join(lines) + "\n"
 
 def main(argv=None):
+    try:
+        _owner_zone()
+    except ValueError as exc:
+        print(_json_dumps({"ok": False, "error": str(exc)}))
+        return 2
     ap = argparse.ArgumentParser(prog="nextaction")
     ap.add_argument("--store", default="nextaction-store.json")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -7748,10 +7792,10 @@ def main(argv=None):
                                "then do owner_confirmed and a "
                                "closing/reopening correction count")
     q = sub.add_parser("queue", help="ranked follow-ups")
-    q.add_argument("--today", default=date.today().isoformat())
+    q.add_argument("--today", default=owner_today().isoformat())
     q.add_argument("--format", choices=["json", "md"], default="json")
     dg = sub.add_parser("digest", help="one-screen morning digest")
-    dg.add_argument("--today", default=date.today().isoformat())
+    dg.add_argument("--today", default=owner_today().isoformat())
     dg.add_argument("--stale-days", type=int, default=14)
     dg.add_argument("--format", choices=["json", "md", "relay"],
                     default="md",
@@ -7759,7 +7803,7 @@ def main(argv=None):
                          "relay field for the agent to copy verbatim")
     se = sub.add_parser("search", help="find a person or deal by partial name")
     se.add_argument("query", nargs="+")
-    se.add_argument("--today", default=date.today().isoformat())
+    se.add_argument("--today", default=owner_today().isoformat())
     se.add_argument("--format", choices=["json", "md"], default="json")
     un = sub.add_parser("undo", help="undo the last apply, import, or delete")
     un.add_argument("--preview", action="store_true",
@@ -7768,7 +7812,7 @@ def main(argv=None):
                          "change nothing")
     to = sub.add_parser("totals", help="pipeline totals, per currency")
     to.add_argument("--format", choices=["json", "md"], default="json")
-    to.add_argument("--today", default=date.today().isoformat(),
+    to.add_argument("--today", default=owner_today().isoformat(),
                     help="date coverage pace is read as of, YYYY-MM-DD")
     ro = sub.add_parser("roster", help="compact known-contacts list for intake")
     ro.add_argument("--limit", type=int, default=50)
@@ -7780,7 +7824,7 @@ def main(argv=None):
     qu.add_argument("--format", choices=["json", "md"], default="json")
     e = sub.add_parser("export", help="export the pipeline as markdown or CSV")
     e.add_argument("--format", choices=["csv", "md"], default="md")
-    e.add_argument("--today", default=date.today().isoformat())
+    e.add_argument("--today", default=owner_today().isoformat())
     im = sub.add_parser("import", help="import deals from a CSV file "
                         "(NextAction export, HubSpot, Salesforce, "
                         "Pipedrive, Zoho, or a spreadsheet)")
@@ -7804,7 +7848,7 @@ def main(argv=None):
     bk = sub.add_parser("backup", help="copy the store to a timestamped backup file")
     bk.add_argument("--to", default=None, help="backup path (default: beside the store)")
     vf = sub.add_parser("verify", help="check the store file is a valid NextAction store and report counts")
-    vf.add_argument("--today", default=date.today().isoformat(),
+    vf.add_argument("--today", default=owner_today().isoformat(),
                     help="date coverage pace is read as of, YYYY-MM-DD")
     cf = sub.add_parser("confirm", help="verify a message id is really in the store before saying stored")
     cf.add_argument("--source-msg-id", required=True,
@@ -7815,7 +7859,7 @@ def main(argv=None):
     rs.add_argument("--confirm", required=True,
                     help="type RESTORE to confirm replacing the store")
     rv = sub.add_parser("review", help="weekly review: closed, stuck, due next, questions")
-    rv.add_argument("--today", default=date.today().isoformat())
+    rv.add_argument("--today", default=owner_today().isoformat())
     rv.add_argument("--days", type=int, default=7)
     rv.add_argument("--format", choices=["md", "json", "relay"],
                     default="md")
@@ -7911,7 +7955,7 @@ def main(argv=None):
     tg.add_argument("--today", default=None)
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
-    tl.add_argument("--today", default=date.today().isoformat())
+    tl.add_argument("--today", default=owner_today().isoformat())
     tl.add_argument("--format", choices=["md", "json", "relay"],
                     default="md")
     dl = sub.add_parser("delete", help="delete one person or deal by id, with confirmation")
