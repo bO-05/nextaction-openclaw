@@ -130,6 +130,38 @@ def _waiting_on_them(next_action):
             r"^\s*(wait|waiting|await|awaiting)\b"
             r"|\bwaiting (on|for)\b", _re.I)
     return bool(next_action and _WAITING_RE.search(next_action))
+def _is_payment_chase(next_action):
+    """A next action whose whole job is getting money in: chase or
+    collect an invoice, payment, or balance, send/resend the
+    invoice, a payment reminder. Kickoff, delivery, signature, and
+    reply waits are not payment chases and survive payment."""
+    if not next_action:
+        return False
+    text = next_action.strip().lower()
+    if "payment reminder" in text or "invoice payment" in text:
+        return True
+    money = ("invoice" in text or "payment" in text
+             or "balance" in text)
+    if not money:
+        return False
+    return text.startswith((
+        "chase", "collect", "follow up", "follow-up", "remind",
+        "send", "resend", "request"))
+
+
+def _clear_paid_chase(deal):
+    """Paid in full ends the payment chase. Leaving 'Chase invoice
+    payment' as the next action after the money lands puts a
+    collected deal at Start here overdue and lets a draft ask for
+    money already received. Only the chase clears; a kickoff or
+    delivery next action on the same paid deal stays."""
+    if deal.get("payment_status") == "paid" and \
+            _is_payment_chase(deal.get("next_action")):
+        deal["next_action"] = None
+        deal["due_date"] = None
+        return True
+    return False
+
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
               "deal_title", "amount", "stage", "next_action", "due_date", "close_date",
               "payment_status", "invoice_due_date",
@@ -3817,6 +3849,8 @@ class Store:
                         deal["stage_since"] = today.isoformat()
                         fact("stage", "won")
                         confirmed.add("stage")
+                    if _clear_paid_chase(deal):
+                        fact("next_action", None)
         if deal["stage"] == "won" and not deal.get("payment_status"):
             deal["payment_status"] = "uninvoiced"
             fact("payment_status", "uninvoiced")
@@ -4537,6 +4571,10 @@ class Store:
         if deal["amount"] is None:
             guards.append("No amount is on record for this deal, "
                           "so the draft must not name a number.")
+        if deal.get("payment_status") == "paid":
+            guards.append(
+                "This deal is paid in full, so the draft must "
+                "not ask for payment or name a balance owed.")
         if 0 < _amount_paid(deal) < (deal["amount"] or 0):
             cur = deal.get("currency", "USD")
             guards.append(
@@ -4823,10 +4861,7 @@ class Store:
                 abs(new_amount - paid_recorded) <= 0.005:
             deal["payment_status"] = "paid"
             deal["invoice_due_date"] = None
-            if (deal.get("next_action") or "").lower() \
-                    .startswith("collect"):
-                deal["next_action"] = None
-                deal["due_date"] = None
+            _clear_paid_chase(deal)
             settle_note = (f"; the "
                            f"{_fmt_money(paid_recorded, cur0)} "
                            f"already paid settles it in full, so "
@@ -5231,10 +5266,7 @@ class Store:
             if balance <= 0.005:
                 deal["payment_status"] = "paid"
                 deal["invoice_due_date"] = None
-                if (deal.get("next_action") or "").lower() \
-                        .startswith("collect"):
-                    deal["next_action"] = None
-                    deal["due_date"] = None
+                _clear_paid_chase(deal)
                 note = (f"part payment recorded and the deal "
                         f"is now paid in full: "
                         f"{_fmt_money(cumulative, deal.get('currency'))} "
@@ -6249,6 +6281,8 @@ class Store:
             # rides on the row as also_*, never a second row, so
             # digest/export still partition deals once.
             obligations = self._obligations(d)
+            if not obligations:
+                continue
             primary_due, primary_action, obligation = obligations[0]
             also = obligations[1] if len(obligations) > 1 else None
             due = parse_date(primary_due)
@@ -6371,7 +6405,9 @@ class Store:
         chase can never hide behind a future kickoff on one surface
         while leading another."""
         obs = []
-        if d.get("due_date"):
+        if d.get("due_date") and not (
+                d.get("payment_status") == "paid"
+                and _is_payment_chase(d.get("next_action"))):
             obs.append((d["due_date"], d.get("next_action") or (
                 "send invoice" if d["stage"] == "won"
                 and d.get("payment_status") not in ("paid", "invoiced")
@@ -8197,10 +8233,7 @@ class Store:
                         deal.get("payment_status") != "paid":
                     deal["payment_status"] = "paid"
                     deal["invoice_due_date"] = None
-                    if (deal.get("next_action") or "").lower() \
-                            .startswith("collect"):
-                        deal["next_action"] = None
-                        deal["due_date"] = None
+                    _clear_paid_chase(deal)
                     updated.append(
                         "payment status settled paid in full by "
                         "the amount already paid; chase cleared")

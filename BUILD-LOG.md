@@ -2703,3 +2703,29 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q2/Q3 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 06:35 WIB paid in full clears the payment chase (big lane Q10/Q7, draft-approve-send boundary)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane draft-approve-send journey: draft packet made on a
+  won+invoiced $6,000 deal, full payment forward lands before the
+  owner sends. Bark reproduced via CLI fresh store: collected
+  $6,000, outstanding $0, yet digest Start here still read "Chase
+  invoice payment" 3d overdue, and the paid deal's draft packet
+  carried no paid-in-full guard, so a stale draft could ask for
+  money already received.
+- Fix at the root: one payment-chase detector (chase/collect/
+  follow-up/remind/send/resend an invoice, payment, or balance)
+  cleared at every paid-in-full door (apply, part-payment answer,
+  amount correction, import settle; previously only a next action
+  starting "collect" cleared, and apply cleared nothing). Digest
+  obligations ignore a paid payment-chase in legacy/imported
+  stores, queue skips the empty obligation, and the draft packet
+  now guards paid-in-full plainly. Kickoff and other non-money
+  next actions on a paid deal survive.
+- Dogfooded fresh CLI store: payment relay no longer names the
+  chase, digest reads "Nothing needs you today" beside collected
+  $6,000 outstanding $0, draft packet carries the paid guard.
+  Tests 378/378 root and repo, engine 334, six copies identical,
+  README count claim updated. Spend $0/$0.05. Q10/Q7 strengthened,
+  grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live.

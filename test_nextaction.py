@@ -6591,6 +6591,57 @@ class TestPaidUpsellQuestion(unittest.TestCase):
         self.assertEqual(s.totals()["collected"], 6000)
 
 
+
+class TestPaidChaseClears20261223(unittest.TestCase):
+    def test_full_payment_clears_chase_and_draft_guard(self):
+        # Draft-approve-send bark 2026-12-23: won+invoiced $6,000
+        # with "Chase invoice payment" overdue, draft packet made,
+        # then the full payment landed. Collected read $6,000 and
+        # outstanding $0, yet digest Start here still chased the
+        # invoice and the paid deal's draft packet carried no
+        # paid-in-full guard, so a stale draft could ask for
+        # money already received.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="won", amount=6000,
+                         payment_status="invoiced",
+                         next_action="Chase invoice payment",
+                         due_date="2026-12-20"),
+                      today="2026-12-23")
+        r = s.apply_event(ev(source_msg_id="m2", amount=6000,
+                             payment_status="paid"),
+                          today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertIsNone(deal["next_action"])
+        self.assertIsNone(deal["due_date"])
+        md = s.digest_markdown("2026-12-23")
+        self.assertIn("Nothing needs you today", md)
+        self.assertNotIn("Chase invoice payment", md)
+        p = s.draft_packet(deal["id"], today="2026-12-23")
+        self.assertTrue(any("paid in full" in g
+                            for g in p["guards"]))
+
+    def test_payment_keeps_kickoff_and_legacy_chase_hidden(self):
+        # Only the money chase clears: a kickoff on a paid deal is
+        # real follow-through. A legacy/imported store that still
+        # carries paid + chase must not surface the chase either.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="won", amount=6000,
+                         payment_status="invoiced",
+                         next_action="Send kickoff agenda",
+                         due_date="2026-12-24"),
+                      today="2026-12-23")
+        s.apply_event(ev(source_msg_id="m2", amount=6000,
+                         payment_status="paid"),
+                      today="2026-12-23")
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["next_action"], "Send kickoff agenda")
+        deal["next_action"] = "Chase invoice payment"
+        deal["due_date"] = "2026-12-20"
+        md = s.digest_markdown("2026-12-23")
+        self.assertNotIn("Chase invoice payment", md)
+        self.assertIn("Nothing needs you today", md)
+
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):
         # The README test count went stale twice (305 claimed, 328

@@ -799,3 +799,10 @@ setup resolves an explicit relative --store against the caller's
 folder and prints absolute next commands there (was silent cd to
 repo, store in the wrong folder, printed commands failing from
 the caller). Tests 376/376 root+repo, spend $0.
+2026-12-23 06:35 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Paid in full
+now clears the payment chase at every door (apply, answer,
+correct, import; was digest Start here chasing a collected
+$6,000 invoice, draft packet with no paid guard). Kickoff next
+actions survive, legacy paid+chase stores hidden from digest.
+Tests 378/378 root+repo, engine 334, spend $0.
