@@ -577,3 +577,10 @@ file values with named changes + one undo; default still never
 overwrites, conflict report names the sync path). Q8/Q10
 strengthened, grades unchanged. Q5/Q2/Q13 PARTIAL remain lowest,
 channel owner-gated.
+
+Fixed 2026-12-22 17:48 run: re-import sync trust guards. Email-
+changed contact matches own deal by name+title with the change
+named; --update never reopens/flips won/lost; disagreeing
+duplicate rows in one file change nothing past the first.
+Tests 324/324 root+repo. Q7/Q10/Q12 strengthened, grades
+unchanged; lowest Q2/Q3/Q5/Q13 PARTIAL owner-gated.

@@ -1914,3 +1914,28 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   engine copies identical. Spend $0/$0.05. Q8/Q10 strengthened,
   grades unchanged; lowest Q5/Q2/Q13 PARTIAL owner-gated
   channel/setup, never faked.
+
+## Loop 2026-12-22 17:48 WIB: re-import sync trust guards
+- Big-lane unit (grades unchanged three units; lowest Q2/Q3/Q5/
+  Q10/Q13 PARTIAL owner/scope-gated): adversarial pro re-import
+  journey against the 17:38 import --update sync. Three barks
+  reproduced on a fresh CLI store: (1) a contact whose email
+  changed between exports had the sync row refused as ambiguous
+  despite exact name, deal title, and company, with advice to add
+  the email already in the file; (2) a stale export silently
+  reopened a won $20,000 deal to proposal $21,000; (3) duplicate
+  rows in one file flipped won to lost at $999, last row wins.
+- Fix: email-changed contact matches their own deal when exactly
+  one same-name contact owns that title and company does not
+  contradict (email change named in report, two-customer guard
+  intact for distinct email+company+title); --update never
+  reopens or flips a won/lost deal, the row changes nothing and
+  says to correct the close in chat first; duplicate rows in one
+  file that disagree on stage or amount change nothing past the
+  first row and name both rows. README/REFERENCE state all three;
+  README engine count corrected 280 to 286.
+- Dogfooded CLI fresh store end to end; regression test added.
+  Tests 324/324 root+repo, six engine copies identical.
+  Spend $0/$0.05. Q7/Q10/Q12 strengthened, grades unchanged;
+  lowest Q2/Q3/Q5/Q13 PARTIAL owner-gated channel/setup,
+  never faked.

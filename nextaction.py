@@ -6100,6 +6100,7 @@ class Store:
     def _import_rows(self, rows, headers, col_field, own_export, base,
                      date_format, report, today=None, update=False):
         self._import_update = bool(update)
+        self._import_seen_deals = {}
         # Index existing deals once; per-row scans made import
         # quadratic at a few thousand deals.
         self._import_deal_index = {}
@@ -6301,6 +6302,33 @@ class Store:
                     norm(p.get("company")) != norm(row["company"])
                     for p in same_name):
                 person, ambiguous = None, False
+        if ambiguous and row["email"]:
+            # A contact who changed email between exports is not
+            # two customers when exactly one same-name contact owns
+            # a deal with this row's title and the company does not
+            # contradict them. The email then flows through the
+            # normal conflict/--update naming instead of the row
+            # dying as ambiguous with advice to add the email that
+            # is already in the file.
+            owners = []
+            for cand in self.data["people"]:
+                if norm(cand["name"]) != norm(row["person"]) and \
+                        norm(row["person"]) not in \
+                        [norm(a) for a in cand.get("aliases", [])]:
+                    continue
+                if row["company"] and cand.get("company") and \
+                        norm(cand["company"]) != norm(row["company"]):
+                    continue
+                if any(d["person_id"] == cand["id"] and
+                       norm(d["title"]) == norm(row["title"])
+                       for d in self.data["deals"]):
+                    owners.append(cand)
+            email_owner = [q for q in self.data["people"]
+                           if isinstance(q.get("email"), str)
+                           and q["email"].strip().lower()
+                           == row["email"]]
+            if len(owners) == 1 and not email_owner:
+                person, ambiguous = owners[0], False
         if ambiguous:
             report["skipped"].append({
                 "row": row_no, "person": row["person"],
@@ -6490,6 +6518,11 @@ class Store:
                 index[title_key] = None
             else:
                 index[title_key] = deal
+        seen = getattr(self, "_import_seen_deals", None)
+        if seen is not None:
+            seen.setdefault(deal["id"],
+                            (row_no, row["stage"],
+                             row["amount"]))
         report["created_deals"] += 1
         report["created"].append({"row": row_no,
                                   "person": person["name"],
@@ -6532,6 +6565,53 @@ class Store:
     def _import_merge(self, row_no, row, src, person, deal, report,
                       retitled=False):
         update = getattr(self, "_import_update", False)
+        seen = getattr(self, "_import_seen_deals", None)
+        if seen is None:
+            seen = self._import_seen_deals = {}
+        first = seen.get(deal["id"])
+        if first is not None and first[1:] != (row["stage"],
+                                               row["amount"]):
+            # Duplicate rows for one deal inside a single file
+            # that disagree on stage or amount are a broken
+            # export, not a sequence: last-wins flipped a won
+            # deal to lost at $999 in dogfood. Keep the first
+            # row's result and name the disagreement.
+            report["skipped"].append({
+                "row": row_no, "person": person["name"],
+                "title": deal["title"],
+                "reason": f"row {row_no} was not imported: rows "
+                          f"{first[0]} and {row_no} both describe "
+                          f"{person['name']} / {deal['title']} but "
+                          f"disagree (stage {first[1]}, amount "
+                          f"{first[2]} against stage "
+                          f"{row['stage']}, amount "
+                          f"{row['amount']}), so the later row "
+                          f"changed nothing. Fix the duplicate in "
+                          f"the file, then import again"})
+            report["skipped_bad"] += 1
+            report["conflicts"] = report.get("conflicts", 0) + 1
+            return
+        seen.setdefault(deal["id"],
+                        (row_no, row["stage"], row["amount"]))
+        if update and deal["stage"] in ("won", "lost") and \
+                row["stage"] != deal["stage"]:
+            # A stale export must not reopen or flip a closed
+            # deal. Chat corrections can reopen with the owner
+            # saying so; a sync file cannot.
+            report["skipped"].append({
+                "row": row_no, "person": person["name"],
+                "title": deal["title"],
+                "reason": f"row {row_no} was not imported: "
+                          f"{person['name']} / {deal['title']} is "
+                          f"already {deal['stage']} on file and "
+                          f"the file says {row['stage']}; a sync "
+                          f"never reopens or flips a closed deal, "
+                          f"so nothing from this row changed. If "
+                          f"the close itself was wrong, correct "
+                          f"it in chat first, then import again"})
+            report["skipped_bad"] += 1
+            report["conflicts"] = report.get("conflicts", 0) + 1
+            return
         filled, conflicts, updated = self._import_fill_person(
             person, row, src, deal, update=update)
         cleared = set()

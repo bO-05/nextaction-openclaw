@@ -1498,6 +1498,57 @@ class TestCsvImport(unittest.TestCase):
                           deal["due_date"]),
                          ("proposal", 18500, "2026-12-19"))
 
+    def test_import_update_never_destroys_closed_or_changed_contact(self):
+        # Adversarial re-import dogfood, three trust barks: a
+        # changed contact email killed the sync row as ambiguous,
+        # a stale export reopened a won deal, and duplicate rows
+        # in one file flipped won to lost last-wins.
+        from nextaction import import_report_markdown
+        head = "Name,Deal Name,Deal Stage,Amount,Email,Company\n"
+        s = Store()
+        s.import_csv(head + "Sarah Lim,Website,Presentation "
+                     "Scheduled,18500,sarah@old.example,Acme\n",
+                     "crm.csv", today="2026-12-22")
+        moved = s.import_csv(
+            head + "Sarah Lim,Website,Closed Won,20000,"
+                   "sarah@new.example,Acme\n",
+            "crm.csv", today="2026-12-22", update=True)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"]),
+                         ("won", 20000), moved)
+        self.assertEqual(s.data["people"][0]["email"],
+                         "sarah@new.example")
+        self.assertIn("email", import_report_markdown(moved))
+        stale = s.import_csv(
+            head + "Sarah Lim,Website,Presentation Scheduled,"
+                   "21000,sarah@new.example,Acme\n",
+            "crm.csv", today="2026-12-22", update=True)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"]),
+                         ("won", 20000), stale)
+        self.assertIn("never reopens",
+                      import_report_markdown(stale))
+        dup = s.import_csv(
+            head + "Sarah Lim,Website,Closed Won,20000,"
+                   "sarah@new.example,Acme\n"
+                   "Sarah Lim,Website,Closed Lost,999,"
+                   "sarah@new.example,Acme\n",
+            "crm.csv", today="2026-12-22", update=True)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"]),
+                         ("won", 20000), dup)
+        self.assertIn("disagree", import_report_markdown(dup))
+        # A same-name row stating a different email and company
+        # and a title nobody owns is a distinct second customer,
+        # never merged into the first Sarah's record.
+        other = s.import_csv(
+            head + "Sarah Lim,Other Deal,Qualified to Buy,500,"
+                   "sarah@elsewhere.example,Other Co\n",
+            "crm.csv", today="2026-12-22", update=True)
+        self.assertEqual(other["created_people"], 1, other)
+        self.assertEqual(len(s.data["people"]), 2)
+        self.assertEqual(s.data["deals"][0]["stage"], "won")
+
     def test_export_ids_restore_duplicate_and_untitled_titles(self):
         # Two same-name contacts merged into one person leave two
         # deals sharing a title. Without identity columns the

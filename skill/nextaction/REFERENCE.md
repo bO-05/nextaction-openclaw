@@ -60,7 +60,7 @@ re-import creates nothing new. If the owner says the file is the
 fresher record (a re-export after deals moved), dry-run then run the
 same import with `--update`: matched deals take the file's amount,
 stage, dates, and next action, each change named in the report, one
-undo reverses the sync. Never add `--update` on your own guess, empty amount stays unset, ambiguous slash
+undo reverses the sync. A sync never reopens or flips a won/lost deal, duplicate rows in one file that disagree change nothing past the first, and a contact whose email changed still matches their own deal by name and title. Never add `--update` on your own guess, empty amount stays unset, ambiguous slash
 dates refused until `--date-format mdy|dmy`, every fact sourced to file
 and row, whole import one undo. Never edit their CSV silently or invent
 a value to make a row pass. After importing, run the digest. Imported
