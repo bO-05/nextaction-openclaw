@@ -1,0 +1,559 @@
+[
+ {
+  "source_msg_id": "f001",
+  "person": "Amara Osei",
+  "company": "Osei Textiles",
+  "amount": 4100,
+  "evidence": "budget around $4,100 to fix the ordering page?",
+  "source_text": "hi, Amara from Osei Textiles. wholesale orders arrive by phone and get lost. budget around $4,100 to fix the ordering page?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f002",
+  "person": "Amara Osei",
+  "company": "Osei Textiles",
+  "evidence": "Amara wants dye-stock visibility added too, scope growing",
+  "source_text": "Amara wants dye-stock visibility added too, scope growing",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f003",
+  "person": "Amara Osei",
+  "email": "amara@oseitextiles.example",
+  "company": "Osei Textiles",
+  "amount": 4750,
+  "currency": "USD",
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "evidence": "With stock visibility included we approved $4,750 total. Please send the revised quote.",
+  "source_text": "With stock visibility included we approved $4,750 total. Please send the revised quote.",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f004",
+  "person": "Amara Osei",
+  "company": "Osei Textiles",
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "due_date": "2026-12-18",
+  "evidence": "promised Amara O. revised quote by Dec 18",
+  "source_text": "promised Amara O. revised quote by Dec 18",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f005",
+  "person": "Amara Osei",
+  "company": "Osei Textiles",
+  "evidence": "any news on that revised quote? wholesalers asking",
+  "source_text": "any news on that revised quote? wholesalers asking",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f006",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "evidence": "Parts inventory across two sheds is a mess. Is there a system for that?",
+  "source_text": "Parts inventory across two sheds is a mess. Is there a system for that?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f007",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "amount": 8200,
+  "stage": "qualified",
+  "evidence": "Bruno (Bruno Keller) qualified, budget approved $8,200, two sheds confirmed fit",
+  "source_text": "Bruno (Bruno Keller) qualified, budget approved $8,200, two sheds confirmed fit",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f008",
+  "person": "Bruno Keller",
+  "email": "bruno@kellerboatyard.example",
+  "company": "Keller Boatyard",
+  "stage": "qualified",
+  "next_action": "Schedule site survey",
+  "due_date": "2026-12-30",
+  "evidence": "Can we do Dec 30 morning at the north shed?",
+  "source_text": "Site survey sounds right. Can we do Dec 30 morning at the north shed?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f009",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "stage": "qualified",
+  "next_action": "Schedule site survey",
+  "due_date": "2026-12-30",
+  "evidence": "visit boatyard for survey with Bruno Keller Dec 30",
+  "source_text": "next: visit boatyard for survey with Bruno Keller Dec 30",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f010",
+  "person": "Bruno Keller",
+  "company": "Keller Boatyard",
+  "evidence": "shed manager asked if barcode labels print from it, probably yes?",
+  "source_text": "shed manager asked if barcode labels print from it, probably yes?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f011",
+  "person": "Clara Duarte",
+  "email": "clara@duartehotels.example",
+  "company": "Duarte Hotels",
+  "amount": 18400,
+  "evidence": "Guest request reminders for 6 properties. Initial budget $18,400.",
+  "source_text": "Clara Duarte, Duarte Hotels. Guest request reminders for 6 properties. Initial budget $18,400.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f012",
+  "person": "Clara Duarte",
+  "company": "Duarte Hotels",
+  "deal_title": "phase 1",
+  "amount": 15900,
+  "currency": "USD",
+  "stage": "negotiation",
+  "next_action": "Argue terms",
+  "evidence": "Clara pushed on price, phase 1 only, $15,900, negotiation stage, terms being argued",
+  "source_text": "Clara pushed on price, phase 1 only, $15,900, negotiation stage, terms being argued",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f013",
+  "person": "Clara Duarte",
+  "company": "Duarte Hotels",
+  "deal_title": "phase 1",
+  "stage": "negotiation",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-20",
+  "evidence": "legal sent contract comments, can you return them by Dec 20?",
+  "source_text": "legal sent contract comments, can you return them by Dec 20?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f014",
+  "person": "Clara Duarte",
+  "company": "Duarte Hotels",
+  "deal_title": "phase 1",
+  "stage": "negotiation",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-27",
+  "correction": true,
+  "evidence": "contract comments due Dec 27 instead, not Dec 20",
+  "source_text": "Correction to my last note: compliance needs another pass, contract comments due Dec 27 instead, not Dec 20.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f015",
+  "person": "Clara Duarte",
+  "company": "Duarte Hotels",
+  "deal_title": "phase 1",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-27",
+  "evidence": "return contract comments Dec 27",
+  "source_text": "next action Clara: return contract comments Dec 27",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f016",
+  "person": "Devika Rao",
+  "email": "devika@rao-catering.example",
+  "company": "Rao Catering",
+  "aliases": [
+   "Devika"
+  ],
+  "evidence": "Devika Rao, Rao Catering. Crew scheduling by whiteboard photo every night. What would an app cost?",
+  "source_text": "Devika Rao, Rao Catering. Crew scheduling by whiteboard photo every night. What would an app cost?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f017",
+  "person": "Devika Rao",
+  "aliases": [
+   "Devika"
+  ],
+  "company": "Rao Catering",
+  "deal_title": "crew scheduling v1",
+  "amount": 6350,
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "evidence": "sent Devika R. proposal, $6,350, crew scheduling v1",
+  "source_text": "sent Devika R. proposal, $6,350, crew scheduling v1",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f018",
+  "person": "Devika Rao",
+  "company": "Rao Catering",
+  "aliases": [
+   "Dev"
+  ],
+  "evidence": "got the proposal, showing my partner this weekend",
+  "source_text": "got the proposal, showing my partner this weekend",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f019",
+  "person": "Devika Rao",
+  "company": "Rao Catering",
+  "deal_title": "crew scheduling v1",
+  "next_action": "Follow up on proposal",
+  "due_date": "2026-12-19",
+  "evidence": "follow up on proposal with Devika Rao Dec 19 if no reply",
+  "source_text": "next: follow up on proposal with Devika Rao Dec 19 if no reply",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f020",
+  "person": "Devika Rao",
+  "company": "Rao Catering",
+  "aliases": [
+   "Devika"
+  ],
+  "deal_title": "crew scheduling v1",
+  "stage": "proposal",
+  "evidence": "partner liked the crew view, still deciding on start date",
+  "source_text": "partner liked the crew view, still deciding on start date",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f021",
+  "person": "Emil Novak",
+  "email": "emil@novakjoinery.example",
+  "company": "Novak Joinery",
+  "amount": 10100,
+  "evidence": "Budget $10,100 if it can be automated",
+  "source_text": "Emil Novak, Novak Joinery. Chasing client documents eats my Fridays. Budget $10,100 if it can be automated.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f022",
+  "person": "Emil Novak",
+  "company": "Novak Joinery",
+  "stage": "discovery",
+  "evidence": "Emil discovery stage, document chasing automation, fit unclear until call",
+  "source_text": "Emil discovery stage, document chasing automation, fit unclear until call",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f023",
+  "person": "Emil Novak",
+  "company": "Novak Joinery",
+  "evidence": "intro call Monday works for me",
+  "source_text": "intro call Monday works for me",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f024",
+  "person": "Emil Novak",
+  "email": "emil@novakjoinery.example",
+  "company": "Novak Joinery",
+  "next_action": "Schedule intro call",
+  "due_date": "2027-01-04",
+  "correction": true,
+  "evidence": "Correction: Monday is out, intro call Jan 4 instead please.",
+  "source_text": "Correction: Monday is out, intro call Jan 4 instead please.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f025",
+  "person": "Emil Novak",
+  "company": "Novak Joinery",
+  "deal_title": "phase 1",
+  "next_action": "Schedule intro call",
+  "due_date": "2027-01-04",
+  "evidence": "next action Emil Novak: intro call Jan 4",
+  "source_text": "next action Emil Novak: intro call Jan 4",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f026",
+  "person": "Farah Aziz",
+  "company": "Aziz Florists",
+  "evidence": "Farah Aziz, Aziz Florists. Delivery slot bookings by phone, double bookings weekly. Help?",
+  "source_text": "Farah Aziz, Aziz Florists. Delivery slot bookings by phone, double bookings weekly. Help?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f027",
+  "person": "Farah Aziz",
+  "company": "Aziz Florists",
+  "deal_title": "proposal",
+  "amount": 5700,
+  "stage": "proposal",
+  "next_action": "Follow up on proposal",
+  "evidence": "sent Farah proposal $5,700 delivery bookings",
+  "source_text": "sent Farah proposal $5,700 delivery bookings",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f028",
+  "person": "Farah Aziz",
+  "email": "farah@azizflorists.example",
+  "company": "Aziz Florists",
+  "deal_title": "proposal",
+  "stage": "won",
+  "payment_status": "paid",
+  "evidence": "Signed and paid the deposit. We are in.",
+  "source_text": "Signed and paid the deposit. We are in.",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f029",
+  "person": "Farah Aziz",
+  "stage": "won",
+  "close_date": "2027-01-06",
+  "evidence": "Farah Aziz won, kickoff Jan 6",
+  "source_text": "Farah Aziz won, kickoff Jan 6",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f030",
+  "person": "Farah Aziz",
+  "evidence": "team is excited, see you at kickoff",
+  "source_text": "team is excited, see you at kickoff",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f031",
+  "person": "Gustav Lind",
+  "email": "gustav@lindprintworks.example",
+  "company": "Lind Printworks",
+  "amount": 2900,
+  "stage": "discovery",
+  "evidence": "Budget $2,900",
+  "source_text": "Gustav Lind, Lind Printworks. Job ticket forms still on paper. Budget $2,900.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f032",
+  "person": "Gustav Lind",
+  "company": "Lind Printworks",
+  "deal_title": "job ticket forms",
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "evidence": "sent Gustav proposal for job ticket forms",
+  "source_text": "sent Gustav proposal for job ticket forms",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f033",
+  "person": "Gustav Lind",
+  "company": "Lind Printworks",
+  "stage": "lost",
+  "lost_reason": "went with a cheaper vendor",
+  "evidence": "we went with a cheaper vendor in the end, sorry",
+  "source_text": "we went with a cheaper vendor in the end, sorry",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f034",
+  "person": "Gustav Lind",
+  "stage": "lost",
+  "lost_reason": "chose cheaper vendor",
+  "evidence": "Gustav Lind lost, chose cheaper vendor",
+  "source_text": "Gustav Lind lost, chose cheaper vendor",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f035",
+  "person": "Gustav Lind",
+  "evidence": "thanks anyway, maybe next year",
+  "source_text": "thanks anyway, maybe next year",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f036",
+  "person": "Hilda Mensah",
+  "email": "hildamensah@mensahoptics.example",
+  "company": "Mensah Optics",
+  "amount": 10950,
+  "evidence": "Budget $10,950",
+  "source_text": "Hilda Mensah, Mensah Optics. Stock counts across 4 shops, expiry dates on lens solution missed. Budget $10,950.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f037",
+  "person": "Hilda Mensah",
+  "company": "Mensah Optics",
+  "stage": "qualified",
+  "evidence": "Hilda qualified, four shops confirmed, pilot scope agreed",
+  "source_text": "Hilda qualified, four shops confirmed, pilot scope agreed",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f038",
+  "person": "Hilda Mensah",
+  "email": "hilda@mensahoptics.example",
+  "company": "Mensah Optics",
+  "amount": 11800,
+  "stage": "qualified",
+  "evidence": "Board approved $11,800 for the pilot with expiry alerts included.",
+  "source_text": "Board approved $11,800 for the pilot with expiry alerts included.",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "f039",
+  "person": "Hilda Mensah",
+  "company": "Mensah Optics",
+  "next_action": "Send stock-count pilot plan",
+  "due_date": "2026-12-29",
+  "evidence": "send stock-count pilot plan to Hilda Mensah Dec 29",
+  "source_text": "next: send stock-count pilot plan to Hilda Mensah Dec 29",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f040",
+  "person": "Hilda Mensah",
+  "company": "Mensah Optics",
+  "evidence": "shop managers asked about offline mode, probably fine?",
+  "source_text": "shop managers asked about offline mode, probably fine?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f041",
+  "person": "Ivan Sokolov",
+  "email": "ivan@sokolovinteriors.example",
+  "company": "Sokolov Interiors",
+  "amount": 14600,
+  "evidence": "Budget $14,600",
+  "source_text": "Ivan Sokolov, Sokolov Interiors. Project intake by email threads, things slip. Budget $14,600.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f042",
+  "person": "Ivan Sokolov",
+  "company": "Sokolov Interiors",
+  "stage": "discovery",
+  "evidence": "Ivan S. discovery stage, intake workflow, decision maker is Ivan",
+  "source_text": "Ivan S. discovery stage, intake workflow, decision maker is Ivan",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f043",
+  "person": "Ivan Sokolov",
+  "company": "Sokolov Interiors",
+  "evidence": "can we review the intake workflow together Jan 8?",
+  "source_text": "can we review the intake workflow together Jan 8?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f044",
+  "person": "Ivan Sokolov",
+  "company": "Sokolov Interiors",
+  "next_action": "Review intake workflow",
+  "due_date": "2027-01-08",
+  "evidence": "next action Ivan Sokolov: review intake workflow Jan 8",
+  "source_text": "next action Ivan Sokolov: review intake workflow Jan 8",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f045",
+  "person": "Ivan Sokolov",
+  "evidence": "sending sample intake emails this week",
+  "source_text": "sending sample intake emails this week",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f046",
+  "person": "June Whitaker",
+  "email": "june@whitakerelectrical.example",
+  "company": "Whitaker Electrical",
+  "amount": 17300,
+  "evidence": "Budget $17,300",
+  "source_text": "June Whitaker, Whitaker Electrical. Chasing quotes by phone, half never answered. Budget $17,300.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f047",
+  "person": "June Whitaker",
+  "company": "Whitaker Electrical",
+  "stage": "negotiation",
+  "evidence": "June W. negotiation stage, quote-chasing system, terms with her accountant",
+  "source_text": "June W. negotiation stage, quote-chasing system, terms with her accountant",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f048",
+  "person": "June Whitaker",
+  "company": "Whitaker Electrical",
+  "stage": "negotiation",
+  "next_action": "Schedule decision call",
+  "evidence": "decision call Thursday works",
+  "source_text": "decision call Thursday works",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f049",
+  "person": "June Whitaker",
+  "email": "june@whitakerelectrical.example",
+  "company": "Whitaker Electrical",
+  "next_action": "Schedule decision call",
+  "due_date": "2026-12-22",
+  "correction": true,
+  "evidence": "Correction: Thursday is out, owner decision call Dec 22 instead.",
+  "source_text": "Correction: Thursday is out, owner decision call Dec 22 instead.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f050",
+  "person": "June Whitaker",
+  "company": "Whitaker Electrical",
+  "deal_title": "negotiation",
+  "next_action": "Schedule decision call",
+  "due_date": "2026-12-22",
+  "evidence": "owner decision call Dec 22",
+  "source_text": "next action June Whitaker: owner decision call Dec 22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f051",
+  "person": "Kenji Mori",
+  "email": "kenji@morigrooming.example",
+  "company": "Mori Grooming",
+  "amount": 9300,
+  "evidence": "Budget $9,300",
+  "source_text": "Kenji Mori, Mori Grooming. Appointment reminders and records across 3 salons. Budget $9,300.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f052",
+  "person": "Kenji Mori",
+  "company": "Mori Grooming",
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "evidence": "sent Kenji M. proposal, reminders and records migration",
+  "source_text": "sent Kenji M. proposal, reminders and records migration",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f053",
+  "person": "Kenji Mori",
+  "company": "Mori Grooming",
+  "stage": "proposal",
+  "evidence": "proposal looks good, salon leads reviewing",
+  "source_text": "proposal looks good, salon leads reviewing",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f054",
+  "person": "Kenji Mori",
+  "company": "Mori Grooming",
+  "next_action": "Send onboarding checklist",
+  "due_date": "2026-12-20",
+  "evidence": "next: send onboarding checklist to Kenji Mori Dec 20",
+  "source_text": "next: send onboarding checklist to Kenji Mori Dec 20",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "f055",
+  "person": "Kenji Mori",
+  "company": "Mori Grooming",
+  "deal_title": "phase 1",
+  "evidence": "any update on that checklist?",
+  "source_text": "any update on that checklist?",
+  "confidence": 0.9
+ }
+]

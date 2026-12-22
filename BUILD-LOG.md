@@ -1257,3 +1257,41 @@ each item. Spend $0. Q5 live PARTIAL, channel owner-gated.
   carry evidence like real intake.
 - Tests: 5 new gate tests; root discovery 257 OK, engine 237,
   scorer 4/4. Spend $0. Q5 PARTIAL channel owner-gated.
+
+## Loop 2026-12-22 07:32 WIB: review win rate per currency
+- Owner bark on fresh surfaces: weekly review summed closed money
+  across currencies into dollars (IDR 60,000,000 paid win + $3,000
+  loss read "$60,003,000 closed value"), its clear sentence said
+  "Nobody is past their date" while a deal was overdue on the
+  owner, and one overdue invoice read "1 invoices overdue".
+- Fixed: win-rate money grouped per currency (won/closed/collected/
+  outstanding each in its own currency, single-currency wording
+  unchanged), waiting clear label is "no customer is past their
+  date", invoice count singularizes. One regression test, one
+  existing assertion corrected to the singular truth.
+- Tests: root discovery 258 (1 pre-existing assertion updated),
+  engine 238, six engine copies identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated (openclaw channels add).
+
+## Live efficiency lane 2026-12-22
+- Diagnosis from lived week: base harness about 9.2k prompt tokens,
+  skill read added about 3.2k, history/tool outputs re-sent every
+  call, mean 13,733 prompt tokens per call over 56 calls.
+- Shipped: SKILL.md 15,193 -> 7,036 chars with REFERENCE.md for
+  rare surfaces, `prep` one-call intake (prompt + delimited
+  roster), engine-written one-line `relay` on apply, verbatim relay
+  contract for digest/queue/timeline/review/search, timeline
+  same-day recorded order, placeholder "None" optional fields mean
+  absent, already-won re-confirm clears pre-close next. Four
+  regression tests.
+- Live, cap $0.08, measured about $0.040: two fresh sessions
+  misrouted to generic task/cron/memory, store empty, claimed
+  stored. Description strengthened (always this skill first, never
+  generic tools for customer messages). After gateway restart the
+  forward routed to engine correctly (Maya negotiation $4,500 due
+  25 Dec) but took 8 calls, gateway tick timeout, proxy cap 429
+  retries. Timeline verbatim still unproven live. Detail in
+  LIVE-PROOF.md. Q5 PARTIAL channel owner-gated.
+
+## 2026-12-22 current-intake proof lane (evidence gate mandatory)
+Fresh single-message extraction, mistral-small-2603, roster deal context, evidence+source_text required, cap $0.15 stated first, spend $0.1494 list incl one pipe-truncated partial run. Measured core: fixture 77.08 -> 83.33 -> 87.50 across general prompt fixes, held-out 88.64 gate fail dup 3 totals exact, fresh 93.18 gate pass dup 0. Compliance 100% evidence/source presence final runs, legacy replay 0, median latency 1.81-2.01s. Fixes: prompt identity-first rewrite, examples carry evidence, same-month date year, hedged budget stores, no invented titles, roster amount not re-emitted, retry-once runner, unique-surname resolve, company never alias, evidence-verified low-confidence stores identity queues storable fields. Rescore saved events: fixture 93.75 gate pass dup 0, held-out/fresh unchanged. Variance same-prompt unmeasured, cap spent. Tests 261 root+repo, engine 241, scorer 4/4. BENCHMARK section published, pre-gate means labelled not current accuracy.

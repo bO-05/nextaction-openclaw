@@ -1,0 +1,255 @@
+{
+ "model": "mistral-small-2603",
+ "batch_size": 1,
+ "roster_intake": true,
+ "roster_deal_context": true,
+ "prompt": "INTAKE-PROMPT.md current (evidence+source_text mandatory)",
+ "fixture": "fixture",
+ "messages": 60,
+ "messages_total": 60,
+ "events": 60,
+ "prompt_tokens": 154036,
+ "completion_tokens": 5136,
+ "seconds": 121.72,
+ "latency_s": {
+  "mean": 2.029,
+  "median": 2.013,
+  "p95": 2.359,
+  "max": 2.97
+ },
+ "list_price_usd_per_1m": [
+  0.15,
+  0.6
+ ],
+ "cost_usd_list_price": 0.026187,
+ "cost_per_message_usd": 0.000436,
+ "cap_usd": 0.03,
+ "aborted_at_cap": false,
+ "evidence_compliance": {
+  "events": 60,
+  "evidence_present": 60,
+  "source_present": 60,
+  "source_exact": 59,
+  "evidence_in_source": 60,
+  "apply_ok": 60,
+  "apply_rejected": 0,
+  "parse_fail_messages": 0,
+  "no_event_messages": 0
+ },
+ "reject_reasons": {},
+ "live_store_totals": {
+  "open_pipeline": 74400.0,
+  "weighted_pipeline": 37030.0,
+  "by_stage": {
+   "proposal": {
+    "deals": 3,
+    "amount": 24000.0,
+    "weighted": 12000.0
+   },
+   "qualified": {
+    "deals": 3,
+    "amount": 20600.0,
+    "weighted": 5150.0
+   },
+   "negotiation": {
+    "deals": 2,
+    "amount": 26000.0,
+    "weighted": 19500.0
+   },
+   "discovery": {
+    "deals": 2,
+    "amount": 3800.0,
+    "weighted": 380.0
+   },
+   "won": {
+    "deals": 2,
+    "amount": 4000.0,
+    "weighted": 4000.0
+   },
+   "lost": {
+    "deals": 1,
+    "amount": 2500.0,
+    "weighted": 0.0
+   }
+  },
+  "won": 4000.0,
+  "lost": 2500.0,
+  "collected": 4000.0,
+  "outstanding": 0.0,
+  "invoiced_outstanding": 0.0,
+  "uninvoiced_won": 0.0,
+  "open_deals": 10,
+  "currency": "USD",
+  "mixed_currencies": false,
+  "coverage": null,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 74400.0,
+    "weighted_pipeline": 37030.0,
+    "won": 4000.0,
+    "lost": 2500.0,
+    "collected": 4000.0,
+    "outstanding": 0.0,
+    "invoiced_outstanding": 0.0,
+    "uninvoiced_won": 0.0,
+    "by_stage": {
+     "proposal": {
+      "deals": 3,
+      "amount": 24000.0,
+      "weighted": 12000.0
+     },
+     "qualified": {
+      "deals": 3,
+      "amount": 20600.0,
+      "weighted": 5150.0
+     },
+     "negotiation": {
+      "deals": 2,
+      "amount": 26000.0,
+      "weighted": 19500.0
+     },
+     "discovery": {
+      "deals": 2,
+      "amount": 3800.0,
+      "weighted": 380.0
+     },
+     "won": {
+      "deals": 2,
+      "amount": 4000.0,
+      "weighted": 4000.0
+     },
+     "lost": {
+      "deals": 1,
+      "amount": 2500.0,
+      "weighted": 0.0
+     }
+    }
+   }
+  }
+ },
+ "live_store_questions": 2,
+ "score": {
+  "expected_deals": 12,
+  "events": 60,
+  "entity_accuracy": 0.9167,
+  "stage_accuracy": 0.9167,
+  "next_action_accuracy": 0.6667,
+  "date_accuracy": 0.5833,
+  "amount_accuracy": 0.8333,
+  "core_accuracy": 0.7708,
+  "all_field_accuracy": 0.7833,
+  "alias_merge_rate": 0.3333,
+  "aliases_merged": "2/6",
+  "duplicate_people": 2,
+  "extra_deals": 2,
+  "queued_questions": 2,
+  "rejected_events": 0,
+  "false_alarms": 4,
+  "claim_gate_pass": false,
+  "sourced_fact_rate": 1.0,
+  "facts": 133,
+  "totals": {
+   "open_pipeline": 74400.0,
+   "weighted_pipeline": 37030.0,
+   "by_stage": {
+    "proposal": {
+     "deals": 3,
+     "amount": 24000.0,
+     "weighted": 12000.0
+    },
+    "qualified": {
+     "deals": 3,
+     "amount": 20600.0,
+     "weighted": 5150.0
+    },
+    "negotiation": {
+     "deals": 2,
+     "amount": 26000.0,
+     "weighted": 19500.0
+    },
+    "discovery": {
+     "deals": 2,
+     "amount": 3800.0,
+     "weighted": 380.0
+    },
+    "won": {
+     "deals": 2,
+     "amount": 4000.0,
+     "weighted": 4000.0
+    },
+    "lost": {
+     "deals": 1,
+     "amount": 2500.0,
+     "weighted": 0.0
+    }
+   },
+   "won": 4000.0,
+   "lost": 2500.0,
+   "collected": 4000.0,
+   "outstanding": 0.0,
+   "invoiced_outstanding": 0.0,
+   "uninvoiced_won": 0.0,
+   "open_deals": 10,
+   "currency": "USD",
+   "mixed_currencies": false,
+   "coverage": null,
+   "by_currency": {
+    "USD": {
+     "open_pipeline": 74400.0,
+     "weighted_pipeline": 37030.0,
+     "won": 4000.0,
+     "lost": 2500.0,
+     "collected": 4000.0,
+     "outstanding": 0.0,
+     "invoiced_outstanding": 0.0,
+     "uninvoiced_won": 0.0,
+     "by_stage": {
+      "proposal": {
+       "deals": 3,
+       "amount": 24000.0,
+       "weighted": 12000.0
+      },
+      "qualified": {
+       "deals": 3,
+       "amount": 20600.0,
+       "weighted": 5150.0
+      },
+      "negotiation": {
+       "deals": 2,
+       "amount": 26000.0,
+       "weighted": 19500.0
+      },
+      "discovery": {
+       "deals": 2,
+       "amount": 3800.0,
+       "weighted": 380.0
+      },
+      "won": {
+       "deals": 2,
+       "amount": 4000.0,
+       "weighted": 4000.0
+      },
+      "lost": {
+       "deals": 1,
+       "amount": 2500.0,
+       "weighted": 0.0
+      }
+     }
+    }
+   }
+  },
+  "legacy_replay_events": 0,
+  "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
+  "misses": [
+   "D02 Jonah Park: no matching deal",
+   "D05 Lena Hoffmann: date got '2027-12-23' want '2026-12-23'",
+   "D05 Lena Hoffmann: amount got None want 9500",
+   "D06 David Okafor: date got None want '2026-12-28'",
+   "D08 Omar Haddad: next_action got 'Send sample import by Dec 21' want 'Send sample import file'",
+   "D08 Omar Haddad: date got '2027-12-21' want '2026-12-21'",
+   "D11 Aisha Rahman: next_action got 'IT security review' want 'Return security questionnaire'",
+   "D12 Leo Martins: next_action got 'Pricing plus a tasting Dec 27' want 'Tasting and pricing'",
+   "D12 Leo Martins: date got None want '2026-12-27'"
+  ]
+ }
+}

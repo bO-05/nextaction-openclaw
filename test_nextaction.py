@@ -126,8 +126,13 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(len(self.s.data["questions"]), 1)
 
     def test_low_confidence_queued(self):
+        # Evidence-verified low confidence: identity stores, the
+        # amount queues as a held value, never lands as fact.
         r = self.s.apply_event(ev(amount=100, confidence=0.4))
-        self.assertIn("low_confidence", r["queued"])
+        self.assertIn("amount", r["queued"])
+        self.assertIsNone(self.s.data["deals"][0]["amount"])
+        self.assertEqual([p["name"] for p in self.s.data["people"]],
+                         ["Maya Chen"])
 
     def test_invalid_date_queued_not_stored(self):
         r = self.s.apply_event(ev(due_date="next Friday-ish"))
@@ -322,8 +327,9 @@ class TestPiece5QuestionCuts(unittest.TestCase):
     def test_low_confidence_with_storable_field_still_queues(self):
         s = Store()
         r = s.apply_event(ev(amount=100, confidence=0.5))
-        self.assertIn("low_confidence", r["queued"])
+        self.assertIn("amount", r["queued"])
         self.assertEqual(len(s.data["questions"]), 1)
+        self.assertIsNone(s.data["deals"][0]["amount"])
 
     def test_backward_stage_mention_no_owner_question(self):
         s = Store()
@@ -392,12 +398,15 @@ class TestDroidReviewFixes(unittest.TestCase):
         self.assertIsNone(s.data["deals"][0]["lost_reason"])
 
     def test_low_confidence_held_not_stored(self):  # C2
-        s = Store()
+        s = EngineStore()  # raw: no synthesized evidence
         r = s.apply_event({"source_msg_id": "m1", "person": "Alex Guess",
                            "amount": 9000, "stage": "proposal",
                            "next_action": "Send quote",
                            "due_date": "2026-12-25", "confidence": 0.4})
-        self.assertIn("low_confidence", r["queued"])
+        # No evidence pair on this event: the mandatory gate
+        # refuses it outright, nothing stored.
+        self.assertFalse(r["ok"])
+        self.assertIn("without evidence", r["error"])
         self.assertEqual(s.data["deals"], [])
         self.assertEqual(s.totals()["open_pipeline"], 0)
 
@@ -3275,17 +3284,19 @@ class EvidenceGateTests(unittest.TestCase):
         self.assertEqual(s.data["people"], [])
 
     def test_held_answer_keeps_checked_quote(self):
-        # Low confidence holds the event; the owner's answer
-        # re-applies it. The quote was checked at intake and the
-        # full text was never stored, so the answer must not demand
-        # the text again, and the quote must survive onto the facts.
+        # Low confidence with verified evidence stores identity and
+        # queues the amount as a held value; the owner's answer
+        # applies it. The quote was checked at intake and the full
+        # text was never stored, so the answer must not demand the
+        # text again, and the quote must survive onto the facts.
         s = Store()
         r = s.apply_event(
             {"source_msg_id": "e5", "person": "Maya Chen",
              "amount": 12000, "confidence": 0.5,
              "evidence": "budget is now $12k",
              "source_text": self.MSG}, today="2026-12-22")
-        self.assertTrue(r["held"], r)
+        self.assertIn("amount", r["queued"], r)
+        self.assertIsNone(s.data["deals"][0]["amount"])
         self.assertNotIn("proposal Friday pls", json.dumps(s.data))
         r = s.answer(1, yes=True, today="2026-12-22")
         self.assertTrue(r["ok"], r)
@@ -3403,6 +3414,42 @@ class TestProSellerForecast(unittest.TestCase):
         md = self._week().review_markdown("2026-12-22")
         self.assertIn("Win rate this week: 1 of 2 closed (50%), "
                       "$12,000 won of $19,600 closed value", md)
+
+    def test_review_win_rate_never_mixes_currencies(self):
+        # Owner bark 2026-12-22: an IDR 60,000,000 paid win plus a
+        # $3,000 loss read as "$60,003,000 closed value", the clear
+        # sentence said nobody was past their date while a deal was
+        # overdue on the owner, and one invoice read "1 invoices".
+        s = Store()
+        for ev in (
+                {"source_msg_id": "mc1", "person": "Ani Wijaya",
+                 "amount": 60000000, "currency": "IDR", "stage": "won",
+                 "payment_status": "paid"},
+                {"source_msg_id": "mc2", "person": "Ben Cole",
+                 "amount": 3000, "currency": "USD", "stage": "lost",
+                 "lost_reason": "price"},
+                {"source_msg_id": "mc3", "person": "Citra Dewi",
+                 "amount": 4500, "stage": "proposal",
+                 "next_action": "Send quote",
+                 "due_date": "2026-12-19"},
+                {"source_msg_id": "mc4", "person": "Dodi Saputra",
+                 "amount": 2000, "stage": "won",
+                 "payment_status": "invoiced",
+                 "invoice_due_date": "2026-12-20"}):
+            r = s.apply_event(ev, today="2026-12-22",
+                              owner_channel=True)
+            self.assertTrue(r["ok"], r)
+        md = s.review_markdown("2026-12-22")
+        self.assertIn("IDR 60,000,000 won of IDR 60,000,000 "
+                      "closed value, IDR 60,000,000 collected, "
+                      "IDR 0 outstanding", md)
+        self.assertIn("$2,000 won of $5,000 closed value, "
+                      "$0 collected, $2,000 outstanding", md)
+        self.assertNotIn("$60,003,000", md)
+        self.assertIn("No customer is past their date", md)
+        self.assertNotIn("Nobody is past their date", md)
+        self.assertIn("1 invoice overdue, chase payment", md)
+        self.assertNotIn("1 invoices overdue", md)
 
 
 class TestCloseDateDistinct(unittest.TestCase):
@@ -3694,7 +3741,7 @@ class WonVsCollectedTests(unittest.TestCase):
                        "payment_status": "invoiced",
                        "invoice_due_date": "2026-12-20"},
                       today="2026-12-22")
-        self.assertIn("invoices overdue, chase payment",
+        self.assertIn("1 invoice overdue, chase payment",
                       s.review_markdown("2026-12-23"))
         self.assertIn("outstanding", s.review_markdown("2026-12-23"))
         tl = s.timeline_markdown("Maya Chen")
@@ -4105,6 +4152,44 @@ class TestDroidP2P3Lane3(unittest.TestCase):
         self.assertEqual(s.totals()["won"], 6500)
 
 
+class TestCurrentIntakeIdentityFixes(unittest.TestCase):
+    def test_unique_surname_terminal_note_resolves(self):
+        s = Store()
+        text = "Signed. $4,000 as agreed."
+        s.apply_event({"source_msg_id": "a1", "person": "David Okafor",
+                       "company": "Okafor Realty", "amount": 4000,
+                       "stage": "won", "evidence": text,
+                       "source_text": text})
+        note = "Okafor WON. kickoff Dec 28"
+        r = s.apply_event({"source_msg_id": "a2", "person": "Okafor",
+                           "stage": "won", "evidence": note,
+                           "source_text": note})
+        self.assertTrue(r["ok"])
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(s.totals()["won"], 4000)
+
+    def test_company_name_never_registers_as_alias(self):
+        s = Store()
+        text = "Jonah Park, Park Dental."
+        s.apply_event({"source_msg_id": "b1", "person": "Jonah Park",
+                       "company": "Park Dental",
+                       "aliases": ["Park Dental", "Jon"],
+                       "evidence": text, "source_text": text})
+        self.assertEqual(s.data["people"][0]["aliases"], ["Jon"])
+
+    def test_low_confidence_evidence_event_stores_identity_queues_amount(self):
+        s = Store()
+        text = "hi! Maya from Northwind Bakery. budget around $3,000 maybe?"
+        r = s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                           "company": "Northwind Bakery", "amount": 3000,
+                           "uncertain_fields": ["amount"], "confidence": 0.6,
+                           "evidence": "budget around $3,000 maybe?",
+                           "source_text": text})
+        self.assertTrue(r["ok"])
+        self.assertFalse(r.get("held"))
+        self.assertEqual([p["name"] for p in s.data["people"]], ["Maya Chen"])
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(len(s.data["questions"]), 1)
 
 
 if __name__ == "__main__":

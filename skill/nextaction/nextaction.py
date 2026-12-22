@@ -475,6 +475,14 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
         aliases = [a for a in (_clean_str(a) for a in ev["aliases"]) if a]
         if len(aliases) > 10 or any(len(a) > 200 for a in aliases):
             return None, "aliases are limited to 10 names of 200 characters, so nothing was stored"
+        # A company name is not a person's alternate name; extraction
+        # sometimes registers it as an alias, which then resolves
+        # future company mentions onto the wrong identity.
+        company_name = _clean_str(ev.get("company")) \
+            if isinstance(ev.get("company"), str) else None
+        if company_name:
+            aliases = [a for a in aliases
+                       if norm(a) != norm(company_name)]
         out["aliases"] = aliases
     if ev.get("uncertain_fields") is not None:
         uf = ev["uncertain_fields"]
@@ -1352,7 +1360,11 @@ class Store:
                      and len(norm(q["name"]).split()) > 1]
             # The status word itself ("Asante WON") corroborates when
             # it matches the stated stage on a unique candidate.
-            min_score = 1 if context.get("stage") in n.split() else 2
+            # One candidate only: a single corroborating fact (same
+            # stage, amount, date) is enough; several candidates need
+            # the stronger bar so a shared surname never guesses.
+            min_score = 1 if (context.get("stage") in n.split()
+                              or len(cands) == 1) else 2
             return unique(cands, min_score)
         # Name tokens are a subset of a known name at the same company
         # ("Chen" or "Maya Chen" variants the exact matcher missed).
@@ -1858,7 +1870,7 @@ class Store:
                      "nothing overdue on you"),
                     ("Waiting on them, past their date",
                      r.get("waiting_overdue", []),
-                     "nobody is past their date"),
+                     "no customer is past their date"),
                     ("Due today", r["due_today"], "nothing due today"),
                     ("Due in the next 7 days", r["due_soon"],
                      "nothing due in the next 7 days"),
@@ -1922,6 +1934,9 @@ class Store:
                                (r["stale"], "stale"),
                                (r["unscheduled"], "with no due date")):
                 if rows:
+                    if len(rows) == 1:
+                        word = word.replace("invoices overdue",
+                                            "invoice overdue", 1)
                     needs.append(f"{len(rows)} {word}")
             if r["questions"]:
                 needs.append(f"{len(r['questions'])} question"
@@ -1932,21 +1947,38 @@ class Store:
                 summary.append("This week: " + ", ".join(closed) + ".")
             closed_n = len(r["won"]) + len(r["lost"])
             if closed_n:
-                won_amt = sum(x["amount"] or 0 for x in r["won"])
-                lost_amt = sum(x["amount"] or 0 for x in r["lost"])
                 rate = f"Win rate this week: {len(r['won'])} of " \
                        f"{closed_n} closed " \
                        f"({len(r['won']) * 100 // closed_n}%)"
-                if won_amt + lost_amt:
-                    collected = sum(
-                        x["amount"] or 0 for x in r["won"]
-                        if x.get("payment_status") == "paid")
-                    rate += (f", {_fmt_money(won_amt, 'USD')} won of "
-                             f"{_fmt_money(won_amt + lost_amt, 'USD')} "
-                             f"closed value, "
-                             f"{_fmt_money(collected, 'USD')} collected, "
-                             f"{_fmt_money(won_amt - collected, 'USD')} "
-                             f"outstanding")
+                # Closed money is per currency, never summed across
+                # currencies into a dollar figure: an IDR win plus a
+                # USD loss is not a $60,003,000 week.
+                by_cur = {}
+                for x in r["won"] + r["lost"]:
+                    if x["amount"] is None:
+                        continue
+                    cur = x.get("currency") or "USD"
+                    slot = by_cur.setdefault(
+                        cur, {"won": 0, "lost": 0, "collected": 0})
+                    slot[x["stage"]] += x["amount"]
+                    if x["stage"] == "won" and \
+                            x.get("payment_status") == "paid":
+                        slot["collected"] += x["amount"]
+                parts = []
+                for cur in sorted(by_cur):
+                    slot = by_cur[cur]
+                    if not slot["won"] + slot["lost"]:
+                        continue
+                    parts.append(
+                        f"{_fmt_money(slot['won'], cur)} won of "
+                        f"{_fmt_money(slot['won'] + slot['lost'], cur)} "
+                        f"closed value, "
+                        f"{_fmt_money(slot['collected'], cur)} "
+                        f"collected, "
+                        f"{_fmt_money(slot['won'] - slot['collected'], cur)} "
+                        f"outstanding")
+                if parts:
+                    rate += ", " + "; ".join(parts)
                 summary.append(rate + ".")
             if needs:
                 summary.append("Needs you: " + ", ".join(needs) + ".")
@@ -2285,7 +2317,16 @@ class Store:
                     if ev.get(f) is not None]
         low_conf = ev.get("confidence") is not None and ev["confidence"] < 0.7 \
             and bool(storable or uncertain)
-        if "person" in uncertain or low_conf:
+        # Evidence-verified intake: the quote was checked against the
+        # message, so a low self-reported confidence no longer holds
+        # the whole event (holding a first mention splits the contact
+        # when the next message uses a short form). Identity stores;
+        # every storable field queues as a held value for the owner
+        # instead of landing as fact. Without evidence (legacy/owner
+        # paths) low confidence still holds everything.
+        if low_conf and ev.get("evidence") and "person" not in uncertain:
+            uncertain = sorted(set(uncertain) | set(storable))
+        if "person" in uncertain or (low_conf and not ev.get("evidence")):
             fields = sorted(set(uncertain) | set(storable)
                             | ({"low_confidence"} if low_conf else set()))
             phrases = ", ".join(
