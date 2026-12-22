@@ -46,6 +46,18 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        '", your chase" + alsoFollow(d)']:
             self.assertIn(needle, self.html)
 
+    def test_totals_overdue_split_and_other_currencies(self):
+        # Totals must make the digest's split: overdue ON YOU vs a
+        # customer's late invoice to chase, due-today counted alone
+        # (seed: 3 on you, 2 due today, Tom's $2,500 invoice overdue;
+        # the old line read "3 overdue · 5 due now" and hid the chase).
+        for needle in ['" on you"', '" due today"', '" to chase"',
+                       "nInvOverdue", "otherWon", "otherLost",
+                       '" · also won:"', '" · also lost:"']:
+            self.assertIn(needle, self.html)
+        self.assertNotIn('" due now"', self.html)
+        self.assertNotIn("dueNow", self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",

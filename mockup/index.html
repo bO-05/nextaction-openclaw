@@ -695,16 +695,17 @@ function dealById(id){ for (var i=0;i<deals.length;i++) if (deals[i].id===id) re
 
 /* ---------- rendering ---------- */
 function renderTotals(){
-  var open=0, won=0, lost=0, collected=0, outstanding=0, nOpen=0, nWon=0, nLost=0, dueNow=0;
+  var open=0, won=0, lost=0, collected=0, outstanding=0, nOpen=0, nWon=0, nLost=0, dueToday=0;
   var overdueMoney=0, nOverdue=0, nOverdueUnknown=0;
-  var otherOpen = {}, otherOverdue = {};
+  var nInvOverdue=0, invOverdueMoney=0, nInvUnknown=0;
+  var otherOpen = {}, otherOverdue = {}, otherWon = {}, otherLost = {}, otherInv = {};
   deals.forEach(function(d){
     var a = d.amount || 0;
     var cur = d.currency || "USD";
     if (isOpen(d)){
       if (cur === "USD") open += a;
       else otherOpen[cur] = (otherOpen[cur] || 0) + a;
-      nOpen++; if (d.due && daysLate(d.due) >= 0) dueNow++;
+      nOpen++; if (d.due && daysLate(d.due) === 0) dueToday++;
       if (d.due && daysLate(d.due) > 0){
         nOverdue++;
         if (d.amount === null || d.amount === undefined) nOverdueUnknown++;
@@ -712,8 +713,18 @@ function renderTotals(){
         else otherOverdue[cur] = (otherOverdue[cur] || 0) + a;
       }
     }
-    else if (d.stage === "Won"){ if (cur === "USD"){ won += a; if (d.payment === "paid") collected += a; else outstanding += a; } nWon++; }
-    else { if (cur === "USD") lost += a; nLost++; }
+    else if (d.stage === "Won"){
+      if (cur === "USD"){ won += a; if (d.payment === "paid") collected += a; else outstanding += a; }
+      else otherWon[cur] = (otherWon[cur] || 0) + a;
+      nWon++;
+      if (d.payment === "invoiced" && d.invoiceDue && daysLate(d.invoiceDue) > 0){
+        nInvOverdue++;
+        if (d.amount === null || d.amount === undefined) nInvUnknown++;
+        else if (cur === "USD") invOverdueMoney += a;
+        else otherInv[cur] = (otherInv[cur] || 0) + a;
+      }
+    }
+    else { if (cur === "USD") lost += a; else otherLost[cur] = (otherLost[cur] || 0) + a; nLost++; }
   });
   $("tOpen").textContent = money(open);
   var extra = Object.keys(otherOpen).map(function(cur){
@@ -721,17 +732,32 @@ function renderTotals(){
   $("tOpenSub").textContent = nOpen + (nOpen===1 ? " open deal" : " open deals") +
     (extra ? " · also open:" + extra + " (never added to dollars)" : "");
   $("tWon").textContent = money(won);
-  $("tWonSub").textContent = nWon + (nWon===1 ? " deal" : " deals") + " · collected " + money(collected) + ", outstanding " + money(outstanding);
+  var extraWon = Object.keys(otherWon).map(function(cur){
+    return " + " + money(otherWon[cur], cur); }).join("");
+  $("tWonSub").textContent = nWon + (nWon===1 ? " deal" : " deals") + " · collected " + money(collected) + ", outstanding " + money(outstanding) +
+    (extraWon ? " · also won:" + extraWon + " (never added to dollars)" : "");
   $("tLost").textContent = money(lost);
-  $("tLostSub").textContent = nLost + (nLost===1 ? " deal" : " deals");
+  var extraLost = Object.keys(otherLost).map(function(cur){
+    return " + " + money(otherLost[cur], cur); }).join("");
+  $("tLostSub").textContent = nLost + (nLost===1 ? " deal" : " deals") +
+    (extraLost ? " · also lost:" + extraLost + " (never added to dollars)" : "");
   $("tOverdue").textContent = money(overdueMoney);
   var extraOverdue = Object.keys(otherOverdue).map(function(cur){
     return " + " + money(otherOverdue[cur], cur); }).join("");
-  $("tOverdueSub").textContent = nOverdue + " overdue" +
-    (nOverdueUnknown ? ", " + nOverdueUnknown + " amount unknown" : "") +
-    (extraOverdue ? " · also overdue:" + extraOverdue + " (never added to dollars)" : "") +
-    " · " + dueNow + " due now";
-  $("tOverdueCell").className = "total" + (nOverdue ? " overdue" : "");
+  /* Overdue money is overdue ON YOU (your next steps), the same
+     split the digest makes: a customer's late invoice is a chase,
+     named separately, never folded into your overdue money, and
+     due-today is its own count, not overdue-plus-today. */
+  var extraInv = Object.keys(otherInv).map(function(cur){
+    return " + " + money(otherInv[cur], cur); }).join("");
+  $("tOverdueSub").textContent = nOverdue + " on you" +
+    (nOverdueUnknown ? " (" + nOverdueUnknown + " amount unknown)" : "") +
+    (extraOverdue ? " · also on you:" + extraOverdue + " (never added to dollars)" : "") +
+    (dueToday ? " · " + dueToday + " due today" : "") +
+    (nInvOverdue ? " · plus " + nInvOverdue + (nInvOverdue===1 ? " invoice" : " invoices") +
+      " overdue" + (invOverdueMoney ? ", " + money(invOverdueMoney) : "") + extraInv +
+      (nInvUnknown ? " (" + nInvUnknown + " amount unknown)" : "") + " to chase" : "");
+  $("tOverdueCell").className = "total" + ((nOverdue || nInvOverdue) ? " overdue" : "");
   /* Pipeline coverage vs the owner's own target, same math as the
      engine: open over still-to-win, weighted by stage odds, gap
      to 3x sized in deals at the average open deal. The sample
