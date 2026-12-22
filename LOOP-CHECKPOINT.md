@@ -292,3 +292,8 @@ Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (
 Run start 2026-12-22 10:40 WIB. Claimed: CLI fresh-store owner bark (digest/queue/search/export/import/totals surfaces; nextaction.py + test_nextaction.py + copies + logs if fix lands). Anti-duplicate: last claim 10:10 done, no same-files claim within 30m. Cap $0.05 planned $0. Timeouts: 0.
 Run 10:40 WIB done locally: review clear line no longer denies overdue invoice (customer past date / invoice waiting suppressed), tests 300/300 root+repo, six copies identical. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces (export lost_reason roundtrip spotted, queue top vs digest Start here); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed 18ef26c6acc388973e896f402b4302d8c90ad415, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 10:48 WIB. Last: review clear line pushed 18ef26c, tests 300. Claimed: export lost_reason roundtrip bark (next-resume; nextaction.py + test_nextaction.py + copies + logs if fix lands). Anti-duplicate: last claim 10:40 done, no same-files claim within 30m. Cap $0.05 planned $0. Timeouts: 0.
+Run 10:48 WIB done locally: CSV export email+lost_reason roundtrip (was dropped on restore), README corrected, tests 301/301 root+repo, six copies identical. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces (queue top vs digest Start here); Q5 live PARTIAL channel owner-gated (openclaw channels add).

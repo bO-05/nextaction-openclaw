@@ -443,3 +443,9 @@ claimed no customer past their date and no invoice waiting while
 its own chase section listed a $6,000 invoice 2d overdue.
 Overdue invoices now suppress those clear labels. Q7 trust
 strengthened, grades unchanged. Tests 300/300 root+repo. Spend $0.
+
+Fixed 10:48 loop run 2026-12-22: CSV export dropped contact email
+and lost_reason while claiming restore; both columns now export
+and round-trip, older exports still restore. Q7 trust / safety
+backup strengthened, grades unchanged. Tests 301/301 root+repo.
+Spend $0.

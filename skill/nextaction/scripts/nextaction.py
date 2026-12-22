@@ -782,12 +782,19 @@ IMPORT_STAGES = {
     "lost": "lost", "closed lost": "lost",
 }
 EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
-                  "title", "stage", "amount", "currency",
+                  "email", "title", "stage", "amount", "currency",
                   "next_action", "due_date", "close_date",
                   "payment_status", "invoice_due_date",
-                  "champion", "economic_buyer", "sources"]
-# Exports written before identity columns existed still restore;
-# their amounts parse as plain numbers exactly like new exports.
+                  "champion", "economic_buyer", "lost_reason",
+                  "sources"]
+# Exports written before email/lost_reason columns (and before
+# identity columns) still restore; their amounts parse as plain
+# numbers exactly like new exports.
+PREV_EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
+                       "title", "stage", "amount", "currency",
+                       "next_action", "due_date", "close_date",
+                       "payment_status", "invoice_due_date",
+                       "champion", "economic_buyer", "sources"]
 LEGACY_EXPORT_HEADERS = ["person", "company", "title", "stage",
                          "amount", "currency", "next_action",
                          "due_date", "close_date", "payment_status",
@@ -5722,7 +5729,7 @@ class Store:
             p = people[d["person_id"]]
             w.writerow([d["id"], d["person_id"],
                         cell(p["name"]), cell(p.get("company")),
-                        cell(d["title"]),
+                        cell(p.get("email")), cell(d["title"]),
                         d["stage"],
                         d["amount"] if d["amount"] is not None else "",
                         d.get("currency", "USD"),
@@ -5732,6 +5739,7 @@ class Store:
                         d.get("invoice_due_date") or "",
                         cell(d.get("champion")),
                         cell(d.get("economic_buyer")),
+                        cell(d.get("lost_reason")),
                         cell(";".join(sorted(
                             {f["source_msg_id"] for f in d["facts"]})))])
         return buf.getvalue()
@@ -5837,6 +5845,7 @@ class Store:
         norm_headers = [_norm_header(h) for h in headers]
         own_export = norm_headers in (
             [_norm_header(h) for h in EXPORT_HEADERS],
+            [_norm_header(h) for h in PREV_EXPORT_HEADERS],
             [_norm_header(h) for h in LEGACY_EXPORT_HEADERS])
         col_field = {}
         for idx, header in enumerate(headers):

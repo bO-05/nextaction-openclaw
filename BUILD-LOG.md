@@ -1561,3 +1561,15 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   test added, stale assertion corrected. Tests 300/300 root and
   repo, six engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 10:48 WIB: CSV export keeps email + lost reason
+- Owner bark (next-resume): export claimed to restore the pipeline
+  but dropped contact email and lost_reason; reproduced on fresh
+  store (Maya lost $5,000 "Budget freeze until Q2" restored with
+  email None, lost_reason None).
+- Fixed: export carries email + lost_reason columns (18 total),
+  previous 16-column and legacy exports still recognised as own
+  exports and restore; README column claim corrected. Regression
+  test incl re-import no-op. Tests 301/301 root and repo, six
+  engine copies identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

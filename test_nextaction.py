@@ -1508,6 +1508,28 @@ class TestCsvImport(unittest.TestCase):
         self.assertEqual(r3["created_deals"], 1, r3)
         self.assertEqual(restored.totals()["open_pipeline"], 1200.50)
 
+    def test_export_roundtrip_keeps_email_and_lost_reason(self):
+        # The CSV export claims to restore the pipeline; it used to
+        # drop the contact email and the lost reason on the floor.
+        s = Store()
+        s.apply_event(ev(email="maya@northwind.example", stage="lost",
+                         amount=5000,
+                         lost_reason="Budget freeze until Q2"),
+                      today="2026-12-22")
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "export.csv",
+                             today="2026-12-22")
+        self.assertEqual(r["created_deals"], 1, r)
+        self.assertEqual(fresh.data["people"][0]["email"],
+                         "maya@northwind.example")
+        self.assertEqual(fresh.data["deals"][0]["lost_reason"],
+                         "Budget freeze until Q2")
+        # Re-importing the same export stays a no-op.
+        r2 = fresh.import_csv(s.export_csv(), "export.csv",
+                              today="2026-12-22")
+        self.assertEqual(r2["created_deals"], 0, r2)
+        self.assertEqual(len(fresh.data["deals"]), 1)
+
     def test_idless_row_against_duplicate_titles_is_skipped(self):
         s = Store()
         s.import_csv(
