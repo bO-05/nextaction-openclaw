@@ -547,3 +547,9 @@ unchanged (PASS/PASS). Unseen2 replay core 100% both final repeats
 after engine stage/email/amount guards; fresh extraction repeat
 owed, so no grade claim beyond replay. Q5/Q2/Q13 PARTIAL remain
 lowest, channel owner-gated. Tests 314/314 root+repo. Spend $0.
+
+2026-12-22 16:13 WIB: Q6/Q7 PASS strengthened, grades unchanged.
+Fresh unseen2b9 extraction core/all-field 100%, gate pass, totals
+exact, dup/extra 0, 4 questions, spend $0.019671/$0.05. Replay-only
+caveat retired; pass@k variance post-guards still n=1 fresh.
+Q5/Q2/Q13 PARTIAL remain lowest, channel owner-gated.

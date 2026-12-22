@@ -349,4 +349,17 @@ Remaining failures after fixes, published not hidden: all four core misses in bo
 
 Honest limits: one self-authored adversarial fixture, one extraction model, temperature 0, mock data. Two final-prompt repeats passing the totals-exact gate at 90.91% core is evidence the prompt classes above closed on this fixture; it is not a real-thread accuracy claim, and stage inference on messy threads remains below the bar a professional seller would accept without the engine guard.
 
-Engine guard follow-up, same day, $0 replay (not fresh extraction): the stage-default, invented-email, and uncertain-at-0.8 classes from `benchmark/lane-b-manifest.md` are now engine-owned. A discovery-default or absent stage advances only on checked words matching the stage definition (proposal/quote requested or sent, contract/payment terms, or decision authority plus budget plus timeline together), never downgrades and never touches terminal stages. An unstated email introducing a brand-new identity queues instead of storing; a known contact's header email keeps the existing variant/conflict handling. A plain revised amount at confidence 0.8 or above stores when evidence states exactly that figure with no conditional or conflicting wording; conditional amounts still queue. Replaying the published unseen2b7 and unseen2b8 events through the updated engine scores core 100%, stage 100%, amount 100%, claim gate pass, totals exact, duplicates and extra contacts zero, three queued questions in both. That is a replay of already-extracted events, so it proves the engine classes closed on this fixture; a fresh extraction repeat is still owed before claiming the live intake path scores 100% on unseen2.
+Engine guard follow-up, same day, $0 replay (not fresh extraction): the stage-default, invented-email, and uncertain-at-0.8 classes from `benchmark/lane-b-manifest.md` are now engine-owned. A discovery-default or absent stage advances only on checked words matching the stage definition (proposal/quote requested or sent, contract/payment terms, or decision authority plus budget plus timeline together), never downgrades and never touches terminal stages. An unstated email introducing a brand-new identity queues instead of storing; a known contact's header email keeps the existing variant/conflict handling. A plain revised amount at confidence 0.8 or above stores when evidence states exactly that figure with no conditional or conflicting wording; conditional amounts still queue. Replaying the published unseen2b7 and unseen2b8 events through the updated engine scores core 100%, stage 100%, amount 100%, claim gate pass, totals exact, duplicates and extra contacts zero, three queued questions in both. That is a replay of already-extracted events, so it proves the engine classes closed on this fixture; a fresh extraction repeat was still owed at that point; it ran the same day as unseen2b9 (below).
+
+Fresh extraction repeat unseen2b9, 2026-12-22 16:13 WIB, same method
+(mistral-small-2603, single-message, roster incremental, evidence plus
+source_text mandatory): core 100%, all-field 100%, stage/amount/date/
+next-action/entity 100%, claim gate pass, totals exact open $129,350
+won $12,600 lost $5,900, duplicates/extra deals/extra contacts zero,
+legacy replay zero, 4 queued questions, aliases merged 0/3, latency
+mean 1.70s p95 1.94s, cost $0.019671 of a $0.05 run cap. One fresh
+repeat on one self-authored mock fixture: the live intake path now
+has fresh, not only replay, 100% core evidence on unseen2; it does
+not prove real threads extract perfectly, and pass@k variance on
+this fixture is still one fresh post-guard run. Events, summary, and
+score in `benchmark/unseen2b9-small-unseen2-*.json`; raw stays local.

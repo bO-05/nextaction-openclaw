@@ -1814,3 +1814,22 @@ still queues. Replay unseen2b7/b8 core 90.91 -> 100, stage 100,
 gate pass, totals exact, q3, dup/extra 0. Replay, not fresh
 extraction; fresh repeat owed. Tests 314/314 root+repo, engine
 280, scorer 10/10. Spend $0/$0.05. Batch push A/B/C/Q13+this next.
+
+## Browser route correction 2026-12-22 16:11 WIB (Gilang check)
+- Local headless Chromium exists at
+  ~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell
+  and is the route for local mockup QA; cloud browser cannot reach
+  local files. Do not claim no Chromium.
+- Verified Q13 hero rendered in it: dcFoot "Start with Tom"
+  matching digest invoice-first, needs 9 deals; mobile 390x844
+  click Done D01 updated hero needs 3 overdue to 2, no-due 1 to 2.
+
+## 2026-12-22 16:13 WIB fresh unseen2 extraction post-guards
+- Big-lane unit (grades unchanged three units): unseen2b9 fresh
+  single-message extraction, core/all-field/stage/amount 100%, gate
+  pass, totals exact $129,350/$12,600/$5,900, dup/extra 0, legacy 0,
+  4 questions, aliases 0/3, mean latency 1.70s, spend $0.019671/$0.05.
+  Fresh evidence replaces replay-only claim in README/BENCHMARK.
+  Tests 314/314 root; CLI fresh-store digest dogfooded. Q6/Q7 PASS
+  strengthened, grades unchanged; lowest Q5/Q2/Q13 PARTIAL
+  owner-gated channel/setup. One fresh post-guard run, not pass@k.
