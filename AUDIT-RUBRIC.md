@@ -411,3 +411,35 @@ kickoff while queue/digest led with the overdue invoice chase;
 one obligations helper now feeds all surfaces, won uninvoiced
 undated says send invoice. Q7 trust / Q8 daily usefulness
 strengthened. Tests 278 root. Q5 PARTIAL channel owner-gated.
+
+Fixed 09:28 loop run 2026-12-22: mockup totals made the digest's
+split (overdue on you vs invoice chase, due-today alone, won/lost
+other currencies named); old "5 due now" double-counted and hid the
+$2,500 chase. Q7 trust / Q13 five-second scan strengthened, grades
+unchanged. Mockup tests 5/5 root+repo. Spend $0.
+
+Fixed 09:38 loop run 2026-12-22: mockup draft after Done wrote
+"Next step on my side: , at the $6,800 we discussed" and stayed
+approvable; lost deals got invented follow-ups. generateDraft now
+refuses plainly with stored facts, clears stale drafts, disables
+approve. Q7 trust / U3 human surfaces strengthened, grades
+unchanged. Mockup tests 6/6 root+repo, pushed 6fa3216. Spend $0.
+
+Fixed 09:58 loop run 2026-12-22: mockup Done on a won deal claimed
+"shows under no due date" (open-only section) while the overdue
+invoice chase still led the digest; status now names the money
+side by payment state. Q7 trust strengthened, grades unchanged.
+Mockup tests 8/8 root+repo, pushed 4551b60. Spend $0.
+
+Fixed 10:10 loop run 2026-12-22: mockup Nina paid preset set Won
+without payment=paid, so digest ordered "Send invoice" to someone
+who had paid and totals showed $4,000 outstanding, $0 collected.
+Preset now collected, undated paid kickoff surfaces under Won
+follow-through. Q7 trust strengthened, grades unchanged. Mockup
+tests 9/9 root+repo, pushed e15086e. Spend $0.
+
+Fixed 10:40 loop run 2026-12-22: weekly review clear sentence
+claimed no customer past their date and no invoice waiting while
+its own chase section listed a $6,000 invoice 2d overdue.
+Overdue invoices now suppress those clear labels. Q7 trust
+strengthened, grades unchanged. Tests 300/300 root+repo. Spend $0.

@@ -2127,6 +2127,15 @@ class Store:
                 if title == "Invoices waiting on them" \
                         and r.get("invoices_waiting"):
                     continue
+                # An overdue invoice is a customer past their date
+                # and an invoice still waiting, even though those
+                # sections list open-deal waits and not-yet-due
+                # invoices only. Their clear labels must not
+                # contradict the chase section in the same review.
+                if r.get("overdue_invoices") and title in (
+                        "Waiting on them, past their date",
+                        "Invoices waiting on them"):
+                    continue
                 if title == "Stuck in stage" \
                         and r.get("stuck_in_stage"):
                     continue

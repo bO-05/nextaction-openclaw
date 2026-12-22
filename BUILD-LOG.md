@@ -1533,3 +1533,31 @@ rec1-heldout open -$12,400, rec3-fixture open -$12,500 lost
 -$2,500, roster-compact-heldout open -$10,450 won +$10,450,
 roster-context2-heldout open -$9,800, run3 open -$9,500).
 unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
+
+## Loop 2026-12-22 10:10 WIB: mockup paid preset is collected
+- Owner bark on mockup (parallel scorer-gate lane held scorer/
+  benchmark): Nina preset "paid the $4,000 invoice!!" set Won but
+  never payment=paid, so digest said "Won, not invoiced yet /
+  Send invoice" and totals counted $4,000 outstanding, $0
+  collected. Reproduced from preset logic before fix.
+- Fixed preset apply: payment paid, invoiceDue cleared, note says
+  no invoice is sent to someone who already paid. Her undated
+  "Book kickoff" now surfaces under Won follow-through ("paid, no
+  due date") instead of vanishing once the send-invoice row is
+  gone. One regression test, mockup tests 9/9 root and repo, JS
+  syntax checked, copies identical. First push restarted the
+  service, nothing landed, verified; retry pushed e15086e
+  (mockup + test only), live head read back. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 10:40 WIB: review clear line vs overdue invoice
+- Owner bark on fresh demo store: weekly review listed Sam Lee's
+  $6,000 invoice 2d overdue, then closed "No customer is past
+  their date, every won deal is invoiced or paid, no invoice is
+  waiting..." An overdue invoice is both. Reproduced before fix;
+  an older currency test even asserted the false clear label.
+- Fixed review clear labels: overdue invoices suppress the
+  waiting-on-them and invoices-waiting clear claims. Regression
+  test added, stale assertion corrected. Tests 300/300 root and
+  repo, six engine copies identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

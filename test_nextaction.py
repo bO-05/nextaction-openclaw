@@ -3471,7 +3471,9 @@ class TestProSellerForecast(unittest.TestCase):
         self.assertIn("$2,000 won of $5,000 closed value, "
                       "$0 collected, $2,000 outstanding", md)
         self.assertNotIn("$60,003,000", md)
-        self.assertIn("No customer is past their date", md)
+        # Dodi's invoice is overdue: a customer IS past their date.
+        self.assertNotIn("o customer is past their date", md)
+        self.assertNotIn("no invoice is waiting", md)
         self.assertNotIn("Nobody is past their date", md)
         self.assertIn("1 invoice overdue, chase payment", md)
         self.assertNotIn("1 invoices overdue", md)
@@ -4133,6 +4135,23 @@ class TestDroidP2P3Lane3(unittest.TestCase):
         self.assertNotIn("nothing overdue on you", md)
         self.assertNotIn("nothing due today", md)
         self.assertNotIn("\n\n\n", md)
+
+    def test_review_overdue_invoice_not_claimed_clear(self):
+        # Demo-store bark 2026-12-22: review listed Sam Lee's
+        # invoice 2d overdue, then closed "No customer is past
+        # their date ... no invoice is waiting" in the same page.
+        s = self._store()
+        s.apply_event(ev(source_msg_id="m1", person="Sam Lee",
+                         company="Lee Fitness", amount=6000,
+                         stage="won", next_action="Kickoff call",
+                         due_date="2026-12-23",
+                         payment_status="invoiced",
+                         invoice_due_date="2026-12-20"),
+                      today="2026-12-22")
+        md = s.review_markdown("2026-12-22")
+        self.assertIn("## Invoices overdue, chase payment (1)", md)
+        self.assertNotIn("no customer is past their date", md)
+        self.assertNotIn("no invoice is waiting", md)
 
     def test_delete_sweeps_orphan_questions(self):
         s = self._store()

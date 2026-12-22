@@ -285,3 +285,10 @@ incl unseen2 now fail, tests 298 root+repo scorer 10. Push next.
 Q5 PARTIAL channel owner-gated.
 
 Run start 2026-12-22 10:10 WIB. Parallel scorer-gate lane claimed score.py/benchmark/BENCHMARK 10:08 (<30m), so this run claims mockup-only fresh bark (mockup/index.html + test_mockup.py + logs), no engine/scorer/benchmark files. Live head 1711562 verified list_commits. Cap $0.05 planned $0. Timeouts: 0.
+Pushed 78057fc5ca3fcf9fd96df7c76b7339ecb8eeb7bb, live head + unseen2 rescore read back gate fail. Spend $0.
+Run 10:10 WIB done: mockup Nina paid preset now collected (was send-invoice row + $4,000 outstanding), undated paid kickoff surfaces, mockup tests 9/9 root+repo, pushed e15086e read back (first push restarted service, nothing landed, verified before retry). Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Run start 2026-12-22 10:40 WIB. Claimed: CLI fresh-store owner bark (digest/queue/search/export/import/totals surfaces; nextaction.py + test_nextaction.py + copies + logs if fix lands). Anti-duplicate: last claim 10:10 done, no same-files claim within 30m. Cap $0.05 planned $0. Timeouts: 0.
+Run 10:40 WIB done locally: review clear line no longer denies overdue invoice (customer past date / invoice waiting suppressed), tests 300/300 root+repo, six copies identical. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces (export lost_reason roundtrip spotted, queue top vs digest Start here); Q5 live PARTIAL channel owner-gated (openclaw channels add).
