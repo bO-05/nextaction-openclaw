@@ -1106,9 +1106,22 @@ function renderDeals(flashId){
               " (no new date invented)"});
           d.next = ""; d.due = null; d.snoozedUntil = null;
           d.lastTouch = TODAY; d.src = "owner:done";
-          $("intakeStatus").textContent = "Done: " + finished +
-            " for " + d.person + " is finished. No new date was " +
-            "invented; the deal shows under no due date.";
+          /* A won deal never shows under No due date (open deals
+             only); its money side still leads the digest, so the
+             status must name that, not the open-deal landing. */
+          $("intakeStatus").textContent = "Done: " +
+            (finished || "the dated promise") + " for " + d.person +
+            " is finished. No new date was invented; " +
+            (d.stage === "Won"
+              ? (d.payment === "invoiced" && d.invoiceDue &&
+                 daysLate(d.invoiceDue) > 0
+                  ? "the overdue invoice chase still leads the digest."
+                  : d.payment === "invoiced"
+                  ? "the invoice is still waiting on them."
+                  : d.payment === "paid"
+                  ? "the card asks you to decide the follow-through."
+                  : "sending the invoice still leads the digest.")
+              : "the deal shows under no due date.");
         } else if (act === "push"){
           var base = (d.due && d.due > TODAY) ? d.due : TODAY;
           var nd = new Date(base + "T00:00:00Z");

@@ -80,6 +80,16 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        "invoice sent, chase payment if it slips"]:
             self.assertIn(needle, self.html)
 
+    def test_done_on_won_deal_status_names_money_side(self):
+        # Done on Tom's won kickoff said "shows under no due date",
+        # but that section is open deals only; his overdue invoice
+        # chase still leads the digest. Status must say so.
+        for needle in ["the overdue invoice chase still leads the digest",
+                       "sending the invoice still leads the digest",
+                       "the invoice is still waiting on them",
+                       '(finished || "the dated promise")']:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",
