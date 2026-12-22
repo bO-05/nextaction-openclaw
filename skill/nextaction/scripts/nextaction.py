@@ -726,6 +726,11 @@ IMPORT_HEADERS = {
     "deal value": "amount", "price": "amount",
     "expected revenue": "amount",
     "currency": "currency", "currency code": "currency",
+    # Salesforce names the column Currency ISO Code (CurrencyIsoCode
+    # in Data Loader exports). Ignoring it counted an IDR 150,000,000
+    # deal as USD in totals and the digest.
+    "currency iso code": "currency", "iso currency code": "currency",
+    "currencyisocode": "currency",
     "next action": "next_action", "next step": "next_action",
     "next steps": "next_action", "follow up": "next_action",
     "follow up action": "next_action",

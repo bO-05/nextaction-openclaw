@@ -1,0 +1,5 @@
+Opportunity ID,Opportunity Name,Account Name,Primary Contact,Stage,Amount,Currency ISO Code,Probability (%),Close Date,Next Step,Owner Alias,Created Date
+006AAA000000001,Platform rollout,Northwind,Maya Chen,Proposal/Price Quote,"12,000",USD,60,2026-12-30,Send revised quote,GA,2026-11-02
+006AAA000000002,Platform rollout,Haddad Foods,Omar Haddad,Negotiation/Review,"9,500",EUR,80,2026-12-28,Legal review,GA,2026-11-05
+006AAA000000003,Retainer,Ruiz Legal,Ana Ruiz,Closed Won,"6,600",USD,100,2026-12-10,,GA,2026-10-02
+006AAA000000004,Pilot,Borneo Health,Sari Wulandari,Qualification,"150,000,000",IDR,30,2027-01-15,Discovery call,GA,2026-12-01

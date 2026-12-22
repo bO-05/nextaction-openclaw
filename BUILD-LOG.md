@@ -1863,3 +1863,23 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
 - Tests 315/315 root+repo; fresh-store CLI digest relay dogfooded.
   Q6/Q7 PASS strengthened, grades unchanged; lowest Q5/Q2/Q13
   PARTIAL owner-gated channel/setup, never faked.
+
+## Loop 2026-12-22 16:39 WIB: Salesforce Currency ISO Code import
+- Big-lane unit (grades unchanged three units; lowest Q5/Q2/Q13
+  PARTIAL owner-gated; no gateway/proxy running so live relay
+  re-dogfood deferred plainly, not faked): pro seller journey
+  switching from Salesforce with a realistic export
+  (benchmark/journey-salesforce-export.csv, 4 rows, USD/EUR/IDR).
+  Bark reproduced before fix: `Currency ISO Code` was an ignored
+  column, so IDR 150,000,000 and EUR 9,500 counted as USD and the
+  digest claimed $150,021,500 open across 3 deals. A pro catches
+  that in five seconds and closes the tab.
+- Fix: `Currency ISO Code`, `ISO Currency Code`, and Data Loader
+  `CurrencyIsoCode` map to currency. After fix the same file
+  imports 4/4, totals split by currency (USD $12,000 open,
+  EUR 9,500, IDR 150,000,000), digest shows each currency apart.
+  README currency row updated. Regression test added.
+- Tests 316/316 root+repo, six engine copies identical, CLI
+  fresh-store import+digest dogfooded. Spend $0/$0.05. Q8/Q10
+  strengthened, grades unchanged; lowest Q5/Q2/Q13 PARTIAL
+  owner-gated channel/setup, never faked.

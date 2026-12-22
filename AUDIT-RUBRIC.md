@@ -565,3 +565,9 @@ Second fresh unseen2 repeat b10 core/all-field 100%, gate pass,
 totals exact; post-guard fresh evidence pass@2. Spend
 $0.020064/$0.05. Tests 315/315 root+repo. Q5/Q2/Q13 PARTIAL remain
 lowest, channel owner-gated.
+
+2026-12-22 16:39 WIB: Q8 daily usefulness / Q10 pro journey
+strengthened, grades unchanged. Salesforce `Currency ISO Code`
+import fix: IDR/EUR deals no longer counted as USD (digest had
+claimed $150,021,500 open). Tests 316/316 root+repo, spend $0.
+Q5/Q2/Q13 PARTIAL remain lowest, channel owner-gated.

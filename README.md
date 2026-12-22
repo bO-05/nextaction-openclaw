@@ -100,7 +100,7 @@ NextAction's own CSV export imports back into a fresh store with the same totals
 | Deal title | `title`, `Deal Name`, `Opportunity Name`, `Deal Title` |
 | Stage | `stage`, `Deal Stage`, `Pipeline Stage`, `Status` |
 | Amount | `amount`, `Deal Amount`, `Deal Value`, `Value`, `Price` |
-| Currency | `currency`, `Currency Code` |
+| Currency | `currency`, `Currency Code`, `Currency ISO Code` (Salesforce) |
 | Next action | `next_action`, `Next Step`, `Follow Up` |
 | Due date | `due_date`, `Follow Up Date`, `Deadline`, `Next Step Date` |
 | Close date | `close_date`, `Close Date`, `Expected Close Date`, `Closing Date` |

@@ -1675,6 +1675,34 @@ class TestCsvImport(unittest.TestCase):
         self.assertEqual(r3["created_people"], 1, r3)
         self.assertEqual(s.data["people"][-1]["name"], "Ana Ruiz")
 
+    def test_salesforce_currency_iso_code_not_counted_as_usd(self):
+        # Pro journey bark 2026-12-22: a Salesforce export names the
+        # column Currency ISO Code; ignoring it read an IDR
+        # 150,000,000 deal as USD and the digest claimed
+        # $150,021,500 open across three deals.
+        salesforce = (
+            "Opportunity Name,Account Name,Primary Contact,Stage,"
+            "Amount,Currency ISO Code,Close Date,Next Step\n"
+            "Platform rollout,Northwind,Maya Chen,"
+            "Proposal/Price Quote,\"12,000\",USD,2026-12-30,"
+            "Send revised quote\n"
+            "Pilot,Borneo Health,Sari Wulandari,Qualification,"
+            "\"150,000,000\",IDR,2027-01-15,Discovery call\n")
+        s = Store()
+        r = s.import_csv(salesforce, "salesforce.csv")
+        self.assertEqual(r["created_deals"], 2, r)
+        self.assertNotIn("Currency ISO Code",
+                         [c["column"] for c in r["ignored_columns"]])
+        totals = s.totals()
+        self.assertTrue(totals["mixed_currencies"], totals)
+        self.assertEqual(
+            totals["by_currency"]["USD"]["open_pipeline"], 12000)
+        self.assertEqual(
+            totals["by_currency"]["IDR"]["open_pipeline"], 150000000)
+        digest = s.digest_markdown(today="2026-12-22")
+        self.assertNotIn("$150,012,000", digest)
+        self.assertIn("IDR 150,000,000", digest)
+
     def test_formula_guard_round_trip(self):
         s = Store()
         s.apply_event({"source_msg_id": "m1",
