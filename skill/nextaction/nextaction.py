@@ -2783,11 +2783,46 @@ class Store:
                   else _event_hash(ev))
         if digest in self.data["applied_events"] \
                 or _event_hash(ev) in self.data["applied_events"]:
+            # The hash outlives the record: after the owner deletes
+            # the person or the deal, the same chat forwarded again
+            # is still a duplicate, but "already stored" would be a
+            # lie the digest contradicts. Say what is on file now
+            # and name the exact way back; never resurrect a record
+            # the owner deleted, and never claim it is stored.
+            _matches = {q["id"] for q in self.data["people"]
+                        if norm(q.get("name")) == norm(ev["person"])
+                        or norm(ev["person"]) in
+                        [norm(a) for a in q.get("aliases") or []]
+                        or (q.get("email") and ev.get("email")
+                            and q["email"].strip().lower()
+                            == ev["email"].strip().lower())}
+            _on_file = any(d.get("person_id") in _matches
+                           for d in self.data["deals"]) or any(
+                q.get("person_id") in _matches
+                or q.get("merge_candidate_id") in _matches
+                or q.get("source_msg_id") == src
+                for q in self.data["questions"])
+            if _on_file:
+                return {"ok": True, "duplicate": True, "applied": [],
+                        "queued": [], "on_file": True,
+                        "relay": (f"Already stored: that update about "
+                                  f"{ev['person']} was forwarded "
+                                  f"before, so nothing changed.")}
+            _stack = self.data.get("undo_stack") or []
+            _undo_hint = (
+                " Undo brings the deleted record back."
+                if _stack and str(_stack[-1].get("label", ""))
+                .startswith("delete") else
+                f" Forward a newer message from {ev['person']}, or "
+                f"re-add them in your own words, and it will store "
+                f"fresh.")
             return {"ok": True, "duplicate": True, "applied": [],
-                    "queued": [],
-                    "relay": (f"Already stored: that update about "
+                    "queued": [], "on_file": False,
+                    "relay": (f"Not stored: that update about "
                               f"{ev['person']} was forwarded before, "
-                              f"so nothing changed.")}
+                              f"but no record for them is on file "
+                              f"now, so nothing was stored again."
+                              f"{_undo_hint}")}
         # Re-forward with extraction variance: fields may be
         # rephrased, but the checked evidence quote is verbatim
         # from the same message. A long exact quote already on

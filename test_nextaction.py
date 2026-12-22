@@ -5830,6 +5830,72 @@ class TestMoneyCentsNeverRounded20261223(unittest.TestCase):
         self.assertIn("$1,000", md)
         self.assertNotIn("$1,000.00", md)
 
+class TestReforwardAfterDelete20261223(unittest.TestCase):
+    def _seed(self):
+        s = Store()
+        r = s.apply_event(ev(source_msg_id="m1", amount=4500,
+                             stage="proposal",
+                             next_action="Send quote",
+                             due_date="2026-12-18"),
+                          today="2026-12-16")
+        self.assertTrue(r["ok"], r)
+        return s
+
+    def _reforward(self, s):
+        return s.apply_event(ev(source_msg_id="m1", amount=4500,
+                                stage="proposal",
+                                next_action="Send quote",
+                                due_date="2026-12-18"),
+                             today="2026-12-22")
+
+    def test_duplicate_on_file_still_says_already_stored(self):
+        s = self._seed()
+        r = self._reforward(s)
+        self.assertTrue(r["duplicate"], r)
+        self.assertTrue(r["on_file"], r)
+        self.assertIn("Already stored", r["relay"])
+
+    def test_reforward_after_person_delete_never_claims_stored(self):
+        # Pro trust journey 2026-12-23: delete Maya, re-forward the
+        # same chat, relay said "Already stored" beside an empty
+        # digest. The hash outlives the record; the relay must not.
+        s = self._seed()
+        pid = s.data["people"][0]["id"]
+        self.assertTrue(s.delete(person_id=pid)["ok"])
+        r = self._reforward(s)
+        self.assertTrue(r["duplicate"], r)
+        self.assertFalse(r["on_file"], r)
+        self.assertIn("Not stored", r["relay"])
+        self.assertIn("no record for them is on file now",
+                      r["relay"])
+        self.assertIn("Undo brings the deleted record back",
+                      r["relay"])
+        self.assertEqual(s.data["people"], [])
+        self.assertEqual(s.data["deals"], [])
+        # Undo restores, and the same re-forward is a true duplicate.
+        self.assertTrue(s.undo()["ok"])
+        r2 = self._reforward(s)
+        self.assertTrue(r2["on_file"], r2)
+        self.assertIn("Already stored", r2["relay"])
+
+    def test_reforward_after_deal_delete_never_claims_stored(self):
+        s = self._seed()
+        did = s.data["deals"][0]["id"]
+        self.assertTrue(s.delete(deal_id=did)["ok"])
+        r = self._reforward(s)
+        self.assertFalse(r["on_file"], r)
+        self.assertIn("Not stored", r["relay"])
+        self.assertEqual(s.data["deals"], [])
+        # A genuine newer message still stores fresh after delete.
+        r2 = s.apply_event(ev(source_msg_id="m9", amount=6000,
+                              stage="negotiation",
+                              next_action="Send contract",
+                              due_date="2026-12-29"),
+                           today="2026-12-22")
+        self.assertTrue(r2["ok"], r2)
+        self.assertEqual(s.totals()["open_pipeline"], 6000)
+
+
 if __name__ == "__main__":
 
     unittest.main(verbosity=2)

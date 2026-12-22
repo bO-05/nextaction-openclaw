@@ -2359,3 +2359,24 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 01:58 WIB re-forward after delete never claims stored (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane Q10/Q7 pro trust journey. Snooze-wake variants first
+  (stage-only, champion, backward-stage): all wake, no bark.
+- Bark reproduced via CLI fresh store: delete the person, and
+  separately only the deal, then re-forward the same chat. Relay
+  said "Already stored" while the digest showed no deals. The
+  applied-event hash outlives the record it dedupes.
+- Fix in the duplicate branch: check a deal or waiting question
+  for that person is still on file before claiming stored. When
+  nothing is on file, relay says "Not stored ... no record for
+  them is on file now", names undo when the delete is the last
+  change, otherwise the fresh-store route. Deleted records are
+  never resurrected; a genuine newer message still stores fresh.
+  Result carries on_file true/false for the agent.
+- Dogfooded exact failing paths: person delete, deal delete,
+  undo-then-reforward (true duplicate again). Tests 352/352
+  root+repo, six engine copies identical. Spend $0/$0.05.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.

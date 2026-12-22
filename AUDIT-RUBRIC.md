@@ -705,3 +705,9 @@ PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Other-currency open
 and won money is named as excluded from target cover instead of
 the target line claiming no open deals while IDR pipeline sat
 directly above it. Tests 349/349 root+repo, spend $0.
+2026-12-23 01:58 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Re-forwarding
+a chat after deleting its person or deal no longer relays
+"Already stored" beside an empty digest; it says not stored, no
+record on file, with the exact way back. Tests 352/352 root+repo,
+spend $0.
