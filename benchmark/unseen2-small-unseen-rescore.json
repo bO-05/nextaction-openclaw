@@ -17,7 +17,18 @@
  "queued_questions": 2,
  "rejected_events": 1,
  "false_alarms": 3,
- "claim_gate_pass": true,
+ "claim_gate_pass": false,
+ "expected_totals": {
+  "open_pipeline": 120800,
+  "won": 28000,
+  "lost": 6500
+ },
+ "totals_exact": false,
+ "totals_delta": {
+  "open_pipeline": 0.0,
+  "won": 0.0,
+  "lost": -6500.0
+ },
  "sourced_fact_rate": 1.0,
  "facts": 104,
  "totals": {

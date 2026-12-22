@@ -276,3 +276,12 @@ Run start 2026-12-22 10:02 WIB. Claimed: unseen gate duplicate lane (chatter sen
 Run 09:58 WIB done: mockup Done-on-won status names invoice chase (was false no-due-date claim), mockup tests 8/8 root+repo, pushed 4551b60 read back. Unseen lane pushed 18f02c2 parallel, untouched. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
 Unseen gate duplicate lane 2026-12-22 done locally: name-only chatter stores nothing, scorer extra_contacts distinct from duplicate split identity, rescore unseen1-6 gate pass all (unseen2 lost total $0 published), fresh unseen7 core+amount 100% gate pass dup0 extra0 cost $0.0180/$0.08, tests 298 root engine 270 scorer 7. Push next, read back. Q5 PARTIAL channel.
+
+Run start 2026-12-22 10:08 WIB. Claimed: scorer gate totals lane (gate requires open/won/lost totals exact, extra contacts published, rescore all). Files: skill/nextaction/scripts/score.py + test_score.py + copies, benchmark/*score*.json, repo/BENCHMARK.md, BUILD-LOG/LOOP-CHECKPOINT/AUDIT-RUBRIC. Anti-duplicate: unseen gate lane done, published unseen2 lost $0 gate pass hole; no totals-gate claim yet. Cap $0.
+Scorer gate totals lane 2026-12-22 done locally: gate requires
+open/won/lost exact tolerance 0, extra_contacts published,
+rescore 59 published 36 pass 41 totals-exact, six totals flips
+incl unseen2 now fail, tests 298 root+repo scorer 10. Push next.
+Q5 PARTIAL channel owner-gated.
+
+Run start 2026-12-22 10:10 WIB. Parallel scorer-gate lane claimed score.py/benchmark/BENCHMARK 10:08 (<30m), so this run claims mockup-only fresh bark (mockup/index.html + test_mockup.py + logs), no engine/scorer/benchmark files. Live head 1711562 verified list_commits. Cap $0.05 planned $0. Timeouts: 0.

@@ -5,22 +5,35 @@
  "stage_accuracy": 1.0,
  "next_action_accuracy": 1.0,
  "date_accuracy": 1.0,
- "amount_accuracy": 0.8182,
+ "amount_accuracy": 0.9091,
  "core_accuracy": 1.0,
- "all_field_accuracy": 0.9636,
+ "all_field_accuracy": 0.9818,
  "alias_merge_rate": 0.3333,
  "aliases_merged": "2/6",
  "duplicate_people": 0,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
  "extra_deals": 0,
- "queued_questions": 1,
+ "queued_questions": 0,
  "rejected_events": 0,
- "false_alarms": 1,
+ "false_alarms": 0,
  "claim_gate_pass": false,
+ "expected_totals": {
+  "open_pipeline": 108050,
+  "won": 6600,
+  "lost": 3400
+ },
+ "totals_exact": false,
+ "totals_delta": {
+  "open_pipeline": -12400.0,
+  "won": 0.0,
+  "lost": 0.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 107,
+ "facts": 97,
  "totals": {
-  "open_pipeline": 94100.0,
-  "weighted_pipeline": 44362.5,
+  "open_pipeline": 95650.0,
+  "weighted_pipeline": 44750.0,
   "by_stage": {
    "proposal": {
     "deals": 3,
@@ -29,8 +42,8 @@
    },
    "qualified": {
     "deals": 2,
-    "amount": 8900.0,
-    "weighted": 2225.0
+    "amount": 10450.0,
+    "weighted": 2612.5
    },
    "negotiation": {
     "deals": 2,
@@ -65,8 +78,8 @@
   "coverage": null,
   "by_currency": {
    "USD": {
-    "open_pipeline": 94100.0,
-    "weighted_pipeline": 44362.5,
+    "open_pipeline": 95650.0,
+    "weighted_pipeline": 44750.0,
     "won": 6600.0,
     "lost": 3400.0,
     "collected": 0.0,
@@ -81,8 +94,8 @@
      },
      "qualified": {
       "deals": 2,
-      "amount": 8900.0,
-      "weighted": 2225.0
+      "amount": 10450.0,
+      "weighted": 2612.5
      },
      "negotiation": {
       "deals": 2,
@@ -111,7 +124,6 @@
  "legacy_replay_events": 0,
  "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
  "misses": [
-  "H02 Henrik Voss: amount got None want 12400",
-  "H08 Yusuf Karim: amount got 8900.0 want 10450"
+  "H02 Henrik Voss: amount got None want 12400"
  ]
 }

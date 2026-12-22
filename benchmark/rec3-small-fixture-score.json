@@ -5,22 +5,35 @@
  "stage_accuracy": 0.8333,
  "next_action_accuracy": 0.9167,
  "date_accuracy": 1.0,
- "amount_accuracy": 0.8333,
+ "amount_accuracy": 0.9167,
  "core_accuracy": 0.9375,
- "all_field_accuracy": 0.9167,
+ "all_field_accuracy": 0.9333,
  "alias_merge_rate": 0.6667,
  "aliases_merged": "4/6",
  "duplicate_people": 0,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
  "extra_deals": 0,
  "queued_questions": 3,
  "rejected_events": 0,
  "false_alarms": 3,
  "claim_gate_pass": false,
+ "expected_totals": {
+  "open_pipeline": 83900,
+  "won": 4000,
+  "lost": 2500
+ },
+ "totals_exact": false,
+ "totals_delta": {
+  "open_pipeline": -12500.0,
+  "won": 0.0,
+  "lost": -2500.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 115,
+ "facts": 92,
  "totals": {
-  "open_pipeline": 63400.0,
-  "weighted_pipeline": 25980.0,
+  "open_pipeline": 71400.0,
+  "weighted_pipeline": 27980.0,
   "by_stage": {
    "proposal": {
     "deals": 4,
@@ -29,8 +42,8 @@
    },
    "qualified": {
     "deals": 3,
-    "amount": 12600.0,
-    "weighted": 3150.0
+    "amount": 20600.0,
+    "weighted": 5150.0
    },
    "discovery": {
     "deals": 3,
@@ -60,8 +73,8 @@
   "coverage": null,
   "by_currency": {
    "USD": {
-    "open_pipeline": 63400.0,
-    "weighted_pipeline": 25980.0,
+    "open_pipeline": 71400.0,
+    "weighted_pipeline": 27980.0,
     "won": 4000.0,
     "lost": 0.0,
     "collected": 0.0,
@@ -76,8 +89,8 @@
      },
      "qualified": {
       "deals": 3,
-      "amount": 12600.0,
-      "weighted": 3150.0
+      "amount": 20600.0,
+      "weighted": 5150.0
      },
      "discovery": {
       "deals": 3,
@@ -101,7 +114,6 @@
  "legacy_replay_events": 0,
  "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
  "misses": [
-  "D02 Jonah Park: amount got None want 8000",
   "D03 Priya Nair: stage got 'discovery' want 'negotiation'",
   "D03 Priya Nair: amount got None want 15000",
   "D07 Grace Liu: stage got 'proposal' want 'lost'",

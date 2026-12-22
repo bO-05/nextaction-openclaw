@@ -3,27 +3,40 @@
  "events": 46,
  "entity_accuracy": 1.0,
  "stage_accuracy": 1.0,
- "next_action_accuracy": 0.6,
- "date_accuracy": 0.4,
- "amount_accuracy": 0.8,
- "core_accuracy": 0.75,
- "all_field_accuracy": 0.76,
+ "next_action_accuracy": 1.0,
+ "date_accuracy": 1.0,
+ "amount_accuracy": 1.0,
+ "core_accuracy": 1.0,
+ "all_field_accuracy": 1.0,
  "alias_merge_rate": 0.4444,
  "aliases_merged": "8/18",
- "duplicate_people": 3,
- "extra_deals": 3,
- "queued_questions": 3,
+ "duplicate_people": 0,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
+ "extra_deals": 0,
+ "queued_questions": 1,
  "rejected_events": 0,
- "false_alarms": 6,
- "claim_gate_pass": false,
+ "false_alarms": 1,
+ "claim_gate_pass": true,
+ "expected_totals": {
+  "open_pipeline": 120800,
+  "won": 28000,
+  "lost": 6500
+ },
+ "totals_exact": true,
+ "totals_delta": {
+  "open_pipeline": 0.0,
+  "won": 0.0,
+  "lost": 0.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 115,
+ "facts": 106,
  "totals": {
-  "open_pipeline": 124800.0,
-  "weighted_pipeline": 66355.0,
+  "open_pipeline": 120800.0,
+  "weighted_pipeline": 63730.0,
   "by_stage": {
    "discovery": {
-    "deals": 4,
+    "deals": 2,
     "amount": 12300.0,
     "weighted": 1230.0
    },
@@ -34,16 +47,16 @@
    },
    "proposal": {
     "deals": 2,
-    "amount": 34000.0,
-    "weighted": 17000.0
+    "amount": 32500.0,
+    "weighted": 16250.0
    },
    "negotiation": {
     "deals": 2,
-    "amount": 57000.0,
-    "weighted": 42750.0
+    "amount": 54500.0,
+    "weighted": 40875.0
    },
    "won": {
-    "deals": 2,
+    "deals": 1,
     "amount": 28000.0,
     "weighted": 28000.0
    },
@@ -59,14 +72,14 @@
   "outstanding": 0.0,
   "invoiced_outstanding": 0.0,
   "uninvoiced_won": 0.0,
-  "open_deals": 10,
+  "open_deals": 8,
   "currency": "USD",
   "mixed_currencies": false,
   "coverage": null,
   "by_currency": {
    "USD": {
-    "open_pipeline": 124800.0,
-    "weighted_pipeline": 66355.0,
+    "open_pipeline": 120800.0,
+    "weighted_pipeline": 63730.0,
     "won": 28000.0,
     "lost": 6500.0,
     "collected": 28000.0,
@@ -75,7 +88,7 @@
     "uninvoiced_won": 0.0,
     "by_stage": {
      "discovery": {
-      "deals": 4,
+      "deals": 2,
       "amount": 12300.0,
       "weighted": 1230.0
      },
@@ -86,16 +99,16 @@
      },
      "proposal": {
       "deals": 2,
-      "amount": 34000.0,
-      "weighted": 17000.0
+      "amount": 32500.0,
+      "weighted": 16250.0
      },
      "negotiation": {
       "deals": 2,
-      "amount": 57000.0,
-      "weighted": 42750.0
+      "amount": 54500.0,
+      "weighted": 40875.0
      },
      "won": {
-      "deals": 2,
+      "deals": 1,
       "amount": 28000.0,
       "weighted": 28000.0
      },
@@ -110,18 +123,5 @@
  },
  "legacy_replay_events": 0,
  "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
- "misses": [
-  "U01 Maya Chen: next_action got None want 'send discovery questionnaire'",
-  "U01 Maya Chen: date got None want '2026-12-27'",
-  "U02 Maya Patel: date got None want '2026-12-19'",
-  "U03 Jonas Berg: next_action got 'Chase politely' want 'send revised proposal'",
-  "U03 Jonas Berg: date got None want '2026-12-23'",
-  "U03 Jonas Berg: amount got 20000.0 want 18500",
-  "U04 Sofia Ramirez: next_action got 'Resolve payment split terms' want 'hold contract terms call'",
-  "U04 Sofia Ramirez: date got None want '2027-01-05'",
-  "U05 Tom Okafor: next_action got None want 'kickoff onboarding'",
-  "U05 Tom Okafor: date got None want '2026-12-29'",
-  "U08 Carlos Mendez: date got None want '2026-12-20'",
-  "U10 Derek Wu: amount got 25000.0 want 22500"
- ]
+ "misses": []
 }

@@ -11,13 +11,26 @@
  "alias_merge_rate": 0.1667,
  "aliases_merged": "1/6",
  "duplicate_people": 0,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
  "extra_deals": 0,
  "queued_questions": 0,
  "rejected_events": 0,
  "false_alarms": 0,
  "claim_gate_pass": true,
+ "expected_totals": {
+  "open_pipeline": 108050,
+  "won": 6600,
+  "lost": 3400
+ },
+ "totals_exact": true,
+ "totals_delta": {
+  "open_pipeline": 0.0,
+  "won": 0.0,
+  "lost": 0.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 112,
+ "facts": 99,
  "totals": {
   "open_pipeline": 108050.0,
   "weighted_pipeline": 47850.0,

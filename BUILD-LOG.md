@@ -1521,3 +1521,15 @@ scorer 4/4, six engine copies identical. Q5 PARTIAL channel.
   cost $0.0180, median 1.86s. Chatter event stored nothing.
 - Tests 298 root, engine 270, scorer 7/7, six engine copies
   identical. Q5 PARTIAL channel owner-gated.
+
+## Scorer gate totals lane 2026-12-22
+Claim gate now requires open/won/lost totals exact (tolerance 0)
+plus core/amount >=0.9, duplicates and extra deals zero;
+expected_totals/totals_exact/totals_delta/extra_contacts published
+in every score. Rescored all 59 published event files: 36 gate
+pass, 41 totals exact, extra_contacts 0 in all; totals check alone
+flips six old-formula passes to fail (unseen2 lost -$6,500,
+rec1-heldout open -$12,400, rec3-fixture open -$12,500 lost
+-$2,500, roster-compact-heldout open -$10,450 won +$10,450,
+roster-context2-heldout open -$9,800, run3 open -$9,500).
+unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.

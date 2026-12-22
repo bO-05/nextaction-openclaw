@@ -296,3 +296,32 @@ $6,500), legacy replay zero, cost $0.0180 at list price, median
 latency 1.86s per message. The chatter message extracted as a
 person-only event and stored nothing. One fresh repeat proves the
 class closed on this fixture; it is not a variance claim.
+
+## Claim gate now checks totals (2026-12-22)
+
+The unseen2 rescore above exposed a scorer hole: core 95%, amount
+90%, gate pass, while the lost total was $0 against $6,500 expected.
+Per-deal accuracy thresholds cannot see a whole vanished total. The
+claim gate now also requires open, won, and lost totals exactly equal
+to ground truth, tolerance 0, derived from the expected deals. Every
+score result publishes `expected_totals`, `totals_exact`,
+`totals_delta`, and `extra_contacts` (published, not gated: a
+deal-less lead is legitimate and deals-only ground truth cannot
+judge it). Three regression tests cover perfect totals, a vanished
+lost total at passing accuracy, and an open total off by one deal's
+amount change.
+
+Rescoring all 59 published event files in `benchmark/` under the
+current engine and gate, no model spend: 36 gate pass, 41 totals
+exact, extra_contacts zero in all 59. Against the old gate formula
+on the same rescore (42 pass), the totals check alone flips six runs
+to fail: unseen2 (lost -$6,500), rec1 held-out (open -$12,400),
+rec3 fixture (open -$12,500, lost -$2,500), roster-compact held-out
+(open -$10,450, won +$10,450, one wrong terminal stage),
+roster-context2 held-out (open -$9,800), and run3 (open -$9,500).
+The unseen2 gate-pass sentence above is superseded: under the totals
+gate unseen2 fails, unseen1 and unseen3-7 still pass with totals
+exact. Score and rescore JSONs were regenerated in place, so every
+published gate value now means the totals-checked gate. Historical
+gate counts quoted earlier in this file were measured under the old
+formula and are not comparable where totals were not exact.

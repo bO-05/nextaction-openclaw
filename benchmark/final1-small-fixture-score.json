@@ -5,22 +5,35 @@
  "stage_accuracy": 0.6667,
  "next_action_accuracy": 0.75,
  "date_accuracy": 0.75,
- "amount_accuracy": 0.5833,
+ "amount_accuracy": 0.6667,
  "core_accuracy": 0.7292,
- "all_field_accuracy": 0.7,
+ "all_field_accuracy": 0.7167,
  "alias_merge_rate": 0.3333,
  "aliases_merged": "2/6",
  "duplicate_people": 3,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
  "extra_deals": 3,
- "queued_questions": 2,
+ "queued_questions": 1,
  "rejected_events": 0,
- "false_alarms": 5,
+ "false_alarms": 4,
  "claim_gate_pass": false,
+ "expected_totals": {
+  "open_pipeline": 83900,
+  "won": 4000,
+  "lost": 2500
+ },
+ "totals_exact": false,
+ "totals_delta": {
+  "open_pipeline": 3000.0,
+  "won": 0.0,
+  "lost": 0.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 107,
+ "facts": 100,
  "totals": {
-  "open_pipeline": 86200.0,
-  "weighted_pipeline": 35555.0,
+  "open_pipeline": 86900.0,
+  "weighted_pipeline": 35730.0,
   "by_stage": {
    "proposal": {
     "deals": 4,
@@ -29,8 +42,8 @@
    },
    "qualified": {
     "deals": 3,
-    "amount": 19900.0,
-    "weighted": 4975.0
+    "amount": 20600.0,
+    "weighted": 5150.0
    },
    "discovery": {
     "deals": 2,
@@ -65,8 +78,8 @@
   "coverage": null,
   "by_currency": {
    "USD": {
-    "open_pipeline": 86200.0,
-    "weighted_pipeline": 35555.0,
+    "open_pipeline": 86900.0,
+    "weighted_pipeline": 35730.0,
     "won": 4000.0,
     "lost": 2500.0,
     "collected": 0.0,
@@ -81,8 +94,8 @@
      },
      "qualified": {
       "deals": 3,
-      "amount": 19900.0,
-      "weighted": 4975.0
+      "amount": 20600.0,
+      "weighted": 5150.0
      },
      "discovery": {
       "deals": 2,
@@ -115,7 +128,6 @@
   "D03 Priya Nair: amount got 18000.0 want 15000",
   "D04 Sam Ortiz: no matching deal",
   "D06 David Okafor: no matching deal",
-  "D07 Grace Liu: no matching deal",
-  "D08 Omar Haddad: amount got 6500.0 want 7200"
+  "D07 Grace Liu: no matching deal"
  ]
 }

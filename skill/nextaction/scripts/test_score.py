@@ -121,3 +121,41 @@ class TestDroidScorerFixes(unittest.TestCase):
         r = scorer.score(events, EXPECTED)
         self.assertEqual(r["amount_accuracy"], 0.0)
         self.assertFalse(r["claim_gate_pass"])
+
+
+class TestTotalsGate(unittest.TestCase):
+    def test_perfect_totals_exact_and_gate_pass(self):
+        r = scorer.score(scorer.expected_events(EXPECTED), EXPECTED)
+        self.assertEqual(r["expected_totals"],
+                         {"open_pipeline": 83900, "won": 4000,
+                          "lost": 2500})
+        self.assertTrue(r["totals_exact"])
+        self.assertEqual(r["totals_delta"],
+                         {"open_pipeline": 0, "won": 0, "lost": 0})
+        self.assertTrue(r["claim_gate_pass"])
+
+    def test_vanished_lost_total_fails_gate(self):
+        # unseen2 hole: one lost deal's amount missing leaves core
+        # and amount accuracy at/above 0.9, but lost total is $0.
+        events = copy.deepcopy(scorer.expected_events(EXPECTED))
+        lost = [d for d in EXPECTED["deals"] if d["stage"] == "lost"][0]
+        for e in events:
+            if e["person"] == lost["person"]:
+                e.pop("amount", None)
+        r = scorer.score(events, EXPECTED)
+        self.assertGreaterEqual(r["core_accuracy"], 0.9)
+        self.assertGreaterEqual(r["amount_accuracy"], 0.9)
+        self.assertEqual(r["totals"]["lost"], 0)
+        self.assertEqual(r["totals_delta"]["lost"], -2500)
+        self.assertFalse(r["totals_exact"])
+        self.assertFalse(r["claim_gate_pass"])
+
+    def test_open_total_off_by_one_deal_fails_gate(self):
+        events = copy.deepcopy(scorer.expected_events(EXPECTED))
+        for e in events:
+            if e["source_msg_id"].startswith("exp-D01-") and \
+                    "amount" in e:
+                e["amount"] += 1
+        r = scorer.score(events, EXPECTED)
+        self.assertFalse(r["totals_exact"])
+        self.assertFalse(r["claim_gate_pass"])

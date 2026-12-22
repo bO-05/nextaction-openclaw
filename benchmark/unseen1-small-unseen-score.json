@@ -2,30 +2,43 @@
  "expected_deals": 10,
  "events": 46,
  "entity_accuracy": 1.0,
- "stage_accuracy": 0.9,
- "next_action_accuracy": 0.8,
- "date_accuracy": 0.7,
+ "stage_accuracy": 1.0,
+ "next_action_accuracy": 1.0,
+ "date_accuracy": 1.0,
  "amount_accuracy": 1.0,
- "core_accuracy": 0.85,
- "all_field_accuracy": 0.88,
+ "core_accuracy": 1.0,
+ "all_field_accuracy": 1.0,
  "alias_merge_rate": 0.3889,
  "aliases_merged": "7/18",
- "duplicate_people": 3,
- "extra_deals": 3,
- "queued_questions": 4,
+ "duplicate_people": 0,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
+ "extra_deals": 0,
+ "queued_questions": 0,
  "rejected_events": 0,
- "false_alarms": 7,
- "claim_gate_pass": false,
+ "false_alarms": 0,
+ "claim_gate_pass": true,
+ "expected_totals": {
+  "open_pipeline": 120800,
+  "won": 28000,
+  "lost": 6500
+ },
+ "totals_exact": true,
+ "totals_delta": {
+  "open_pipeline": 0.0,
+  "won": 0.0,
+  "lost": 0.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 117,
+ "facts": 109,
  "totals": {
-  "open_pipeline": 127300.0,
-  "weighted_pipeline": 64380.0,
+  "open_pipeline": 120800.0,
+  "weighted_pipeline": 63730.0,
   "by_stage": {
    "discovery": {
-    "deals": 5,
-    "amount": 18800.0,
-    "weighted": 1880.0
+    "deals": 2,
+    "amount": 12300.0,
+    "weighted": 1230.0
    },
    "qualified": {
     "deals": 2,
@@ -38,7 +51,7 @@
     "weighted": 16250.0
    },
    "negotiation": {
-    "deals": 3,
+    "deals": 2,
     "amount": 54500.0,
     "weighted": 40875.0
    },
@@ -46,33 +59,38 @@
     "deals": 1,
     "amount": 28000.0,
     "weighted": 28000.0
+   },
+   "lost": {
+    "deals": 1,
+    "amount": 6500.0,
+    "weighted": 0.0
    }
   },
   "won": 28000.0,
-  "lost": 0.0,
+  "lost": 6500.0,
   "collected": 28000.0,
   "outstanding": 0.0,
   "invoiced_outstanding": 0.0,
   "uninvoiced_won": 0.0,
-  "open_deals": 12,
+  "open_deals": 8,
   "currency": "USD",
   "mixed_currencies": false,
   "coverage": null,
   "by_currency": {
    "USD": {
-    "open_pipeline": 127300.0,
-    "weighted_pipeline": 64380.0,
+    "open_pipeline": 120800.0,
+    "weighted_pipeline": 63730.0,
     "won": 28000.0,
-    "lost": 0.0,
+    "lost": 6500.0,
     "collected": 28000.0,
     "outstanding": 0.0,
     "invoiced_outstanding": 0.0,
     "uninvoiced_won": 0.0,
     "by_stage": {
      "discovery": {
-      "deals": 5,
-      "amount": 18800.0,
-      "weighted": 1880.0
+      "deals": 2,
+      "amount": 12300.0,
+      "weighted": 1230.0
      },
      "qualified": {
       "deals": 2,
@@ -85,7 +103,7 @@
       "weighted": 16250.0
      },
      "negotiation": {
-      "deals": 3,
+      "deals": 2,
       "amount": 54500.0,
       "weighted": 40875.0
      },
@@ -93,6 +111,11 @@
       "deals": 1,
       "amount": 28000.0,
       "weighted": 28000.0
+     },
+     "lost": {
+      "deals": 1,
+      "amount": 6500.0,
+      "weighted": 0.0
      }
     }
    }
@@ -100,12 +123,5 @@
  },
  "legacy_replay_events": 0,
  "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
- "misses": [
-  "U06 Lena Fischer: stage got 'discovery' want 'lost'",
-  "U08 Carlos Mendez: date got None want '2026-12-20'",
-  "U09 Aisha Khan: next_action got 'Prepare a proposal' want 'send proposal document'",
-  "U09 Aisha Khan: date got None want '2027-01-10'",
-  "U10 Derek Wu: next_action got 'Talk contract terms' want 'finalize payment schedule'",
-  "U10 Derek Wu: date got None want '2026-12-21'"
- ]
+ "misses": []
 }

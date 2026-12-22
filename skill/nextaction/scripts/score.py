@@ -19,6 +19,13 @@ deals count against the score:
   call it a copy of anybody. Expected deal-less contacts may be listed
   under "contacts" in expected.json and then match like deals do.
 - false alarms: queued questions + rejected events + unmatched extra deals
+- claim gate: core and amount accuracy >= 0.9, zero duplicate people,
+  zero extra deals, AND open/won/lost totals exactly equal to ground
+  truth (tolerance 0). Per-deal accuracy alone can pass while a whole
+  lost total vanishes (unseen2: core 95%, amount 90%, lost $0 against
+  $6,500 expected, gate passed before this check existed).
+  extra_contacts is published in every result, not gated: a deal-less
+  lead is a legitimate state deals-only ground truth cannot judge.
 - sourced-fact rate: stored facts carrying a source_msg_id / all facts
 
 Feeding expected events back in must score 100 percent. That checks the
@@ -211,14 +218,30 @@ def score(events, expected):
     extra_people_with_deals = sum(
         1 for q in unmatched if q["id"] in deal_person_ids
         and not looks_like_expected(q))
+    totals = store.totals()
+    expected_totals = {
+        "open_pipeline": sum(d["amount"] or 0 for d in expected["deals"]
+                             if d["stage"] not in ("won", "lost")),
+        "won": sum(d["amount"] or 0 for d in expected["deals"]
+                   if d["stage"] == "won"),
+        "lost": sum(d["amount"] or 0 for d in expected["deals"]
+                    if d["stage"] == "lost"),
+    }
+    totals_delta = {
+        k: (None if totals.get(k) is None
+            else round(totals[k] - expected_totals[k], 2))
+        for k in expected_totals}
+    totals_exact = all(v == 0 for v in totals_delta.values())
     result = {
         "expected_deals": n, "events": len(events),
         **{f"{k}_accuracy": round(v / n, 4) for k, v in hits.items()},
         "core_accuracy": round(sum(hits[k] for k in
                                    ("entity", "stage", "next_action", "date")) / (4 * n), 4),
-        # Headline gate (Droid H1): core alone can hit 1.0 with every
-        # amount missing, so the claim gate also requires amount accuracy
-        # and zero duplicate people / extra deals.
+        # Headline gate (Droid H1 + unseen2 hole): core alone can hit
+        # 1.0 with every amount missing, and per-deal accuracy can pass
+        # while a whole lost total vanishes, so the claim gate also
+        # requires amount accuracy, zero duplicate people / extra
+        # deals, and open/won/lost totals exact (tolerance 0).
         "all_field_accuracy": round(sum(hits.values()) / (5 * n), 4),
         "alias_merge_rate": round(alias_merged / alias_total, 4) if alias_total else 1.0,
         "aliases_merged": f"{alias_merged}/{alias_total}",
@@ -233,11 +256,15 @@ def score(events, expected):
             sum(hits[k] for k in ("entity", "stage", "next_action", "date")) / (4 * n) >= 0.9
             and hits["amount"] / n >= 0.9
             and duplicate_people == 0
-            and extra_deals == 0),
+            and extra_deals == 0
+            and totals_exact),
+        "expected_totals": expected_totals,
+        "totals_exact": totals_exact,
+        "totals_delta": totals_delta,
         "sourced_fact_rate": round(
             sum(1 for f in facts if f.get("source_msg_id")) / len(facts), 4) if facts else 0.0,
         "facts": len(facts),
-        "totals": store.totals(),
+        "totals": totals,
         "legacy_replay_events": legacy_replay_events,
         "evidence_gate_note": (
             f"{legacy_replay_events} event(s) predated the evidence "

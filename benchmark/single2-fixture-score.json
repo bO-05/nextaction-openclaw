@@ -1,51 +1,125 @@
 {
  "expected_deals": 12,
  "events": 60,
- "entity_accuracy": 1.0,
- "stage_accuracy": 0.6667,
- "next_action_accuracy": 0.75,
+ "entity_accuracy": 0.9167,
+ "stage_accuracy": 0.75,
+ "next_action_accuracy": 0.8333,
  "date_accuracy": 0.8333,
- "amount_accuracy": 0.6667,
- "core_accuracy": 0.8125,
- "all_field_accuracy": 0.7833,
+ "amount_accuracy": 0.75,
+ "core_accuracy": 0.8333,
+ "all_field_accuracy": 0.8167,
  "alias_merge_rate": 0.6667,
  "aliases_merged": "4/6",
  "duplicate_people": 3,
- "extra_deals": 3,
- "queued_questions": 6,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
+ "extra_deals": 2,
+ "queued_questions": 5,
  "rejected_events": 1,
- "false_alarms": 10,
+ "false_alarms": 8,
  "claim_gate_pass": false,
+ "expected_totals": {
+  "open_pipeline": 83900,
+  "won": 4000,
+  "lost": 2500
+ },
+ "totals_exact": false,
+ "totals_delta": {
+  "open_pipeline": -8000.0,
+  "won": 0.0,
+  "lost": 0.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 142,
+ "facts": 114,
  "totals": {
   "open_pipeline": 75900.0,
+  "weighted_pipeline": 20280.0,
+  "by_stage": {
+   "proposal": {
+    "deals": 3,
+    "amount": 24000.0,
+    "weighted": 12000.0
+   },
+   "qualified": {
+    "deals": 3,
+    "amount": 20600.0,
+    "weighted": 5150.0
+   },
+   "discovery": {
+    "deals": 5,
+    "amount": 31300.0,
+    "weighted": 3130.0
+   },
+   "won": {
+    "deals": 1,
+    "amount": 4000.0,
+    "weighted": 4000.0
+   },
+   "lost": {
+    "deals": 1,
+    "amount": 2500.0,
+    "weighted": 0.0
+   }
+  },
   "won": 4000.0,
   "lost": 2500.0,
-  "open_deals": 12,
+  "collected": 0.0,
+  "outstanding": 4000.0,
+  "invoiced_outstanding": 0.0,
+  "uninvoiced_won": 4000.0,
+  "open_deals": 11,
   "currency": "USD",
   "mixed_currencies": false,
+  "coverage": null,
   "by_currency": {
    "USD": {
     "open_pipeline": 75900.0,
+    "weighted_pipeline": 20280.0,
     "won": 4000.0,
-    "lost": 2500.0
+    "lost": 2500.0,
+    "collected": 0.0,
+    "outstanding": 4000.0,
+    "invoiced_outstanding": 0.0,
+    "uninvoiced_won": 4000.0,
+    "by_stage": {
+     "proposal": {
+      "deals": 3,
+      "amount": 24000.0,
+      "weighted": 12000.0
+     },
+     "qualified": {
+      "deals": 3,
+      "amount": 20600.0,
+      "weighted": 5150.0
+     },
+     "discovery": {
+      "deals": 5,
+      "amount": 31300.0,
+      "weighted": 3130.0
+     },
+     "won": {
+      "deals": 1,
+      "amount": 4000.0,
+      "weighted": 4000.0
+     },
+     "lost": {
+      "deals": 1,
+      "amount": 2500.0,
+      "weighted": 0.0
+     }
+    }
    }
   }
  },
+ "legacy_replay_events": 15,
+ "evidence_gate_note": "15 event(s) predated the evidence gate and replayed without it; this score does not prove current forwarded intake passes the gate",
  "misses": [
-  "D02 Jonah Park: stage got 'discovery' want 'qualified'",
-  "D02 Jonah Park: next_action got 'Demo call with Jonah Park' want 'Demo call'",
-  "D02 Jonah Park: amount got None want 8000",
+  "D02 Jonah Park: next_action got None want 'Demo call'",
+  "D02 Jonah Park: date got None want '2026-12-22'",
   "D03 Priya Nair: stage got 'discovery' want 'negotiation'",
   "D03 Priya Nair: amount got 18000.0 want 15000",
-  "D06 David Okafor: next_action got 'Set up listing alerts for buyers' want 'Kickoff'",
-  "D06 David Okafor: date got '2027-01-02' want '2026-12-28'",
   "D10 Tom Becker: stage got 'discovery' want 'negotiation'",
   "D10 Tom Becker: amount got None want 11000",
-  "D12 Leo Martins: stage got 'discovery' want 'qualified'",
-  "D12 Leo Martins: next_action got None want 'Tasting and pricing'",
-  "D12 Leo Martins: date got None want '2026-12-27'",
-  "D12 Leo Martins: amount got None want 5400"
+  "D12 Leo Martins: no matching deal"
  ]
 }

@@ -11,13 +11,26 @@
  "alias_merge_rate": 0.5714,
  "aliases_merged": "4/7",
  "duplicate_people": 0,
+ "extra_contacts": 0,
+ "extra_people_with_deals": 0,
  "extra_deals": 0,
  "queued_questions": 0,
  "rejected_events": 0,
  "false_alarms": 0,
  "claim_gate_pass": true,
+ "expected_totals": {
+  "open_pipeline": 98300,
+  "won": 5700,
+  "lost": 2900
+ },
+ "totals_exact": true,
+ "totals_delta": {
+  "open_pipeline": 0.0,
+  "won": 0.0,
+  "lost": 0.0
+ },
  "sourced_fact_rate": 1.0,
- "facts": 109,
+ "facts": 107,
  "totals": {
   "open_pipeline": 98300.0,
   "weighted_pipeline": 40245.0,
@@ -108,6 +121,8 @@
    }
   }
  },
+ "legacy_replay_events": 16,
+ "evidence_gate_note": "16 event(s) predated the evidence gate and replayed without it; this score does not prove current forwarded intake passes the gate",
  "misses": [
   "F11 Kenji Mori: stage got 'qualified' want 'proposal'"
  ]
