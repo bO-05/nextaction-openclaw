@@ -245,6 +245,14 @@ def norm(s):
     return _norm_str(s) if isinstance(s, str) else ""
 
 
+@functools.lru_cache(maxsize=65536)
+def _parse_date_str(s):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        raise ValueError(f"date {s!r} is not in YYYY-MM-DD form, "
+                         f"for example 2026-12-21")
+    return date.fromisoformat(s)
+
+
 def parse_date(s):
     """Strict YYYY-MM-DD only; basic/week ISO forms are rejected."""
     if s is None:
@@ -253,10 +261,10 @@ def parse_date(s):
         return s.date()
     if isinstance(s, date):
         return s
-    if not isinstance(s, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+    if not isinstance(s, str):
         raise ValueError(f"date {s!r} is not in YYYY-MM-DD form, "
                          f"for example 2026-12-21")
-    return date.fromisoformat(s)
+    return _parse_date_str(s)
 
 
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f"
@@ -1295,6 +1303,8 @@ class Store:
         self.data = {"people": [], "deals": [], "questions": [], "seq": 0,
                      "seq_p": 0, "seq_d": 0,
                      "applied_events": [], "undo_stack": []}
+        self._people_index = None
+        self._people_index_stale = True
         self._existed = bool(self.path and os.path.exists(self.path))
         self._file_hash = None
         if self._existed and load_existing:
@@ -1447,17 +1457,59 @@ class Store:
                                    self.data[counter])
 
     # --- identity -------------------------------------------------------
+    def _index_people(self):
+        """Cached lookup maps over people: by id, by normalized
+        name/alias, by first name token, by email. A pro book of
+        thousands made every digest and every import row rescan and
+        re-normalize every contact (5,000 deals: digest 6.6s, import
+        10s). Appends extend the maps; any identity mutation marks
+        them stale (see _snapshot, rename, merge, upsert) and the
+        next lookup rebuilds. Candidate order stays people order."""
+        people = self.data["people"]
+        idx = self._people_index
+        if idx is not None and not self._people_index_stale \
+                and idx["list_id"] == id(people) \
+                and len(people) >= idx["len"] \
+                and (idx["len"] == 0
+                     or people[idx["len"] - 1] is idx["last"]) \
+                and (len(people) != idx["len"]
+                     or idx["len"] == 0
+                     or people[-1] is idx["last"]):
+            start = idx["len"]
+        else:
+            idx = {"list_id": id(people), "len": 0, "last": None,
+                   "by_id": {}, "by_name": {}, "by_first": {},
+                   "by_email": {}}
+            start = 0
+        for person in people[start:]:
+            idx["by_id"][person["id"]] = person
+            keys = {norm(person["name"])}
+            keys.update(norm(a) for a in person["aliases"] if norm(a))
+            for key in keys:
+                if key:
+                    idx["by_name"].setdefault(key, []).append(person)
+            toks = norm(person["name"]).split()
+            if toks:
+                idx["by_first"].setdefault(toks[0], []).append(person)
+            email = person.get("email")
+            if isinstance(email, str) and email.strip():
+                idx["by_email"].setdefault(
+                    email.strip().lower(), []).append(person)
+        idx["len"] = len(people)
+        idx["last"] = people[-1] if people else None
+        self._people_index = idx
+        self._people_index_stale = False
+        return idx
+
     def find_person(self, name=None, email=None, company=None):
         """Return (person, ambiguous). Exact email wins unless it points at
         a differently-named person at a different company (shared inbox).
         Exact name/alias wins unless the company conflicts. A bare first
         name matching several people, or matching only people at other
         companies, is ambiguous, never guessed."""
-        people = self.data["people"]
+        idx = self._index_people()
         if email:
-            hits = [p for p in people
-                    if isinstance(p.get("email"), str)
-                    and p["email"].strip().lower() == email.strip().lower()]
+            hits = idx["by_email"].get(email.strip().lower(), [])
             if len(hits) > 1:
                 return None, True
             if hits:
@@ -1475,9 +1527,7 @@ class Store:
                 return not company or not p.get("company") \
                     or norm(p["company"]) == norm(company)
 
-            exact = [p for p in people if n and (
-                norm(p["name"]) == n
-                or n in [norm(a) for a in p["aliases"] if norm(a)])]
+            exact = idx["by_name"].get(n, [])
             if exact:
                 ok = [p for p in exact if company_ok(p)]
                 if len(ok) == 1:
@@ -1486,13 +1536,11 @@ class Store:
             toks = n.split()
             first = toks[0]
             if len(toks) == 2 and len(toks[1]) == 1 and toks[1].isalpha():
-                cands = [p for p in people
-                         if norm(p["name"]).split()[:1] == [first]
-                         and len(norm(p["name"]).split()) > 1
+                cands = [p for p in idx["by_first"].get(first, [])
+                         if len(norm(p["name"]).split()) > 1
                          and norm(p["name"]).split()[1].startswith(toks[1])]
             elif len(toks) == 1:
-                cands = [p for p in people
-                         if norm(p["name"]).split()[:1] == [first]]
+                cands = list(idx["by_first"].get(first, []))
             else:
                 cands = []
             if cands:
@@ -1725,6 +1773,7 @@ class Store:
         return None, False, False
 
     def _merge_split_records(self, keep, drop):
+        self._people_index_stale = True
         """Merge a split record into keep: deals, facts, sources,
         aliases, questions. Two single untitled deals merge field by
         field (later stage wins, non-empty fields win); otherwise
@@ -1821,6 +1870,7 @@ class Store:
             if email:
                 facts.append(("email", email))
         else:
+            self._people_index_stale = True
             if name and "@" in name and not email:
                 email = name  # person-as-email resolved to a known contact
             status = {"won", "lost", "qualified", "proposal",
@@ -1917,6 +1967,7 @@ class Store:
     UNDO_BYTE_LIMIT = 1_000_000  # serialized undo stack ceiling
 
     def _snapshot(self, label, today=None):
+        self._people_index_stale = True
         """Keep the pre-change state so one wrong forward is reversible.
         Snapshots exclude the undo stack itself, so undo cannot resurrect
         the entry it just consumed. Each snapshot is zlib-compressed
@@ -5226,10 +5277,10 @@ class Store:
 
     # --- views ----------------------------------------------------------
     def person(self, pid):
-        return next(p for p in self.data["people"] if p["id"] == pid)
+        return self._index_people()["by_id"][pid]
 
     def _people_by_id(self):
-        return {p["id"]: p for p in self.data["people"]}
+        return self._index_people()["by_id"]
 
     def _deals_by_person(self):
         grouped = {}

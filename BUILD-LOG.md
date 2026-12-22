@@ -2402,3 +2402,27 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q2 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 02:18 WIB pro-book scale latency (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane reliability/latency. Re-import first: identical CSV
+  dedupes, changed rows name every difference, --update syncs and
+  never reopens a won deal. No bark there.
+- Bark reproduced at pro scale: 5,000-deal book imported in 10.1s,
+  morning digest 6.6s, search 1.2s. Profile: person() linear scan
+  called 20,000 times in one digest (2.95s), find_person
+  re-normalizing every contact per import row (12.5M norm calls).
+  A seller with a real book waits seconds for the morning list.
+- Fix: cached people index (by id, normalized name/alias, first
+  token, email); appends extend it, identity mutations mark it
+  stale via _snapshot/rename/merge/upsert, next lookup rebuilds.
+  Candidate order stays people order. parse_date cached too.
+- Dogfooded exact failing paths: digest 6.6s to 2.1s wall on this
+  shared VM (0.56s user), byte-identical output; import 10.1s to
+  2.9s; re-import dedupe still exact. Regression tests prove no
+  rescan at 1,500 contacts and index truth across rename, merge,
+  delete, add in one process. Tests 357/357 root, six engine
+  copies identical. Spend $0/$0.05. Q10/Q2 strengthened, grades
+  unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live. Next latency lane:
+  _deal_row rebuilt 4x per deal in digest sections.

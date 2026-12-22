@@ -5951,6 +5951,65 @@ class TestOwnerTimezone(unittest.TestCase):
                               buf.getvalue())
 
 
+class TestPeopleIndexScale20261223(unittest.TestCase):
+    """Pro book scale: 5,000 contacts made digest 6.6s and import
+    10s because every lookup rescanned and re-normalized every
+    contact. The cached index must stay truthful across rename,
+    merge, delete, and add inside one process."""
+
+    def test_lookup_does_not_rescan_book(self):
+        import nextaction as engine
+        s = Store()
+        s.data["people"] = [
+            {"id": f"p{i:04d}", "name": f"Person {i}", "aliases": [],
+             "email": f"p{i}@example.com", "company": f"Co {i}",
+             "sources": []} for i in range(1500)]
+        found, amb = s.find_person("Person 1499")
+        self.assertEqual(found["id"], "p1499")
+        self.assertFalse(amb)
+        calls = []
+        real_norm = engine.norm
+        engine.norm = lambda v: (calls.append(v), real_norm(v))[1]
+        try:
+            found, amb = s.find_person("Person 1499")
+            by_email, _ = s.find_person(email="p1499@example.com")
+            self.assertEqual(s.person("p1499")["name"], "Person 1499")
+        finally:
+            engine.norm = real_norm
+        self.assertEqual(found["id"], "p1499")
+        self.assertEqual(by_email["id"], "p1499")
+        self.assertLess(len(calls), 20)
+
+    def test_index_truthful_across_mutations(self):
+        s = Store()
+        s.apply_event(ev(amount=3000, stage="proposal"),
+                      today="2026-12-22")
+        s.apply_event(ev(source_msg_id="m2", person="Jonas Berg",
+                         company="BergCo", deal_title="Support",
+                         amount=5000, stage="discovery"),
+                      today="2026-12-22")
+        self.assertEqual(s.find_person("Maya Chen")[0]["id"], "p001")
+        r = s.rename("p001", "Maya Chen-Wong", today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(
+            s.find_person("Maya Chen-Wong")[0]["id"], "p001")
+        self.assertEqual(s.find_person("Maya Chen")[0]["id"], "p001")
+        r = s.merge("p002", "p001", today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.find_person("Jonas Berg")[0]["id"], "p001")
+        r = s.delete(person_id="p001")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.find_person("Maya Chen-Wong"), (None, False))
+        s.apply_event(ev(source_msg_id="m3", person="Priya Nair",
+                         company="NairCo", deal_title="Audit",
+                         amount=7000, stage="qualified"),
+                      today="2026-12-22")
+        found, _ = s.find_person("Priya Nair")
+        self.assertIsNotNone(found)
+        self.assertEqual(s.person(found["id"])["name"], "Priya Nair")
+        self.assertEqual(s.find_person("Maya Chen-Wong"), (None, False))
+
+
 if __name__ == "__main__":
 
     unittest.main(verbosity=2)
