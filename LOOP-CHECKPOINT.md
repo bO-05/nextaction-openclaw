@@ -229,3 +229,14 @@ tests 274 root+repo engine 251. Push next. Q5 PARTIAL channel.
 Run start 2026-12-22 08:48 WIB. Last: Needs-you distinct pushed f5a3bb2, routing lane push-next (tests 274 root engine 251). Claimed: bark queue/totals/search lead lines for count inflation / robot wording (next-resume). Files: nextaction.py + test_nextaction.py + copies + BUILD-LOG/AUDIT/LOOP if fix lands. Cap $0.05 planned $0. Timeouts: 0.
 Run 08:48 WIB done locally: queue earliest-obligation ranking (Sam chase #2, kickoff annotated), digest/review/export agree, tests 276/276 root+repo engine 253, six copies identical. Live head before push af4b11a (routing landed). Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces (search/totals lead, mockup queue parity); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed d548fec3d51b34da25f5827814d9990d39255dc3, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 08:58 WIB. Last: queue earliest-obligation pushed d548fec, tests 276 root+repo engine 253. Claimed: bark search/totals lead lines + mockup queue parity (next-resume). Files: nextaction.py/test + mockup if fix lands + copies + logs. Cap $0.05 planned $0. Timeouts: 0.
+Run 08:58 WIB done locally: search/timeline earliest-obligation lead (chase payment, also kickoff), won-uninvoiced-undated send invoice, tests 278/278 root, six copies identical. Live head before push d548fec. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces (totals human lead, mockup queue parity); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Accuracy recovery lane 2026-12-22: identity salvage + domain
+surname/full-name + hedged/approved amount + by-date strip +
+prompt 9151->5472. Fresh repeats fixture mean 93.75 gate 2/3,
+held-out 100 gate 2/3, fresh 97.72 n=2 gate 0/2 amount, rec3
+aborted cap guard. Spend $0.2001/$0.20 cap incl diagnostics.
+Tests 280 root+repo engine 257. Push next. Q5 PARTIAL channel.

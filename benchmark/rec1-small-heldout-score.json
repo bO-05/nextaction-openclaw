@@ -1,0 +1,117 @@
+{
+ "expected_deals": 11,
+ "events": 55,
+ "entity_accuracy": 1.0,
+ "stage_accuracy": 1.0,
+ "next_action_accuracy": 1.0,
+ "date_accuracy": 1.0,
+ "amount_accuracy": 0.8182,
+ "core_accuracy": 1.0,
+ "all_field_accuracy": 0.9636,
+ "alias_merge_rate": 0.3333,
+ "aliases_merged": "2/6",
+ "duplicate_people": 0,
+ "extra_deals": 0,
+ "queued_questions": 1,
+ "rejected_events": 0,
+ "false_alarms": 1,
+ "claim_gate_pass": false,
+ "sourced_fact_rate": 1.0,
+ "facts": 107,
+ "totals": {
+  "open_pipeline": 94100.0,
+  "weighted_pipeline": 44362.5,
+  "by_stage": {
+   "proposal": {
+    "deals": 3,
+    "amount": 24650.0,
+    "weighted": 12325.0
+   },
+   "qualified": {
+    "deals": 2,
+    "amount": 8900.0,
+    "weighted": 2225.0
+   },
+   "negotiation": {
+    "deals": 2,
+    "amount": 36550.0,
+    "weighted": 27412.5
+   },
+   "discovery": {
+    "deals": 2,
+    "amount": 24000.0,
+    "weighted": 2400.0
+   },
+   "won": {
+    "deals": 1,
+    "amount": 6600.0,
+    "weighted": 6600.0
+   },
+   "lost": {
+    "deals": 1,
+    "amount": 3400.0,
+    "weighted": 0.0
+   }
+  },
+  "won": 6600.0,
+  "lost": 3400.0,
+  "collected": 0.0,
+  "outstanding": 6600.0,
+  "invoiced_outstanding": 0.0,
+  "uninvoiced_won": 6600.0,
+  "open_deals": 9,
+  "currency": "USD",
+  "mixed_currencies": false,
+  "coverage": null,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 94100.0,
+    "weighted_pipeline": 44362.5,
+    "won": 6600.0,
+    "lost": 3400.0,
+    "collected": 0.0,
+    "outstanding": 6600.0,
+    "invoiced_outstanding": 0.0,
+    "uninvoiced_won": 6600.0,
+    "by_stage": {
+     "proposal": {
+      "deals": 3,
+      "amount": 24650.0,
+      "weighted": 12325.0
+     },
+     "qualified": {
+      "deals": 2,
+      "amount": 8900.0,
+      "weighted": 2225.0
+     },
+     "negotiation": {
+      "deals": 2,
+      "amount": 36550.0,
+      "weighted": 27412.5
+     },
+     "discovery": {
+      "deals": 2,
+      "amount": 24000.0,
+      "weighted": 2400.0
+     },
+     "won": {
+      "deals": 1,
+      "amount": 6600.0,
+      "weighted": 6600.0
+     },
+     "lost": {
+      "deals": 1,
+      "amount": 3400.0,
+      "weighted": 0.0
+     }
+    }
+   }
+  }
+ },
+ "legacy_replay_events": 0,
+ "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
+ "misses": [
+  "H02 Henrik Voss: amount got None want 12400",
+  "H08 Yusuf Karim: amount got 8900.0 want 10450"
+ ]
+}

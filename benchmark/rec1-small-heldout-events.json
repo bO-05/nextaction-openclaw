@@ -1,0 +1,554 @@
+[
+ {
+  "source_msg_id": "h001",
+  "person": "Beatriz Lima",
+  "company": "Lima Ceramics",
+  "aliases": [
+   "Beatriz from Lima Ceramics"
+  ],
+  "amount": 5200,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "evidence": "budget around $5,200",
+  "source_text": "oi, Beatriz from Lima Ceramics. wholesale orders come in by phone and get lost. budget around $5,200 to fix the ordering page?",
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "h002",
+  "person": "Beatriz Lima",
+  "aliases": [
+   "Beatriz from Lima Ceramics"
+  ],
+  "company": "Lima Ceramics",
+  "evidence": "Bea wants kiln-stock visibility added too",
+  "source_text": "Bea wants kiln-stock visibility added too, scope growing",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h003",
+  "person": "Beatriz Lima",
+  "email": "beatriz@limaceramics.example",
+  "company": "Lima Ceramics",
+  "amount": 6100,
+  "stage": "proposal",
+  "next_action": "Send revised proposal",
+  "evidence": "approved $6,100 total",
+  "source_text": "With stock visibility included we approved $6,100 total. Please send the revised proposal.",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h004",
+  "person": "Beatriz Lima",
+  "company": "Lima Ceramics",
+  "next_action": "Send revised proposal",
+  "due_date": "2026-12-17",
+  "evidence": "promised Beatriz L. revised proposal by Dec 17",
+  "source_text": "promised Beatriz L. revised proposal by Dec 17",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h005",
+  "person": "Beatriz Lima",
+  "evidence": "any news on that revised proposal",
+  "source_text": "any news on that revised proposal? wholesalers asking",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h006",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "evidence": "Parts inventory across two yards is a mess",
+  "source_text": "Henrik Voss, Voss Marine Repair. Parts inventory across two yards is a mess. Is there a system for that?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h007",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "stage": "qualified",
+  "evidence": "Hank (Henrik Voss) qualified",
+  "source_text": "Hank (Henrik Voss) qualified, budget approved $12,400, two yards confirmed fit",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h008",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "evidence": "Workshop demo sounds right",
+  "source_text": "Workshop demo sounds right. Can we do Dec 24 morning at the north yard?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h009",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "next_action": "Run workshop demo",
+  "due_date": "2026-12-24",
+  "evidence": "next: run workshop demo for Henrik Voss Dec 24",
+  "source_text": "next: run workshop demo for Henrik Voss Dec 24",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h010",
+  "person": "Henrik Voss",
+  "company": "Voss Marine Repair",
+  "evidence": "yard manager asked if barcode labels print from it",
+  "source_text": "yard manager asked if barcode labels print from it, probably yes?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h011",
+  "person": "Fatima Noor",
+  "email": "fatima@noorpharmacy.example",
+  "company": "Noor Pharmacy Group",
+  "amount": 21750,
+  "evidence": "Initial budget $21,750",
+  "source_text": "Fatima Noor, Noor Pharmacy Group. Prescription refill reminders for 7 branches. Initial budget $21,750.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h012",
+  "person": "Fatima Noor",
+  "company": "Noor Pharmacy Group",
+  "amount": 19800,
+  "stage": "negotiation",
+  "next_action": "Argue terms",
+  "evidence": "Fatima pushed on price, phase 1 only, $19,800",
+  "source_text": "Fatima pushed on price, phase 1 only, $19,800, negotiation stage, terms being argued",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h013",
+  "person": "Fatima Noor",
+  "stage": "negotiation",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-18",
+  "evidence": "legal sent contract comments",
+  "source_text": "legal sent contract comments, can you return them by Dec 18?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h014",
+  "person": "Fatima Noor",
+  "email": "fatima@noorpharmacy.example",
+  "company": "Noor Pharmacy Group",
+  "stage": "negotiation",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-23",
+  "evidence": "contract comments due Dec 23 instead, not Dec 18",
+  "source_text": "Correction to my last note: compliance needs another pass, contract comments due Dec 23 instead, not Dec 18.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h015",
+  "person": "Fatima Noor",
+  "company": "Noor Pharmacy Group",
+  "stage": "negotiation",
+  "next_action": "Return contract comments",
+  "due_date": "2026-12-23",
+  "evidence": "next action Fatima: return contract comments Dec 23",
+  "source_text": "next action Fatima: return contract comments Dec 23",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h016",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "evidence": "Diego Fuentes, Fuentes Landscaping",
+  "source_text": "Diego Fuentes, Fuentes Landscaping. Crew scheduling by whiteboard photo every night. What would an app cost?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h017",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "stage": "proposal",
+  "amount": 7300,
+  "next_action": "Send revised proposal",
+  "evidence": "sent Diego F. proposal, $7,300",
+  "source_text": "sent Diego F. proposal, $7,300, crew scheduling v1",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h018",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "evidence": "got the proposal",
+  "source_text": "got the proposal, showing my brother this week",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h019",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "stage": "proposal",
+  "next_action": "Follow up on proposal",
+  "due_date": "2026-12-16",
+  "evidence": "if Diego silent by Dec 16",
+  "source_text": "if Diego silent by Dec 16, follow up on proposal",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h020",
+  "person": "Diego Fuentes",
+  "company": "Fuentes Landscaping",
+  "evidence": "Diego still silent",
+  "source_text": "Diego still silent, that follow-up is overdue",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h021",
+  "person": "Ingrid Solberg",
+  "email": "ingrid@solbergaccounting.example",
+  "company": "Solberg Accounting",
+  "amount": 9800,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "evidence": "budget roughly $9,800",
+  "source_text": "Ingrid Solberg, Solberg Accounting. Client document chasing is all email threads. Exploring automation, budget roughly $9,800.",
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "h022",
+  "person": "Ingrid Solberg",
+  "company": "Solberg Accounting",
+  "stage": "discovery",
+  "next_action": "Intro call",
+  "evidence": "Ingrid discovery stage",
+  "source_text": "Ingrid discovery stage, wants intro call after the holidays rush",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h023",
+  "person": "Ingrid Solberg",
+  "email": "ingrid@solbergaccounting.example",
+  "company": "Solberg Accounting",
+  "evidence": "Monday works for the intro call",
+  "source_text": "Monday works for the intro call.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h024",
+  "person": "Ingrid Solberg",
+  "email": "ingrid@solbergaccounting.example",
+  "company": "Solberg Accounting",
+  "next_action": "Intro call",
+  "due_date": "2026-12-29",
+  "evidence": "Tuesday Dec 29 please",
+  "source_text": "Sorry, Monday is payroll. Tuesday Dec 29 please, same time.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h025",
+  "person": "Ingrid Solberg",
+  "company": "Solberg Accounting",
+  "stage": "discovery",
+  "next_action": "Intro call",
+  "due_date": "2026-12-29",
+  "evidence": "booked: intro call Ingrid Solberg Dec 29",
+  "source_text": "booked: intro call Ingrid Solberg Dec 29",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h026",
+  "person": "Kwame Asante",
+  "company": "Asante Events",
+  "evidence": "Ticket check-in queues at the door",
+  "source_text": "Kwame Asante, Asante Events. Ticket check-in queues at the door, need it faster.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h027",
+  "person": "Kwame Asante",
+  "company": "Asante Events",
+  "amount": 6600,
+  "stage": "proposal",
+  "next_action": "Follow up on proposal",
+  "evidence": "Kwame proposal $6,600 accepted verbally",
+  "source_text": "Kwame proposal $6,600 accepted verbally",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h028",
+  "person": "Kwame Asante",
+  "email": "kwame@asanteevents.example",
+  "company": "Asante Events",
+  "stage": "won",
+  "amount": 6600,
+  "next_action": "Kickoff",
+  "evidence": "Signed. $6,600 as agreed",
+  "source_text": "Signed. $6,600 as agreed. Kickoff in January?",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "h029",
+  "person": "Asante",
+  "stage": "won",
+  "next_action": "Kickoff",
+  "due_date": "2027-01-05",
+  "evidence": "Asante WON. kickoff Jan 5",
+  "source_text": "Asante WON. kickoff Jan 5",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h030",
+  "person": "Kwame Asante",
+  "evidence": "invoice received, finance paying this week",
+  "source_text": "invoice received, finance paying this week",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h031",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "evidence": "Class enrolment forms are paper, help?",
+  "source_text": "Rosa Delgado, Delgado Language School. Class enrolment forms are paper, help?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h032",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "amount": 3400,
+  "stage": "proposal",
+  "next_action": "Quoted enrolment forms tool",
+  "evidence": "Rosa quoted $3,400 enrolment forms tool",
+  "source_text": "Rosa quoted $3,400 enrolment forms tool",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h033",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "lost_reason": "build in-house",
+  "evidence": "Our director decided to build it in-house",
+  "source_text": "Our director decided to build it in-house with a part-time developer. We have to pass, sorry.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h034",
+  "person": "Rosa Delgado",
+  "company": "Delgado Language School",
+  "stage": "lost",
+  "lost_reason": "owner building in-house",
+  "evidence": "Rosa Delgado LOST",
+  "source_text": "Rosa Delgado LOST, owner building in-house",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h035",
+  "person": "Rosa Delgado",
+  "evidence": "thanks again, will reach out if in-house stalls",
+  "source_text": "thanks again, will reach out if in-house stalls",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h036",
+  "person": "Yusuf Karim",
+  "company": "Karim Grocers",
+  "aliases": [
+   "Yusuf"
+  ],
+  "amount": 8900,
+  "evidence": "Budget $8,900?",
+  "source_text": "Yusuf, Karim Grocers. Stock counts in exercise books across 3 shops. Budget $8,900?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h037",
+  "person": "Yusuf Karim",
+  "aliases": [
+   "Yusuf"
+  ],
+  "company": "Karim Grocers",
+  "stage": "qualified",
+  "evidence": "Yusuf qualified, 3 shops, wants expiry-date alerts too",
+  "source_text": "Yusuf qualified, 3 shops, wants expiry-date alerts too",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h038",
+  "person": "Yusuf Karim",
+  "email": "yusuf@karimgrocers.example",
+  "company": "Karim Grocers",
+  "amount": 10450,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "evidence": "approved $10,450",
+  "source_text": "With expiry alerts we approved $10,450. Can you send a stock-count pilot plan?",
+  "confidence": 0.6
+ },
+ {
+  "source_msg_id": "h039",
+  "person": "Yusuf Karim",
+  "next_action": "Send stock-count pilot plan",
+  "due_date": "2026-12-22",
+  "evidence": "next Yusuf: send stock-count pilot plan by Dec 22",
+  "source_text": "next Yusuf: send stock-count pilot plan by Dec 22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h040",
+  "person": "Yusuf Karim",
+  "evidence": "shop managers ready to pilot whenever",
+  "source_text": "shop managers ready to pilot whenever",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h041",
+  "person": "Elena Vasquez",
+  "email": "elena@vasquezarchitecture.example",
+  "company": "Vasquez Architecture",
+  "amount": 14200,
+  "evidence": "budget $14,200",
+  "source_text": "Elena Vasquez, Vasquez Architecture. Project intake arrives as scattered attachments, budget $14,200.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h042",
+  "person": "Elena V.",
+  "aliases": [
+   "Elena V."
+  ],
+  "company": "Vasquez Architecture",
+  "evidence": "its Elena V. from the architecture studio",
+  "source_text": "its Elena V. from the architecture studio, same person as the email",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h043",
+  "person": "Elena Vasquez",
+  "company": "Vasquez Architecture",
+  "aliases": [
+   "Elena V."
+  ],
+  "evidence": "Elena discovery",
+  "source_text": "Elena discovery, wants intake workflow review",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h044",
+  "person": "Elena Vasquez",
+  "aliases": [
+   "Elena V."
+  ],
+  "company": "Vasquez Architecture",
+  "evidence": "Dec 28 works for the review",
+  "source_text": "Dec 28 works for the review",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h045",
+  "person": "Elena Vasquez",
+  "company": "Vasquez Architecture",
+  "next_action": "Review intake workflow",
+  "due_date": "2026-12-28",
+  "evidence": "next Elena Vasquez: review intake workflow Dec 28",
+  "source_text": "next Elena Vasquez: review intake workflow Dec 28",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h046",
+  "person": "Peter Lindqvist",
+  "company": "Lindqvist Heating",
+  "evidence": "Peter Lindqvist, Lindqvist Heating",
+  "source_text": "Peter Lindqvist, Lindqvist Heating. Service quotes go out and nobody chases them. Fixable?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h047",
+  "person": "Peter Lindqvist",
+  "company": "Lindqvist Heating",
+  "stage": "negotiation",
+  "amount": 16750,
+  "evidence": "Peter negotiation, $16,750 quote-chasing system",
+  "source_text": "Peter negotiation, $16,750 quote-chasing system, partner co-owns",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h048",
+  "person": "Peter Lindqvist",
+  "email": "peter@lindqvisticheating.example",
+  "company": "Lindqvist Heating",
+  "stage": "negotiation",
+  "next_action": "Partner call",
+  "evidence": "Partner wants a call Thursday before we sign",
+  "source_text": "Partner wants a call Thursday before we sign.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h049",
+  "person": "Peter Lindqvist",
+  "email": "peter@lindqvisticheating.example",
+  "company": "Lindqvist Heating",
+  "next_action": "Partner call",
+  "due_date": "2026-12-21",
+  "evidence": "Owner decision call is Dec 21, Monday morning",
+  "source_text": "Correction: not Thursday. Owner decision call is Dec 21, Monday morning.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h050",
+  "person": "Peter Lindqvist",
+  "company": "Lindqvist Heating",
+  "next_action": "Owner decision call",
+  "due_date": "2026-12-21",
+  "evidence": "next Peter Lindqvist: owner decision call Dec 21",
+  "source_text": "next Peter Lindqvist: owner decision call Dec 21",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h051",
+  "person": "Hana Kimura",
+  "email": "hana@kimuraveterinary.example",
+  "company": "Kimura Veterinary",
+  "aliases": [
+   "Hana Kimura"
+  ],
+  "amount": 11250,
+  "evidence": "Appointment reminders and records migration, 4 clinics, budget $11,250",
+  "source_text": "Hana Kimura, Kimura Veterinary. Appointment reminders and records migration, 4 clinics, budget $11,250.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h052",
+  "person": "Hana Kimura",
+  "company": "Kimura Veterinary",
+  "stage": "proposal",
+  "next_action": "Migration detail to records team",
+  "evidence": "Hana proposal sent",
+  "source_text": "Hana proposal sent, records team wants migration detail next",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h053",
+  "person": "Hana Kimura",
+  "email": "hana@kimuraveterinary.example",
+  "company": "Kimura Veterinary",
+  "next_action": "Send data migration checklist",
+  "due_date": "2026-12-19",
+  "evidence": "Records team asked for a data migration checklist",
+  "source_text": "Records team asked for a data migration checklist, please send by Dec 19.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h054",
+  "person": "Hana Kimura",
+  "company": "Kimura Veterinary",
+  "next_action": "Send data migration checklist",
+  "due_date": "2026-12-19",
+  "evidence": "next Hana: send data migration checklist Dec 19",
+  "source_text": "next Hana: send data migration checklist Dec 19",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "h055",
+  "person": "Hana Kimura",
+  "evidence": "records team is asking about the checklist",
+  "source_text": "records team is asking about the checklist, any update?",
+  "confidence": 0.9
+ }
+]

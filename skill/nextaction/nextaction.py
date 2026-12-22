@@ -2471,6 +2471,29 @@ class Store:
                 return {"ok": True, "person_id": merged_person["id"],
                         "applied": ["person"], "queued": [],
                         "merged_person": merged_person["name"]}
+        # Next action carrying its date ("Send sample import by
+        # Dec 21") with due_date omitted: the date is when, not
+        # what. Strip it from the wording and, when no due date
+        # was extracted, resolve it against the message date
+        # with the same year rule the prompt states.
+        if isinstance(ev.get("next_action"), str):
+            m = re.search(
+                r"\s+by\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|"
+                r"oct|nov|dec)[a-z]*\s+(\d{1,2})\s*$",
+                ev["next_action"], re.I)
+            if m:
+                ev = dict(ev)
+                ev["next_action"] = ev["next_action"][:m.start()].strip()
+                if not ev.get("due_date"):
+                    month = ("jan feb mar apr may jun jul aug sep oct "
+                             "nov dec").split().index(
+                                 m.group(1).lower()[:3]) + 1
+                    year = today.year + (1 if month < today.month else 0)
+                    try:
+                        ev["due_date"] = date(
+                            year, month, int(m.group(2))).isoformat()
+                    except ValueError:
+                        pass
         uncertain = [f for f in (ev.get("uncertain_fields") or [])
                      if f in ev and f != "deal_title"]
         storable = [f for f in ("amount", "stage", "next_action", "due_date",
@@ -2498,7 +2521,8 @@ class Store:
                       and abs(v - amt_val) >= 0.01]
             hedged = re.search(
                 r"(~|\b(around|roughly|approximately|approx|about|"
-                r"maybe|estimate|estimated)\b|\?\s*$)",
+                r"maybe|estimate|estimated|approved|confirmed|agreed)"
+                r"\b|\?\s*$)",
                 ev["evidence"], re.I)
             if amt_val is not None and hedged and not others \
                     and not _amount_is_conditional(ev["evidence"]):
@@ -4102,10 +4126,7 @@ class Store:
             lines.append(
                 (f"- **{esc(title)}** · " if title else "- ")
                 + f"{deal['stage'].title()} · {amt}"
-                + (f" · next: {esc(deal['next_action'])}"
-                   if deal.get("next_action") else "")
-                + (f" · due {_fmt_date(deal['due_date'])}"
-                   if deal.get("due_date") else " · no due date")
+                + self._next_bits(deal)
                 + (f" · closes {_fmt_date(deal['close_date'])}"
                    if deal.get("close_date") else "")
                 + (f" · snoozed until {_fmt_date(deal['snoozed_until'])}"
@@ -4577,22 +4598,9 @@ class Store:
             # future kickoff (or the reverse). The other obligation
             # rides on the row as also_*, never a second row, so
             # digest/export still partition deals once.
-            obligations = []
-            if d["due_date"]:
-                obligations.append((d["due_date"], d["next_action"] or (
-                    "send invoice" if d["stage"] == "won"
-                    and d.get("payment_status") not in ("paid", "invoiced")
-                    else None), "next_action"))
-            if invoice_due:
-                obligations.append((invoice_due, "chase payment",
-                                    "invoice"))
-            obligations.sort(key=lambda o: o[0])
+            obligations = self._obligations(d)
             primary_due, primary_action, obligation = obligations[0]
             also = obligations[1] if len(obligations) > 1 else None
-            if also is None and d["stage"] == "won" \
-                    and d.get("payment_status") not in ("paid", "invoiced") \
-                    and primary_action != "send invoice":
-                also = (None, "send invoice", "invoice")
             due = parse_date(primary_due)
             rows.append({"deal_id": d["id"], "person": people[d["person_id"]]["name"],
                          "company": people[d["person_id"]].get("company"),
@@ -4696,6 +4704,63 @@ class Store:
             bits += f" · champion {_esc_md(r['champion'])}"
         return bits
 
+    @staticmethod
+    def _obligations(d):
+        """Dated obligations earliest first: (due, action, kind).
+        One source for queue/search/timeline so an overdue invoice
+        chase can never hide behind a future kickoff on one surface
+        while leading another."""
+        obs = []
+        if d.get("due_date"):
+            obs.append((d["due_date"], d.get("next_action") or (
+                "send invoice" if d["stage"] == "won"
+                and d.get("payment_status") not in ("paid", "invoiced")
+                else None), "next_action"))
+        if d.get("payment_status") == "invoiced" \
+                and d.get("invoice_due_date"):
+            obs.append((d["invoice_due_date"], "chase payment",
+                        "invoice"))
+        obs.sort(key=lambda o: o[0])
+        if not obs and d["stage"] == "won" \
+                and d.get("payment_status") not in ("paid", "invoiced"):
+            obs.append((None, "send invoice", "invoice"))
+        if len(obs) == 1 and d["stage"] == "won" \
+                and d.get("payment_status") not in ("paid", "invoiced") \
+                and obs[0][1] != "send invoice":
+            obs.append((None, "send invoice", "invoice"))
+        return obs
+
+    @staticmethod
+    def _next_bits(deal):
+        """Human next-action bits leading with the earliest dated
+        obligation; the other rides as also, never hidden."""
+        esc = _esc_md
+        if deal.get("obligation") == "invoice" \
+                and deal.get("earliest_next_action") \
+                and deal.get("earliest_due_date"):
+            bits = (f" · next: {esc(deal['earliest_next_action'])}"
+                    f" · invoice due "
+                    f"{_fmt_date(deal['earliest_due_date'])}")
+            if deal.get("also_next_action"):
+                bits += f" · also {esc(deal['also_next_action'])}"
+                if deal.get("also_due_date"):
+                    bits += f" due {_fmt_date(deal['also_due_date'])}"
+            return bits
+        if deal.get("earliest_next_action") == "send invoice" \
+                and not deal.get("next_action"):
+            return " · next: send invoice · no due date"
+        bits = (f" · next: {esc(deal['next_action'])}"
+                if deal.get("next_action") else "")
+        bits += (f" · due {_fmt_date(deal['due_date'])}"
+                 if deal.get("due_date") else " · no due date")
+        if deal.get("also_next_action") == "chase payment" \
+                and deal.get("also_due_date"):
+            bits += (f" · also chase payment, invoice due "
+                     f"{_fmt_date(deal['also_due_date'])}")
+        elif deal.get("also_next_action") == "send invoice":
+            bits += " · also send invoice"
+        return bits
+
     def _deal_row(self, d, today=None):
         person = self.person(d["person_id"])
         row = {"deal_id": d["id"], "person": person["name"],
@@ -4724,6 +4789,12 @@ class Store:
         if today is not None:
             lt = d.get("last_touched")
             row["days_since_touch"] = (today - parse_date(lt)).days if lt else None
+        obs = self._obligations(d)
+        row["obligation"] = obs[0][2] if obs else None
+        row["earliest_next_action"] = obs[0][1] if obs else None
+        row["earliest_due_date"] = obs[0][0] if obs else None
+        row["also_next_action"] = obs[1][1] if len(obs) > 1 else None
+        row["also_due_date"] = obs[1][0] if len(obs) > 1 else None
         return row
 
     def digest(self, today, stale_days=14):
@@ -5329,17 +5400,14 @@ class Store:
                          and deal["title"] != "Untitled deal" else "")
                 lines.append(
                     f"- {title}{deal['stage'].title()} · {amt}"
-                    + (f" · next: {esc(deal['next_action'])}"
-                       if deal.get("next_action") else "")
-                    + (f" · due {_fmt_date(deal['due_date'])}"
-                       if deal.get("due_date") else " · no due date")
+                    + self._next_bits(deal)
                     + (f" · closes {_fmt_date(deal['close_date'])}"
                        if deal.get("close_date") else "")
                     + (f" · {deal['payment_status']}"
-                       + (f", invoice due "
-                          f"{_fmt_date(deal['invoice_due_date'])}"
-                          if deal.get("invoice_due_date") else "")
-                       if deal.get("payment_status") else "")
+                       if deal.get("payment_status")
+                       and deal.get("obligation") != "invoice"
+                       and deal.get("also_next_action")
+                       != "chase payment" else "")
                     + (f" · snoozed until "
                        f"{_fmt_date(deal['snoozed_until'])}"
                        if deal.get("snoozed_until") else "")

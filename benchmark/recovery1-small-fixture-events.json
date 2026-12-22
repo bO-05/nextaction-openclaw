@@ -1,0 +1,242 @@
+[
+ {
+  "source_msg_id": "m002",
+  "person": "Maya C",
+  "aliases": [
+   "Maya C"
+  ],
+  "stage": "proposal",
+  "next_action": "Call Maya C",
+  "evidence": "call w Maya C. went well, she wants online ordering too now, that pushes it up",
+  "source_text": "call w Maya C. went well, she wants online ordering too now, that pushes it up",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m003",
+  "person": "Maya C",
+  "email": "maya@northwindbakery.example",
+  "company": "Northwind Bakery",
+  "amount": 4500,
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "evidence": "We can do $4,500 total",
+  "source_text": "Thanks for the scope doc. With online ordering included we can do $4,500 total. Please send the revised quote.",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m004",
+  "person": "Maya C",
+  "company": "Northwind Bakery",
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "due_date": "2026-12-18",
+  "evidence": "promised Maya revised quote by Dec 18",
+  "source_text": "promised Maya revised quote by Dec 18, dont forget",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m007",
+  "person": "Jon",
+  "company": "Park Dental",
+  "stage": "qualified",
+  "amount": 8000,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "evidence": "Jon (Park Dental) qualified, 3 locations, budget approved ~8k",
+  "source_text": "Jon (Park Dental) qualified, 3 locations, budget approved ~8k",
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "m011",
+  "person": "Priya Nair",
+  "company": "Nair Logistics",
+  "aliases": [
+   "Priya Nair"
+  ],
+  "deal_title": "dispatch dashboard",
+  "amount": 18000,
+  "currency": "USD",
+  "stage": "qualified",
+  "evidence": "We need a dispatch dashboard, 40 trucks. Initial budget $18,000",
+  "source_text": "Priya Nair, Nair Logistics. We need a dispatch dashboard, 40 trucks. Initial budget $18,000.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m012",
+  "person": "Priya Nair",
+  "company": "Nair Logistics",
+  "deal_title": "dispatch dashboard",
+  "amount": 15000,
+  "stage": "negotiation",
+  "evidence": "phase 1 only now, 15k",
+  "source_text": "Priya pushed back on price, phase 1 only now, 15k, negotiation stage",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m013",
+  "person": "Priya Nair",
+  "company": "Nair Logistics",
+  "stage": "negotiation",
+  "next_action": "Return redlines",
+  "due_date": "2026-12-19",
+  "evidence": "legal will send redlines, can you return them by Friday Dec 19",
+  "source_text": "legal will send redlines, can you return them by Friday Dec 19?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m014",
+  "person": "Priya Nair",
+  "email": "priya@nairlogistics.example",
+  "company": "Nair Logistics",
+  "stage": "negotiation",
+  "next_action": "Return redlines",
+  "due_date": "2026-12-21",
+  "evidence": "redlines due Monday Dec 21 instead, not Dec 19",
+  "source_text": "Correction to my last note: our counsel is out, redlines due Monday Dec 21 instead, not Dec 19.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m015",
+  "person": "Priya Nair",
+  "company": "Nair Logistics",
+  "deal_title": "dispatch dashboard",
+  "stage": "negotiation",
+  "next_action": "Send contract redlines",
+  "due_date": "2026-12-21",
+  "evidence": "next action Priya: send contract redlines Dec 21",
+  "source_text": "next action Priya: send contract redlines Dec 21",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m017",
+  "person": "Sam O",
+  "company": "Park Dental",
+  "amount": 6000,
+  "stage": "proposal",
+  "evidence": "sent Sam O. proposal, $6,000",
+  "source_text": "sent Sam O. proposal, $6,000, member app v1",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m020",
+  "person": "Sam O",
+  "company": "Park Dental",
+  "stage": "proposal",
+  "next_action": "Follow-up",
+  "evidence": "Sam still silent, that follow-up is overdue",
+  "source_text": "Sam still silent, that follow-up is overdue",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m022",
+  "person": "Lena",
+  "stage": "discovery",
+  "next_action": "Intro call",
+  "evidence": "Lena discovery stage, wants intro call next week",
+  "source_text": "Lena discovery stage, wants intro call next week",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m025",
+  "person": "Lena Hoffmann",
+  "company": "Lena",
+  "stage": "discovery",
+  "next_action": "Intro call",
+  "due_date": "2026-12-23",
+  "evidence": "booked: intro call Lena Hoffmann Dec 23",
+  "source_text": "booked: intro call Lena Hoffmann Dec 23",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m028",
+  "person": "David Okafor",
+  "company": "Okafor Realty",
+  "stage": "won",
+  "amount": 4000,
+  "currency": "USD",
+  "next_action": "Kickoff",
+  "evidence": "Signed. $4,000 as agreed",
+  "source_text": "Signed. $4,000 as agreed. Kickoff after holidays?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m029",
+  "person": "David Okafor",
+  "stage": "won",
+  "next_action": "Kickoff",
+  "due_date": "2026-12-28",
+  "evidence": "Okafor WON. kickoff Dec 28",
+  "source_text": "Okafor WON. kickoff Dec 28",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m034",
+  "person": "Grace Liu",
+  "lost_reason": "budget freeze",
+  "evidence": "Grace Liu LOST, budget freeze",
+  "source_text": "Grace Liu LOST, budget freeze, revisit March",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m038",
+  "person": "Omar",
+  "email": "omar@haddadfoods.example",
+  "company": "Haddad Foods",
+  "amount": 7200,
+  "currency": "USD",
+  "stage": "proposal",
+  "next_action": "Send sample import file",
+  "evidence": "approved $7,200",
+  "source_text": "With barcode scanning we approved $7,200. Can you send a sample import file?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m041",
+  "person": "Nina Petrova",
+  "company": "Petrova Studio",
+  "deal_title": "Portfolio site refresh",
+  "amount": 3800,
+  "currency": "USD",
+  "stage": "discovery",
+  "next_action": "Intro call",
+  "evidence": "Portfolio site refresh, budget $3,800",
+  "source_text": "Nina Petrova, Petrova Studio. Portfolio site refresh, budget $3,800.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m047",
+  "person": "Tom",
+  "company": "Park Dental",
+  "amount": 11000,
+  "stage": "negotiation",
+  "next_action": "Follow-up quote system",
+  "evidence": "Tom negotiation, $11,000 quote follow-up system",
+  "source_text": "Tom negotiation, $11,000 quote follow-up system, his brother co-owns",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m057",
+  "person": "Leo Martin",
+  "company": "coffee",
+  "aliases": [
+   "Leo Martin"
+  ],
+  "stage": "qualified",
+  "amount": 5400,
+  "currency": "USD",
+  "evidence": "Leo Martin (coffee) qualified, 4 shops, budget $5,400",
+  "source_text": "Leo Martin (coffee) qualified, 4 shops, budget $5,400",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m059",
+  "person": "Leo Martin",
+  "company": "coffee",
+  "next_action": "Tasting and pricing",
+  "due_date": "2026-12-27",
+  "evidence": "next Leo: tasting and pricing Dec 27",
+  "source_text": "next Leo: tasting and pricing Dec 27",
+  "confidence": 0.9
+ }
+]

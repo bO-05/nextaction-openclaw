@@ -4318,6 +4318,26 @@ class TestAccuracyRecovery20261222(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertEqual(s.data["deals"][0]["next_action"], "Kickoff")
 
+    def test_approved_amount_stores_despite_uncertain_flag(self):
+        s = Store()
+        text = "Board approved $11,800 for the pilot."
+        r = self._apply(s, "f1", text, person="Hilda Mensah",
+                        company="Mensah Optics", amount=11800,
+                        uncertain_fields=["amount"], confidence=0.6)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 11800)
+
+    def test_next_action_trailing_by_date_becomes_due_date(self):
+        s = Store()
+        text = "next Omar: send sample import by Dec 21"
+        r = self._apply(s, "g1", text, person="Omar Haddad",
+                        company="Haddad Foods",
+                        next_action="Send sample import by Dec 21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Send sample import")
+        self.assertEqual(s.data["deals"][0]["due_date"], "2026-12-21")
+
 
 class TestConfirmSourceVerifyAfterClaim(unittest.TestCase):
     def _store(self, td):
@@ -4403,6 +4423,43 @@ class TestQueueEarliestObligation(unittest.TestCase):
                           q[0]["also_due_date"]),
                          ("Kickoff call", "next_action",
                           "chase payment", "2026-12-30"))
+
+
+    def test_search_and_timeline_lead_with_earliest_obligation(self):
+        # 08:58 bark: queue/digest/export led with Sam's overdue
+        # invoice chase, search/timeline still led with the future
+        # kickoff (timeline hid payment entirely).
+        s = Store()
+        s.apply_event({"source_msg_id": "q3", "person": "Sam Lee",
+                       "amount": 6000, "stage": "won",
+                       "next_action": "Kickoff call",
+                       "due_date": "2026-12-23",
+                       "payment_status": "invoiced",
+                       "invoice_due_date": "2026-12-20"},
+                      today="2026-12-19")
+        deal = s.search("Sam Lee")[0]["deals"][0]
+        self.assertEqual((deal["obligation"],
+                          deal["earliest_next_action"],
+                          deal["earliest_due_date"],
+                          deal["also_next_action"]),
+                         ("invoice", "chase payment",
+                          "2026-12-20", "Kickoff call"))
+        for md in (s.search_markdown("Sam Lee"),
+                   s.timeline_markdown("Sam Lee")):
+            self.assertIn("next: chase payment · invoice due 20 Dec"
+                          " · also Kickoff call due 23 Dec", md)
+            self.assertNotIn("next: Kickoff call", md)
+
+    def test_won_uninvoiced_undated_search_says_send_invoice(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "q4", "person": "Nina Park",
+                       "amount": 4000, "stage": "won"},
+                      today="2026-12-19")
+        self.assertIn("next: send invoice · no due date",
+                      s.search_markdown("Nina Park"))
+        self.assertIn("next: send invoice · no due date",
+                      s.timeline_markdown("Nina Park"))
+
 
 
 if __name__ == "__main__":

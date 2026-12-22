@@ -172,3 +172,36 @@ What actually broke, in order: prompt growth since the variance lane (close date
 Rescoring the same saved events under the fixed engine, no new model spend: fixture current4 core 87.50% to 93.75%, duplicates 3 to 0, gate pass, open $75,900 (two amounts still queued behind owner questions, so totals are not exact); held-out unchanged at 88.64% gate fail with 3 duplicates; fresh unchanged at 93.18% gate pass. A rescore is not a fresh run: the roster each message saw was built by the old engine, so these numbers bound the fix, they do not prove it live.
 
 Honest limits: the cap allowed three completed fixture runs across prompt iterations, not three same-prompt repeats per fixture, so current-intake variance is unmeasured. Current single-message accuracy under the mandatory gate (88.64% to 93.18% core on the final prompt, gate pass on two of three fixtures after rescore) is below the pre-gate variance means (95.14% and 97.73%), which were measured without evidence/source_text and must not be quoted as current intake accuracy. Three mock fixtures, one model, temperature 0.
+
+## Accuracy recovery under the mandatory evidence gate, 2026-12-22
+
+The current-intake lane above ended below the pre-gate variance means (fixture 87.50%, held-out 88.64%, fresh 93.18% core as measured, gate fail on two of three). This lane diagnosed the saved events, fixed general failure classes, and re-measured fresh. Lane cap $0.20 stated before the first call; total spend $0.2001 at list price, $0.0001 over cap, counted in full below including two diagnostic prompt iterations and one run aborted at the cap guard. Evidence plus source_text mandatory on every event; legacy replay zero in every scored run.
+
+Failure classes in the saved events, and the general fixes (none naming a fixture person, amount, or date):
+
+- Identity salvage: a uniquely named contact whose stated company belonged to a different known contact, or an exact name+company with a same-domain email variant, queued the whole event as person_ambiguous and stored nothing, repeatedly. Now the update stores on the corroborated person and only the conflicting company/email queues as a held value; stored company/email never overwritten. A different-domain email still queues whole.
+- Short-form splits: a surname-only note and a later full name split one contact three ways when the first mention was rejected. A surname matching a unique contact's email domain or company with deal corroboration now resolves, and a full name whose surname is corroborated by the short-form record's email domain or company merges into it. An open full-name question alone still asks, never merges in silence.
+- Hedged and approved amounts marked uncertain: "budget approved ~8k", "Budget 6.5k?", "Board approved $11,800" queued behind questions. Evidence-checked hedge/approved amounts with no conditional wording and no conflicting stated amount now store; conditional amounts still queue.
+- Next action carrying its date or trailing time phrase ("Send sample import by Dec 21", "Kickoff after holidays") stored verbatim with no due date. The engine strips the phrase and resolves a trailing by-date against the message date.
+- Prompt dilution: the intake prompt had grown to 9,151 bytes. It was rewritten to 5,472 bytes keeping every rule, with short evidence clauses (under 15 words, never the whole message), company capture on first mention, kickoff-date extraction, and an explicit every-message-yields-an-event rule. Two diagnostic iterations proved the last two matter: dropping the every-message rule returned empty events for 39 of 60 messages (core 37.50%, $0.0167), and a first compact draft that said omitting company is safe lost company capture (core 72.92%, $0.0193). Both are published in `benchmark/recovery1-*` and `benchmark/final1-*`, not hidden.
+- Roster payload: duplicate open-deal titles and repeated USD currency removed from the roster; the runner sends people only, no counts metadata, and later repeats dropped roster next_action/due_date context. Prompt, engine, and evidence requirements were identical across the repeats; payload lean-downs are the one method change inside the repeat set and are stated here.
+
+Rescoring the previous lane's saved events under the fixed engine, no model spend: fixture current4 87.50% to 97.92% core, gate pass, totals exact; held-out 88.64% to 90.91%, duplicates 3 to 1, gate still fail because the rejected first mention never recorded the company the scorer matches on; fresh 93.18% unchanged core, totals exact.
+
+Fresh same-prompt repeats, mistral-small-2603, one message per call, roster incremental from empty:
+
+| Run | Fixture | Core as measured | Gate | Duplicates | Questions | Rejected | Open pipeline | Cost |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| rec1 | fixture one | 95.83% | pass | 0 | 0 | 0 | $83,900 exact | $0.0196 |
+| rec2 | fixture one | 91.67% | pass | 0 | 0 | 0 | $83,900 exact | $0.0196 |
+| rec3 | fixture one | 93.75% | fail | 0 | 3 | 0 | $63,400 | $0.0201 |
+| rec1 | held-out | 100% | fail (amount) | 0 | 1 | 0 | $94,100 | $0.0181 |
+| rec2 | held-out | 100% | pass | 0 | 0 | 0 | $108,050 exact | $0.0178 |
+| rec3 | held-out | 100% | pass | 0 | 0 | 0 | $108,050 exact | $0.0182 |
+| rec1 | fresh | 95.45% | fail (amount) | 0 | 2 | 0 | $87,350 | $0.0178 |
+| rec2 | fresh | 100% | fail (amount) | 0 | 2 | 0 | $87,350 | $0.0172 |
+| rec3 | fresh | aborted at cap guard, no score | - | - | - | - | - | $0.0158 |
+
+Variance as measured: fixture one mean 93.75% core (range 91.67 to 95.83), gate 2 of 3; held-out mean 100% core, gate 2 of 3; fresh mean 97.72% core over two scored repeats, gate 0 of 2, third repeat aborted at the cap guard with a leaner roster window and no score claimed. That is recovery toward the pre-gate variance means (95.14% and 97.73%) on core accuracy, with duplicates zero in every scored repeat, but the claim gate still fails on amount accuracy: plainly stated or approved amounts marked uncertain by the model queue behind owner questions (a changed 15k, an approved $10,450 since fixed in engine, a conditional-scope $10,100 the ground truth counts as stated). Rescoring the repeat events under the final engine (approved-amount and by-date fixes landed after the repeats): fixture mean 95.14% gate 2 of 3, held-out 100% gate 3 of 3, fresh two scored repeats 95.45% and 100% gate 2 of 2, open pipeline $88,200 against $98,300 expected because the conditional-scope amount still queues. A rescore bounds the fixes; it does not prove them live. Events, summaries, and scores are in `benchmark/rec*-small-*.json`; raw responses stay local.
+
+Honest limits: three mock fixtures, one model, temperature 0, fresh variance n=2 scored. Current-intake core accuracy is now measured at 93.75% to 100% mean by fixture under the mandatory gate; amount certainty is the standing gate failure, and totals are exact only when no amount queues.

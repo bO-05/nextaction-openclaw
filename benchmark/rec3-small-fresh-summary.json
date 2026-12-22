@@ -1,0 +1,126 @@
+{
+ "model": "mistral-small-2603",
+ "batch_size": 1,
+ "roster_intake": true,
+ "roster_deal_context": true,
+ "prompt": "INTAKE-PROMPT.md current (evidence+source_text mandatory)",
+ "fixture": "fixture-fresh",
+ "messages": 53,
+ "messages_total": 55,
+ "events": 53,
+ "prompt_tokens": 88634,
+ "completion_tokens": 4155,
+ "seconds": 95.7,
+ "latency_s": {
+  "mean": 1.772,
+  "median": 1.744,
+  "p95": 2.272,
+  "max": 2.794
+ },
+ "list_price_usd_per_1m": [
+  0.15,
+  0.6
+ ],
+ "cost_usd_list_price": 0.015788,
+ "cost_per_message_usd": 0.000298,
+ "cap_usd": 0.0157,
+ "aborted_at_cap": true,
+ "evidence_compliance": {
+  "events": 54,
+  "evidence_present": 54,
+  "source_present": 54,
+  "source_exact": 54,
+  "evidence_in_source": 54,
+  "apply_ok": 53,
+  "apply_rejected": 1,
+  "parse_fail_messages": 0,
+  "no_event_messages": 0,
+  "retries": 1,
+  "retry_recovered": 1
+ },
+ "reject_reasons": {
+  "the amount is not stated in the evidence quote, so nothing was stored; quote the sentence that states the amount, exactl": 1
+ },
+ "live_store_totals": {
+  "open_pipeline": 101200.0,
+  "weighted_pipeline": 37370.0,
+  "by_stage": {
+   "proposal": {
+    "deals": 2,
+    "amount": 11100.0,
+    "weighted": 5550.0
+   },
+   "qualified": {
+    "deals": 1,
+    "amount": 8200.0,
+    "weighted": 2050.0
+   },
+   "negotiation": {
+    "deals": 2,
+    "amount": 33200.0,
+    "weighted": 24900.0
+   },
+   "discovery": {
+    "deals": 5,
+    "amount": 48700.0,
+    "weighted": 4870.0
+   },
+   "won": {
+    "deals": 1,
+    "amount": 5700.0,
+    "weighted": 5700.0
+   }
+  },
+  "won": 5700.0,
+  "lost": 0.0,
+  "collected": 5700.0,
+  "outstanding": 0.0,
+  "invoiced_outstanding": 0.0,
+  "uninvoiced_won": 0.0,
+  "open_deals": 10,
+  "currency": "USD",
+  "mixed_currencies": false,
+  "coverage": null,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 101200.0,
+    "weighted_pipeline": 37370.0,
+    "won": 5700.0,
+    "lost": 0.0,
+    "collected": 5700.0,
+    "outstanding": 0.0,
+    "invoiced_outstanding": 0.0,
+    "uninvoiced_won": 0.0,
+    "by_stage": {
+     "proposal": {
+      "deals": 2,
+      "amount": 11100.0,
+      "weighted": 5550.0
+     },
+     "qualified": {
+      "deals": 1,
+      "amount": 8200.0,
+      "weighted": 2050.0
+     },
+     "negotiation": {
+      "deals": 2,
+      "amount": 33200.0,
+      "weighted": 24900.0
+     },
+     "discovery": {
+      "deals": 5,
+      "amount": 48700.0,
+      "weighted": 4870.0
+     },
+     "won": {
+      "deals": 1,
+      "amount": 5700.0,
+      "weighted": 5700.0
+     }
+    }
+   }
+  }
+ },
+ "live_store_questions": 1,
+ "score": null
+}
