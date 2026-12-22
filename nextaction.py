@@ -5444,11 +5444,8 @@ class Store:
             # placeholder to copy back made every chat deal look
             # named and identical. Untitled deals are told apart by
             # the context below (stage, money, next action, due).
-            titles = [clean(_real_title(d["title"])) for d in deals
-                      if d["stage"] not in TERMINAL
-                      and _real_title(d.get("title"))]
-            if titles:
-                entry["open_deals"] = titles[:self.ROSTER_DEALS_MAX]
+            # Titles ride in the deal context below; a separate
+            # open_deals list duplicated them in every intake call.
             # Deal context: stage, amount, next action, and due
             # date of each open deal, so single-message extraction
             # can tell a stage-advancing update from chatter and
@@ -5462,7 +5459,8 @@ class Store:
                     item = {"title": clean(d["title"]), **item}
                 if d["amount"] is not None:
                     item["amount"] = d["amount"]
-                    item["currency"] = d.get("currency", "USD")
+                    if d.get("currency", "USD") != "USD":
+                        item["currency"] = d["currency"]
                 if d.get("next_action"):
                     item["next_action"] = clean(d["next_action"])
                 if d.get("due_date"):

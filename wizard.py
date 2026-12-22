@@ -31,6 +31,57 @@ ROOT = Path(__file__).resolve().parent
 SKILL_DIR = ROOT / "skill" / "nextaction"
 CRON_NAME = "nextaction-morning-digest"
 CRON_MESSAGE = "Run the NextAction morning digest for today and present it."
+ROUTING_BEGIN = "<!-- nextaction-routing:begin -->"
+ROUTING_END = "<!-- nextaction-routing:end -->"
+ROUTING_BLOCK = ROUTING_BEGIN + """
+## NextAction routing (installed by the NextAction wizard)
+
+Customer or deal messages always go through NextAction, never
+generic task, reminder, cron, or memory tools. When the owner
+forwards or pastes a customer message, or asks what is due, queue,
+pipeline, digest, timeline, snooze, or who promised what: read
+`skills/nextaction/SKILL.md` first and follow it. Storage means
+the engine CLI writing `nextaction-store.json` in this workspace
+root. After applying a message, run the engine `confirm
+--source-msg-id <id>` command; say stored only when it returns
+ok. A memory note or your summary is not storage.
+""" + ROUTING_END
+
+
+def install_routing_line(workspace_dir):
+    """Idempotently put the NextAction routing block in the
+    workspace AGENTS.md, the file the agent reads every session.
+    Live bark 2026-12-22: skill eligible and model-visible, yet
+    fresh sessions never read it and claimed stored through
+    generic tools. Returns (ok, detail). Backs up AGENTS.md once
+    before the first change; a current block is left untouched."""
+    agents = Path(workspace_dir) / "AGENTS.md"
+    try:
+        current = agents.read_text(encoding="utf-8") \
+            if agents.is_file() else ""
+    except OSError as e:
+        return False, f"could not read {agents}: {e}"
+    if ROUTING_BLOCK in current:
+        return True, "routing block already current in AGENTS.md"
+    if ROUTING_BEGIN in current and ROUTING_END in current:
+        head, rest = current.split(ROUTING_BEGIN, 1)
+        _, tail = rest.split(ROUTING_END, 1)
+        updated = head + ROUTING_BLOCK + tail
+    else:
+        updated = current.rstrip() + ("\n\n" if current.strip()
+                                      else "") + ROUTING_BLOCK + "\n"
+    try:
+        if agents.is_file():
+            backup = agents.with_name("AGENTS.md.nextaction-backup")
+            if not backup.exists():
+                backup.write_text(current, encoding="utf-8")
+        agents.parent.mkdir(parents=True, exist_ok=True)
+        agents.write_text(updated, encoding="utf-8")
+    except OSError as e:
+        return False, f"could not write {agents}: {e}"
+    return True, ("routing block written to workspace AGENTS.md "
+                  "(previous file backed up to "
+                  "AGENTS.md.nextaction-backup)")
 
 
 def run(cmd, timeout=60):
@@ -174,6 +225,16 @@ class Wizard:
                       "workspace than the one checked")
         return self.check("Skill ready in OpenClaw",
                           eligible and visible, detail)
+
+    def step_routing(self):
+        if not self.workspace_dir:
+            return self.check(
+                "Routing line in AGENTS.md", False,
+                "workspace not known yet; it comes from "
+                "`openclaw skills check`, so routing waits on "
+                "the skill check answering")
+        ok, detail = install_routing_line(self.workspace_dir)
+        return self.check("Routing line in AGENTS.md", ok, detail)
 
     def step_gateway(self):
         # Cron goes through the Gateway, so its answer doubles as a
@@ -422,12 +483,14 @@ class Wizard:
                     gateway_ok = ok
                 if not self.args.json:
                     print(f"  checked {name}", file=sys.stderr)
+            self.step_routing()
             self.step_cron(gateway_ok)
         else:
             for name in ("Skill installed", "Skill ready in OpenClaw",
                          "Gateway reachable",
                          "Model provider configured",
                          "Chat channel connected",
+                         "Routing line in AGENTS.md",
                          "Morning digest cron"):
                 self.check(name, False, "waiting on OpenClaw install")
         self.step_store()
@@ -438,6 +501,7 @@ class Wizard:
         live_names = {"Skill ready in OpenClaw", "Gateway reachable",
                       "Model provider configured",
                       "Chat channel connected",
+                      "Routing line in AGENTS.md",
                       "Morning digest cron", "Self-test message"}
         live_ready = all(c["ok"] for c in self.checks
                          if c["name"] in live_names)
@@ -498,7 +562,9 @@ def main(argv=None):
     ap.add_argument("--timezone", help="IANA timezone for the "
                     "morning digest, for example Asia/Jakarta")
     ap.add_argument("--skip-install", action="store_true",
-                    help="check state without installing the skill")
+                    help="check state without installing the skill "
+                         "(the AGENTS.md routing block is still "
+                         "written, idempotently, with a backup)")
     ap.add_argument("--add-cron", action="store_true",
                     help="add the morning digest cron job when the "
                          "Gateway answers and it is missing")

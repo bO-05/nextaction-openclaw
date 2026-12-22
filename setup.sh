@@ -121,6 +121,11 @@ echo "   The Gateway must stay running for cron to fire. One command"
  echo "   Restart after config changes: openclaw gateway restart"
  echo "   Confirm the first digest actually arrives in your chat."
 echo
+echo "Routing: run python3 wizard.py once; it writes the NextAction"
+echo "routing block into your OpenClaw workspace AGENTS.md (idempotent,"
+echo "with a backup), so fresh sessions read the skill instead of"
+echo "generic task or memory tools."
+echo
 echo "Done. Forward a message about a deal to your OpenClaw chat and ask"
 echo "for the queue. Backup any time with:"
 echo "  python3 $ENGINE --store $STORE backup"

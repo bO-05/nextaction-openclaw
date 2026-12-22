@@ -181,3 +181,55 @@ remaining turns burned retries. Timeline verbatim presentation
 remains unproven live; the contract and engine output are tested
 offline. Gateway startup under parallel load took about 155s,
 then about 135s on restart. Channel boundary unchanged.
+
+## Routing reliability lane, 2026-12-22
+
+Fix for the efficiency-lane bark (fresh sessions never read the
+skill, generic task/cron/memory tools, empty store, replies
+claiming stored). Two general changes, no prompt begging:
+
+- The wizard now writes a delimited NextAction routing block
+  into the OpenClaw workspace `AGENTS.md`, the file the agent
+  reads every session: customer messages always read
+  `skills/nextaction/SKILL.md` first, never generic tools,
+  storage means the engine writing the workspace-root store.
+  Idempotent (a current block is untouched, a stale block is
+  replaced in place, owner text kept), previous file backed up
+  once to `AGENTS.md.nextaction-backup`. `setup.sh` points at
+  the wizard for this step. The routing check is part of
+  live-ready.
+- Verify-after-claim contract: new engine command `confirm
+  --source-msg-id <id>` returns ok only when sourced facts or a
+  waiting question for that message are really in this store,
+  and plainly refuses a false stored claim otherwise. SKILL.md
+  intake now runs confirm after apply and relays the stored
+  line only on ok.
+
+Live rerun, same isolated profile, fresh store, mock data, cap
+$0.08 stated first. Measured about $0.057 at list price: 28
+model calls, 367,537 prompt and 3,091 completion tokens,
+mistral-small-2603. Two fresh sessions, five turns, routing
+2/2 forwards stored through the engine (before: 0/2 fresh
+sessions in the efficiency lane):
+
+- Session 1 forward (106.5s): Maya Chen negotiation $4,500 due
+  25 Dec, relay line verbatim, store 1 person 1 deal.
+- Session 1 timeline (25.0s): engine timeline relayed verbatim,
+  sourced fact line with evidence quote. Timeline verbatim is
+  now proven live, not only offline.
+- Session 1 digest as of 26 Dec (96.5s): verbatim digest,
+  overdue $4,500, Start here send contract.
+- Session 2 forward (86.8s), no skill named in the message:
+  Jon Park proposal $12,000 due 24 Dec stored, store 2/2.
+- Session 2 digest as of 23 Dec (17.5s): verbatim, open
+  $16,500 across 2 deals, weighted $9,375.
+
+`confirm` after the run: wa-route-001 ok, 8 facts, d001;
+tg-route-002 ok, 8 facts, d002. Barks, published: latency is
+still the weak point (forwards 87-107s under parallel machine
+load, gateway startup about 60-100s; a runtime restart killed
+gateway, proxy, and runner mid-digest and the lane resumed
+from the store checkpoint, which held). Context stays heavy
+at roughly 13k prompt tokens per call. Channel boundary
+unchanged: real WhatsApp/Telegram intake and digest delivery
+remain unproven until the owner connects a channel.

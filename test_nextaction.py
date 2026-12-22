@@ -717,7 +717,9 @@ class TestRoster(unittest.TestCase):
         maya = next(p for p in r["people"] if p["name"] == "Maya Chen")
         self.assertEqual(maya["aliases"], ["May"])
         self.assertEqual(maya["company"], "Northwind Bakery")
-        self.assertEqual(maya["open_deals"], ["Website redesign"])
+        self.assertEqual(maya["deals"][0]["title"], "Website redesign")
+        self.assertNotIn("open_deals", maya)
+        self.assertNotIn("currency", maya["deals"][0])
         # Sam's only deal is won: terminal-only contacts leave the roster.
         self.assertNotIn("Sam Okafor", [p["name"] for p in r["people"]])
         self.assertEqual(r["excluded_terminal"], 1)

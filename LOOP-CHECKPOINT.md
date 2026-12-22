@@ -204,3 +204,24 @@ labelled in scorer/BENCHMARK (97.92/97.73/97.73 unchanged,
 spend $0. Push next. Q5 PARTIAL channel owner-gated.
 Run 07:32 WIB done: review win-rate per currency (was IDR+USD summed as $60,003,000), waiting clear-label truth, invoice singular; tests 258 root/engine 238, six copies identical. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Live efficiency lane 2026-12-22: SKILL 15,193->7,036 chars +
+REFERENCE.md, prep one-call intake, relay line, verbatim timeline
+contract, placeholder-None guard, timeline order. Live cap $0.08
+spend about $0.040: routing misroute x2 fresh sessions (generic
+task/cron, empty store), description strengthened, post-restart
+forward routed correctly but 8 calls + tick timeout + proxy 429.
+Timeline verbatim unproven live. Push next. Q5 PARTIAL channel.
+Current-intake proof lane 2026-12-22: evidence+source_text fresh single-message, cap $0.15 spend $0.1494. Measured fixture 87.50/held-out 88.64/fresh 93.18 core, legacy 0, compliance 100% presence. General prompt+engine fixes, rescore fixture 93.75 gate pass dup 0. Tests 261 root+repo engine 241. Push next. Q5 PARTIAL channel.
+
+Run start 2026-12-22 08:32 WIB. Last: current-intake proof lane tests 261 root+repo engine 241, several lanes push-next. Picked: bark as owner fresh store + verify push state; Q5 live PARTIAL channel owner-gated. Cap $0.05 planned $0. Timeouts: 0.
+Run 08:32 WIB done: mockup needs line distinct actionable deals (9, node-verified), hero matches, invoice clear label precise, mockup tests 3/3 root+repo, pushed ed3dfd5 read back. Engine untouched (parallel accuracy/routing lanes). Spend $0/$0.05. Timeouts: 0.
+Next resume: engine digest/review Needs-you distinct-deal lead (demo categories sum 11 over 5 deals + 1 question); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Run start 2026-12-22 08:39 WIB. Last: mockup needs distinct deals pushed ed3dfd5. Picked: engine digest/review Needs-you distinct-deal lead (next-resume). Cap $0.05 planned $0. Timeouts: 0.
+Run 08:39 WIB done: digest/review Needs-you leads with distinct deals+questions when categories overlap (demo 11 counts -> "5 deals and 1 question", breakdown in parentheses), plain line kept when no overlap, tests 274/274 root+repo engine 242, six copies identical, pushed f5a3bb2 read back. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces (queue/totals/search lead lines for same inflation); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Routing reliability lane 2026-12-22: AGENTS.md routing block via
+wizard idempotent+backup, confirm verify-after-claim, live 2 fresh
+sessions routing 2/2, timeline/digest verbatim, $0.057/$0.08,
+tests 274 root+repo engine 251. Push next. Q5 PARTIAL channel.

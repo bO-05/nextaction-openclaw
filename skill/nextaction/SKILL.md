@@ -79,7 +79,11 @@ Forward or pasted customer message:
    NEXTACTION_EVENT
    ```
 
-3. Reply with the result's `relay` line verbatim. If it returns
+3. Verify before you claim: run
+   `python3 skills/nextaction/scripts/nextaction.py --store nextaction-store.json confirm --source-msg-id <the id you applied>`
+   and reply with the apply result's `relay` line verbatim only
+   when confirm returns ok. If it does not, nothing is stored:
+   say so plainly and redo intake from the workspace root. If it returns
    `queued_question`, ask that one question and stop. When the owner
    answers, run `answer`, never hand-crafted JSON: `--question <n>
    --yes` confirms held values; `--amount/--due-date/--stage/

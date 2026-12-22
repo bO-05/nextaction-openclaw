@@ -1330,3 +1330,14 @@ Fresh single-message extraction, mistral-small-2603, roster deal context, eviden
   truthful line. Tests 274/274 root and repo, engine 242/242,
   six engine copies identical. Spend $0/$0.05. Q5 PARTIAL channel
   owner-gated (openclaw channels add), never faked.
+
+Routing reliability lane 2026-12-22: wizard writes idempotent
+AGENTS.md routing block (backup once, stale replaced, owner text
+kept, part of live-ready), setup.sh points to wizard, engine
+confirm --source-msg-id verify-after-claim, SKILL intake relays
+stored only on confirm ok. Live rerun fresh store 2 fresh
+sessions 5 turns routing 2/2 (was 0/2), timeline+digest verbatim
+live, 28 calls 367,537/3,091 tokens about $0.057 of $0.08 cap,
+forwards 87-107s bark latency, runtime restart mid-run resumed
+from store. Tests 274/274 root+repo, engine 251. Push next.
+Q5 PARTIAL channel owner-gated.

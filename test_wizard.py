@@ -22,6 +22,7 @@ if args[:2] == ["skills", "install"]:
     print("installed"); raise SystemExit(0)
 if args[:2] == ["skills", "check"]:
     print(json.dumps({"managedSkillsDir": os.environ["FAKE_SKILLS"],
+                      "workspaceDir": os.environ["FAKE_WORKSPACE"],
                       "eligible": ["nextaction"],
                       "modelVisible": ["nextaction"]}))
     raise SystemExit(0)
@@ -58,7 +59,10 @@ def run_wizard(mode, extra=()):
             "import runpy, sys\n"
             f"sys.argv[0] = {str(ROOT / 'skill/nextaction/scripts/nextaction.py')!r}\n"
             f"runpy.run_path({str(ROOT / 'skill/nextaction/scripts/nextaction.py')!r}, run_name='__main__')\n")
-        env = dict(os.environ, FAKE_MODE=mode, FAKE_SKILLS=str(skills))
+        workspace = td / "workspace"; workspace.mkdir()
+        (workspace / "AGENTS.md").write_text("# Owner rules\nBe kind.\n")
+        env = dict(os.environ, FAKE_MODE=mode, FAKE_SKILLS=str(skills),
+                   FAKE_WORKSPACE=str(workspace))
         p = subprocess.run(
             [sys.executable, str(ROOT / "wizard.py"), "--json",
              "--openclaw", str(fake),
@@ -132,6 +136,52 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("--timeout must be at least 1", p.stderr)
 
+
+class RoutingLineTests(unittest.TestCase):
+    def test_idempotent_with_backup_and_owner_text_kept(self):
+        sys.path.insert(0, str(ROOT))
+        import wizard
+        with tempfile.TemporaryDirectory() as td:
+            agents = Path(td) / "AGENTS.md"
+            agents.write_text("# Owner rules\nBe kind.\n")
+            ok, _ = wizard.install_routing_line(td)
+            self.assertTrue(ok)
+            first = agents.read_text()
+            self.assertIn("Be kind.", first)
+            self.assertIn("never\ngeneric task", first)
+            self.assertIn("confirm", first)
+            backup = Path(td) / "AGENTS.md.nextaction-backup"
+            self.assertEqual(backup.read_text(),
+                             "# Owner rules\nBe kind.\n")
+            ok, detail = wizard.install_routing_line(td)
+            self.assertTrue(ok)
+            self.assertIn("already current", detail)
+            self.assertEqual(agents.read_text(), first)
+            self.assertEqual(first.count(wizard.ROUTING_BEGIN), 1)
+
+    def test_stale_block_replaced_not_duplicated(self):
+        sys.path.insert(0, str(ROOT))
+        import wizard
+        with tempfile.TemporaryDirectory() as td:
+            agents = Path(td) / "AGENTS.md"
+            agents.write_text("head\n" + wizard.ROUTING_BEGIN +
+                              "\nold routing\n" + wizard.ROUTING_END +
+                              "\ntail\n")
+            ok, _ = wizard.install_routing_line(td)
+            self.assertTrue(ok)
+            text = agents.read_text()
+            self.assertEqual(text.count(wizard.ROUTING_BEGIN), 1)
+            self.assertNotIn("old routing", text)
+            self.assertIn("head", text); self.assertIn("tail", text)
+
+    def test_creates_agents_md_when_missing(self):
+        sys.path.insert(0, str(ROOT))
+        import wizard
+        with tempfile.TemporaryDirectory() as td:
+            ok, _ = wizard.install_routing_line(td)
+            self.assertTrue(ok)
+            self.assertIn("NextAction routing",
+                          (Path(td) / "AGENTS.md").read_text())
 
 if __name__ == "__main__":
     unittest.main()
