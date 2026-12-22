@@ -1,0 +1,111 @@
+{
+ "expected_deals": 10,
+ "events": 46,
+ "entity_accuracy": 1.0,
+ "stage_accuracy": 0.9,
+ "next_action_accuracy": 0.8,
+ "date_accuracy": 0.7,
+ "amount_accuracy": 1.0,
+ "core_accuracy": 0.85,
+ "all_field_accuracy": 0.88,
+ "alias_merge_rate": 0.3889,
+ "aliases_merged": "7/18",
+ "duplicate_people": 3,
+ "extra_deals": 3,
+ "queued_questions": 4,
+ "rejected_events": 0,
+ "false_alarms": 7,
+ "claim_gate_pass": false,
+ "sourced_fact_rate": 1.0,
+ "facts": 117,
+ "totals": {
+  "open_pipeline": 127300.0,
+  "weighted_pipeline": 64380.0,
+  "by_stage": {
+   "discovery": {
+    "deals": 5,
+    "amount": 18800.0,
+    "weighted": 1880.0
+   },
+   "qualified": {
+    "deals": 2,
+    "amount": 21500.0,
+    "weighted": 5375.0
+   },
+   "proposal": {
+    "deals": 2,
+    "amount": 32500.0,
+    "weighted": 16250.0
+   },
+   "negotiation": {
+    "deals": 3,
+    "amount": 54500.0,
+    "weighted": 40875.0
+   },
+   "won": {
+    "deals": 1,
+    "amount": 28000.0,
+    "weighted": 28000.0
+   }
+  },
+  "won": 28000.0,
+  "lost": 0.0,
+  "collected": 28000.0,
+  "outstanding": 0.0,
+  "invoiced_outstanding": 0.0,
+  "uninvoiced_won": 0.0,
+  "open_deals": 12,
+  "currency": "USD",
+  "mixed_currencies": false,
+  "coverage": null,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 127300.0,
+    "weighted_pipeline": 64380.0,
+    "won": 28000.0,
+    "lost": 0.0,
+    "collected": 28000.0,
+    "outstanding": 0.0,
+    "invoiced_outstanding": 0.0,
+    "uninvoiced_won": 0.0,
+    "by_stage": {
+     "discovery": {
+      "deals": 5,
+      "amount": 18800.0,
+      "weighted": 1880.0
+     },
+     "qualified": {
+      "deals": 2,
+      "amount": 21500.0,
+      "weighted": 5375.0
+     },
+     "proposal": {
+      "deals": 2,
+      "amount": 32500.0,
+      "weighted": 16250.0
+     },
+     "negotiation": {
+      "deals": 3,
+      "amount": 54500.0,
+      "weighted": 40875.0
+     },
+     "won": {
+      "deals": 1,
+      "amount": 28000.0,
+      "weighted": 28000.0
+     }
+    }
+   }
+  }
+ },
+ "legacy_replay_events": 0,
+ "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
+ "misses": [
+  "U06 Lena Fischer: stage got 'discovery' want 'lost'",
+  "U08 Carlos Mendez: date got None want '2026-12-20'",
+  "U09 Aisha Khan: next_action got 'Prepare a proposal' want 'send proposal document'",
+  "U09 Aisha Khan: date got None want '2027-01-10'",
+  "U10 Derek Wu: next_action got 'Talk contract terms' want 'finalize payment schedule'",
+  "U10 Derek Wu: date got None want '2026-12-21'"
+ ]
+}

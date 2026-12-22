@@ -1,0 +1,110 @@
+{
+ "expected_deals": 10,
+ "events": 46,
+ "entity_accuracy": 1.0,
+ "stage_accuracy": 0.9,
+ "next_action_accuracy": 0.9,
+ "date_accuracy": 0.9,
+ "amount_accuracy": 0.8,
+ "core_accuracy": 0.925,
+ "all_field_accuracy": 0.9,
+ "alias_merge_rate": 0.2778,
+ "aliases_merged": "5/18",
+ "duplicate_people": 2,
+ "extra_deals": 2,
+ "queued_questions": 5,
+ "rejected_events": 1,
+ "false_alarms": 8,
+ "claim_gate_pass": false,
+ "sourced_fact_rate": 1.0,
+ "facts": 109,
+ "totals": {
+  "open_pipeline": 122300.0,
+  "weighted_pipeline": 64480.0,
+  "by_stage": {
+   "discovery": {
+    "deals": 5,
+    "amount": 12300.0,
+    "weighted": 1230.0
+   },
+   "qualified": {
+    "deals": 2,
+    "amount": 21500.0,
+    "weighted": 5375.0
+   },
+   "proposal": {
+    "deals": 2,
+    "amount": 34000.0,
+    "weighted": 17000.0
+   },
+   "negotiation": {
+    "deals": 2,
+    "amount": 54500.0,
+    "weighted": 40875.0
+   },
+   "won": {
+    "deals": 1,
+    "amount": 28000.0,
+    "weighted": 28000.0
+   }
+  },
+  "won": 28000.0,
+  "lost": 0.0,
+  "collected": 28000.0,
+  "outstanding": 0.0,
+  "invoiced_outstanding": 0.0,
+  "uninvoiced_won": 0.0,
+  "open_deals": 11,
+  "currency": "USD",
+  "mixed_currencies": false,
+  "coverage": null,
+  "by_currency": {
+   "USD": {
+    "open_pipeline": 122300.0,
+    "weighted_pipeline": 64480.0,
+    "won": 28000.0,
+    "lost": 0.0,
+    "collected": 28000.0,
+    "outstanding": 0.0,
+    "invoiced_outstanding": 0.0,
+    "uninvoiced_won": 0.0,
+    "by_stage": {
+     "discovery": {
+      "deals": 5,
+      "amount": 12300.0,
+      "weighted": 1230.0
+     },
+     "qualified": {
+      "deals": 2,
+      "amount": 21500.0,
+      "weighted": 5375.0
+     },
+     "proposal": {
+      "deals": 2,
+      "amount": 34000.0,
+      "weighted": 17000.0
+     },
+     "negotiation": {
+      "deals": 2,
+      "amount": 54500.0,
+      "weighted": 40875.0
+     },
+     "won": {
+      "deals": 1,
+      "amount": 28000.0,
+      "weighted": 28000.0
+     }
+    }
+   }
+  }
+ },
+ "legacy_replay_events": 0,
+ "evidence_gate_note": "every amount/won/role claim carried evidence and passed the gate",
+ "misses": [
+  "U01 Maya Chen: next_action got None want 'send discovery questionnaire'",
+  "U01 Maya Chen: date got None want '2026-12-27'",
+  "U03 Jonas Berg: amount got 20000.0 want 18500",
+  "U06 Lena Fischer: stage got 'discovery' want 'lost'",
+  "U06 Lena Fischer: amount got None want 6500"
+ ]
+}

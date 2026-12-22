@@ -1,0 +1,205 @@
+{
+ "mock": true,
+ "currency": "USD",
+ "reference_date": "2026-12-22",
+ "deals": [
+  {
+   "deal_id": "U01",
+   "person": "Maya Chen",
+   "aliases": [
+    "Maya C.",
+    "MC"
+   ],
+   "company": "Bloom & Co Florists",
+   "title": "Florist website refresh",
+   "stage": "discovery",
+   "amount": 4500,
+   "amount_history": [
+    4500
+   ],
+   "next_action": "send discovery questionnaire",
+   "due_date": "2026-12-27",
+   "overdue": false
+  },
+  {
+   "deal_id": "U02",
+   "person": "Maya Patel",
+   "aliases": [
+    "Maya P.",
+    "MP"
+   ],
+   "company": "Patel Dental Studio",
+   "title": "Dental booking system",
+   "stage": "qualified",
+   "amount": 12000,
+   "amount_history": [
+    10000,
+    12000
+   ],
+   "next_action": "book site visit",
+   "due_date": "2026-12-19",
+   "overdue": true
+  },
+  {
+   "deal_id": "U03",
+   "person": "Jonas Berg",
+   "aliases": [
+    "JB",
+    "Jonas B."
+   ],
+   "company": "Berg Outdoor Gear",
+   "title": "Outdoor store e-commerce rebuild",
+   "stage": "proposal",
+   "amount": 18500,
+   "amount_history": [
+    20000,
+    18500
+   ],
+   "next_action": "send revised proposal",
+   "due_date": "2026-12-23",
+   "overdue": false
+  },
+  {
+   "deal_id": "U04",
+   "person": "Sofia Ramirez",
+   "aliases": [
+    "Sofi",
+    "Sofia R."
+   ],
+   "company": "Ramirez Bakery Group",
+   "title": "Bakery ordering platform",
+   "stage": "negotiation",
+   "amount": 32000,
+   "amount_history": [
+    35000,
+    32000
+   ],
+   "next_action": "hold contract terms call",
+   "due_date": "2027-01-05",
+   "overdue": false
+  },
+  {
+   "deal_id": "U05",
+   "person": "Tom Okafor",
+   "aliases": [
+    "Tom O.",
+    "TO"
+   ],
+   "company": "Okafor Logistics",
+   "title": "Fleet tracking dashboard",
+   "stage": "won",
+   "amount": 28000,
+   "amount_history": [
+    30000,
+    28000
+   ],
+   "next_action": "kickoff onboarding",
+   "due_date": "2026-12-29",
+   "overdue": false
+  },
+  {
+   "deal_id": "U06",
+   "person": "Lena Fischer",
+   "aliases": [
+    "Lena F."
+   ],
+   "company": "Fischer Photo Studio",
+   "title": "Photo booking site",
+   "stage": "lost",
+   "amount": 6500,
+   "amount_history": [
+    6500
+   ],
+   "next_action": null,
+   "due_date": null,
+   "overdue": false
+  },
+  {
+   "deal_id": "U07",
+   "person": "Priya Nair",
+   "aliases": [
+    "Pri",
+    "Priya N."
+   ],
+   "company": "Nair Wellness Clinic",
+   "title": "Clinic intake forms",
+   "stage": "discovery",
+   "amount": 7800,
+   "amount_history": [
+    7800
+   ],
+   "next_action": "schedule intro call",
+   "due_date": "2026-12-30",
+   "overdue": false
+  },
+  {
+   "deal_id": "U08",
+   "person": "Carlos Mendez",
+   "aliases": [
+    "Carlos M.",
+    "CM"
+   ],
+   "company": "Mendez Auto Repair",
+   "title": "Auto repair reminders",
+   "stage": "qualified",
+   "amount": 9500,
+   "amount_history": [
+    9000,
+    9500
+   ],
+   "next_action": "confirm decision maker meeting",
+   "due_date": "2026-12-20",
+   "overdue": true
+  },
+  {
+   "deal_id": "U09",
+   "person": "Aisha Khan",
+   "aliases": [
+    "Aisha K."
+   ],
+   "company": "Khan Tutoring Center",
+   "title": "Tutoring enrolment system",
+   "stage": "proposal",
+   "amount": 14000,
+   "amount_history": [
+    14000
+   ],
+   "next_action": "send proposal document",
+   "due_date": "2027-01-10",
+   "overdue": false
+  },
+  {
+   "deal_id": "U10",
+   "person": "Derek Wu",
+   "aliases": [
+    "D Wu",
+    "DW"
+   ],
+   "company": "Wu Print Works",
+   "title": "Print order portal",
+   "stage": "negotiation",
+   "amount": 22500,
+   "amount_history": [
+    25000,
+    22500
+   ],
+   "next_action": "finalize payment schedule",
+   "due_date": "2026-12-21",
+   "overdue": true
+  }
+ ],
+ "totals": {
+  "open": 120800,
+  "won": 28000,
+  "lost": 6500
+ },
+ "note": "SIMULATED unseen fixture invented 2026-12-22 by an independent generator agent given only a schema brief, without reading existing fixtures, the intake prompt, or the engine; a ministral-14b-2512 generation attempt first failed validation (72 messages, missing stage) and a retry timed out, both counted in lane spend. Ground truth hash-sealed in SEAL.md before any extraction. Final owner-summary messages make final state explicit, so this fixture is tidier than real threads; that limit is stated in BENCHMARK.md.",
+ "scoring": {
+  "entity": "person+company match per deal",
+  "stage": "exact stage match",
+  "next_action": "token-overlap match in score.py, threshold 0.5",
+  "date": "exact due_date match, corrections win",
+  "duplicates": "aliases must merge into one person, zero duplicate people",
+  "kill_threshold": "core accuracy under 90 percent means do not claim contender status"
+ }
+}

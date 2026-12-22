@@ -260,3 +260,12 @@ Fresh amt1/amt2 x3 fixtures core+amount 100% gate 6/6 dup 0 q 0
 totals exact, legacy 0. Scored $0.1068 + aborted est $0.030 =
 est $0.137/$0.15 cap. Tests 287 root+repo engine 262 scorer 4/4.
 Push next, read back. Q5 PARTIAL channel owner-gated.
+
+Run start 2026-12-22 09:40 WIB. Claimed: unseen fixture lane (fixture-unseen/ + benchmark/unseen* + repo/BENCHMARK.md + logs; engine/prompt only if general failure). Anti-duplicate: no unseen claim; amount lane done, mockup loop parallel. Cap $0.15 total stated first. Timeouts: 0.
+Run 09:38 WIB done: mockup draft refuses without next step / on lost (was broken approvable draft), mockup tests 6/6 root+repo, node harness verified, pushed 6fa3216 read back. Amount lane pushed 4c855d9 parallel, untouched. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Run start 2026-12-22 09:49 WIB. Parallel unseen-fixture lane claimed 09:40 (benchmark/fixture-unseen, still writing 09:48), so this run claims mockup-only terminal-transition bark (mockup/index.html + test_mockup.py + logs), no engine/prompt/benchmark files. Bark: mockup Advance-to-Won / Mark-lost keeps the pre-close next+due (Nina "Send revised terms" survives winning; Maya "Send proposal" survives losing) while engine clears both on terminal stage. Cap $0.05 planned $0. Timeouts: 0.
+Run 09:49 WIB done: mockup Won/Lost clears pre-close next+due+snooze (engine parity), card blank-Next fixed by payment state, mockup tests 7/7 root+repo, node harness verified. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Unseen fixture lane 2026-12-22 done locally: independent-generator fixture-unseen sealed pre-extraction, before-fix core 85/92.5/75 gate fail, general salvage+person-only fixes, fresh after-fix core+amount 100% x3 totals exact gate fail dup1 chatter person, cost $0.1131/$0.15, tests 294 root engine 267. Push next, read back. Q5 PARTIAL channel.

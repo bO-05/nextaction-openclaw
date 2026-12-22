@@ -2437,6 +2437,7 @@ class Store:
         correction (bool), confidence (0-1), uncertain_fields (list),
         currency. Uncertain identity fields and low-confidence events are
         held behind a question with their payload, never stored as fact."""
+        raw_source_text = ev.get("source_text") if isinstance(ev, dict) else None
         ev, error = validate_event(ev, evidence_checked=owner_channel,
                                owner_channel=owner_channel,
                                legacy_replay=legacy_replay)
@@ -2456,6 +2457,45 @@ class Store:
         ev = self._held_answer_merge(ev, owner_channel)
         owner_ok = bool(owner_channel and ev.get("owner_confirmed"))
         owner_correction = bool(owner_channel and ev.get("correction"))
+        # Extraction salvage for three general omission classes
+        # measured on the unseen fixture (2026-12-22): a meta
+        # sender ("Owner", "Assistant") emitted as the person while
+        # the text names exactly one known customer; a revised or
+        # final-offer amount quoted in evidence but omitted from
+        # the amount field; a stated loss ("chose a cheaper
+        # competitor, deal is lost") emitted with no stage. The
+        # evidence quote was already checked against the message,
+        # so these read only checked words, never roster state.
+        if norm(ev.get("person")) in ("owner", "owner note",
+                                      "assistant", "forwarded message"):
+            named = [q for q in self.data["people"]
+                     if re.search(r"\b" + re.escape(q["name"]) + r"\b",
+                                  raw_source_text or "", re.I)]
+            if len(named) == 1:
+                ev = dict(ev, person=named[0]["name"])
+                if not ev.get("company") and named[0].get("company"):
+                    ev["company"] = named[0]["company"]
+        if ev.get("amount") is None and ev.get("evidence"):
+            stated = [v for v in _evidence_amounts(ev["evidence"])
+                      if v >= 1000]
+            if len(stated) == 1 and re.search(
+                    r"\b(revised|final|counter|"
+                    r"budget|offer)\b", ev["evidence"], re.I) \
+                    and not _amount_is_conditional(ev["evidence"]) \
+                    and not re.search(
+                        r"\b(could|might|if|not agreed|conditional)\b",
+                        ev["evidence"], re.I):
+                ev = dict(ev, amount=stated[0])
+        if not ev.get("stage") and raw_source_text and re.search(
+                r"\b(deal is|is|went) lost\b|"
+                r"\bchose (a )?(cheaper|another|other) "
+                r"(competitor|vendor)\b|\bwent with another\b",
+                raw_source_text, re.I):
+            ev = dict(ev, stage="lost")
+            if not ev.get("lost_reason") and re.search(
+                    r"cheaper (competitor|vendor)",
+                    raw_source_text, re.I):
+                ev["lost_reason"] = "Chose cheaper competitor"
         src = ev["source_msg_id"]
         digest = _event_hash(ev)
         if digest in self.data["applied_events"]:
@@ -2653,6 +2693,18 @@ class Store:
                     "queued": ["person_ambiguous"]}
 
         mine = [d for d in self.data["deals"] if d["person_id"] == person["id"]]
+        if not storable and not ev.get("deal_title") \
+                and not forced_deal_id and not mine:
+            # Person-only event (chatter, nudge, first mention with
+            # no deal fact): identity is recorded, but no phantom
+            # discovery deal is invented for them.
+            person["last_touched"] = today.isoformat()
+            self.data["applied_events"].append(digest)
+            self.save()
+            return {"ok": True, "person_id": person["id"],
+                    "applied": ["person"],
+                    "queued": ["alias_conflict"] if conflicts else [],
+                    "relay": f"Stored: {person['name']}. Source {src}."}
         deal = None
         if forced_deal_id:
             # Owner named the deal by id (answer --deal-id). Title

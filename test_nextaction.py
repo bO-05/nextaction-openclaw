@@ -1242,7 +1242,8 @@ class TestRealUserQA(unittest.TestCase):
 
     def test_export_unset_amount_and_no_empty_table(self):
         s = Store()
-        s.apply_event({"source_msg_id": "m1", "person": "Bob"})
+        s.apply_event({"source_msg_id": "m1", "person": "Bob",
+                       "stage": "discovery"})
         md = s.export_markdown("2026-12-21")
         self.assertIn("amount not set", md)
         self.assertNotIn("USD 0", md)
@@ -4536,7 +4537,76 @@ class TestQueueEarliestObligation(unittest.TestCase):
         self.assertIn("next: send invoice · no due date",
                       s.timeline_markdown("Nina Park"))
 
+class TestUnseenFixtureSalvage20261222(unittest.TestCase):
+    """General omission classes measured on fixture-unseen."""
 
+    def test_meta_sender_remaps_to_named_known_customer(self):
+        s = Store()
+        s.apply_event(ev(source_msg_id="a1", amount=9000,
+                         stage="proposal"), today="2026-12-19")
+        text = "Final Maya Chen, Northwind Bakery, proposal. Next: send quote by 2026-12-27."
+        r = s.apply_event({"source_msg_id": "a2", "person": "Owner",
+                           "next_action": "Send quote",
+                           "due_date": "2026-12-27",
+                           "evidence": "Next: send quote by 2026-12-27",
+                           "source_text": text, "confidence": 0.9},
+                          today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual([q["name"] for q in s.data["people"]],
+                         ["Maya Chen"])
+        self.assertEqual(s.data["deals"][0]["due_date"], "2026-12-27")
+
+    def test_revised_amount_in_evidence_fills_omitted_amount(self):
+        s = Store()
+        s.apply_event(ev(source_msg_id="b1", amount=20000,
+                         stage="proposal"), today="2026-12-19")
+        text = "Proposal stage please. Revised budget is $18,500."
+        s.apply_event({"source_msg_id": "b2", "person": "Maya Chen",
+                       "company": "Northwind Bakery",
+                       "stage": "proposal",
+                       "evidence": "Revised budget is $18,500",
+                       "source_text": text, "confidence": 0.95},
+                      today="2026-12-20")
+        self.assertEqual(s.data["deals"][0]["amount"], 18500)
+
+    def test_conditional_amount_in_evidence_not_filled(self):
+        s = Store()
+        s.apply_event(ev(source_msg_id="c1", amount=14000,
+                         stage="proposal"), today="2026-12-19")
+        text = "If we add weekend classes it could be $17,000, not agreed."
+        s.apply_event({"source_msg_id": "c2", "person": "Maya Chen",
+                       "company": "Northwind Bakery",
+                       "evidence": "could be $17,000, not agreed",
+                       "source_text": text, "confidence": 0.9},
+                      today="2026-12-20")
+        self.assertEqual(s.data["deals"][0]["amount"], 14000)
+
+    def test_stated_loss_fills_omitted_stage(self):
+        s = Store()
+        s.apply_event(ev(source_msg_id="d1", amount=6500),
+                      today="2026-12-19")
+        text = "We chose a cheaper competitor, so the deal is lost."
+        s.apply_event({"source_msg_id": "d2", "person": "Maya Chen",
+                       "company": "Northwind Bakery",
+                       "evidence": "we chose a cheaper competitor",
+                       "source_text": text, "confidence": 0.9},
+                      today="2026-12-20")
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "lost")
+        self.assertEqual(deal["lost_reason"],
+                         "Chose cheaper competitor")
+
+
+    def test_person_only_chatter_creates_no_phantom_deal(self):
+        s = Store()
+        r = s.apply_event({"source_msg_id": "e1", "person": "Sam Ortiz",
+                           "evidence": "Lunch tomorrow",
+                           "source_text": "Lunch tomorrow? Weather looks great.",
+                           "confidence": 0.9}, today="2026-12-20")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual([q["name"] for q in s.data["people"]],
+                         ["Sam Ortiz"])
+        self.assertEqual(s.data["deals"], [])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

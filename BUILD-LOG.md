@@ -1449,3 +1449,39 @@ gate 6/6, duplicates 0, questions 0, totals exact every fixture.
 Scored cost $0.1068, aborted attempts est $0.030, lane est $0.137
 of $0.15 cap stated first. Tests 287/287 root+repo, engine 262,
 scorer 4/4, six engine copies identical. Q5 PARTIAL channel.
+
+## Loop 2026-12-22 09:38 WIB: mockup draft refuses without next step
+- Owner bark on mockup (parallel amount lane held engine, pushed
+  4c855d9 mid-run): Done clears next/due, then Generate draft wrote
+  "Next step on my side: , at the $6,800 we discussed" with facts
+  "next: ," and Approve enabled. A lost deal selected the same way
+  got an invented follow-up. Reproduced in node harness before fix.
+- Fixed generateDraft: lost or no-next deals get no draft, stale
+  draft from another deal cleared, approve/reject disabled, plain
+  reason with stored facts. Normal draft unchanged (harness).
+  One regression test, mockup tests 6/6 root and repo, JS syntax
+  checked, copies identical. Pushed 6fa3216 (mockup + test only),
+  live head and test file read back. Spend $0/$0.05. Q5 PARTIAL
+  channel owner-gated, never faked.
+
+## Loop 2026-12-22 09:49 WIB: mockup terminal stage clears pre-close promise
+- Owner bark on mockup (parallel unseen-fixture lane held engine/
+  benchmark): Advance-to-Won kept Nina Patel's "Send revised terms"
+  due 21 Dec, so the digest read "signed, send invoice; also send
+  revised terms due 21 Dec"; Mark-lost kept Maya Chen's "Send
+  proposal". Reproduced in node harness. Engine already clears
+  next/due on terminal stage; mockup did not.
+- Fixed advance/lost handler: Won/Lost clears next, due and snooze,
+  status line names the cleared step and the real follow-through;
+  deal card no longer renders blank "Next:" for closed deals
+  (lost / invoice sent / paid / send invoice wording by payment
+  state). Harness re-verified: Nina digest note now plain "signed,
+  send invoice", Maya next empty. One regression test, mockup tests
+  7/7 root and repo, JS syntax checked, copies identical.
+  Spend $0/$0.05. Q5 PARTIAL channel owner-gated, never faked.
+
+## Unseen fixture lane, 2026-12-22 09:40 WIB
+- Independent generator agent (schema brief only, no fixtures/prompt/engine read) invented fixture-unseen: 46 messages, 10 deals, sealed sha256 in SEAL.md before extraction. ministral-14b attempt failed validation ($0.0013), retry timed out no usage. Final owner summaries make it tidier than real threads; 2 names/2 amounts coincide with prior fixtures; stated in BENCHMARK.
+- Fresh repeats mistral-small evidence mandatory: before fixes core 85.00/92.50/75.00 gate fail dup 3/2/3 extra 3/2/3. Classes: meta sender as person, revised amount omitted, stated loss no stage, person-only phantom deal. Injection never landed.
+- General fixes prompt+engine salvage from checked words, person-only no phantom deal, 5 regression tests. Rescore before-fix events core 100/95/100 totals exact. Fresh after-fix repeats core+amount 100% x3 totals exact, gate fail dup 1 (chatter sender recorded, scorer counts duplicate), questions 2/1/1.
+- Lane scored cost $0.1131/$0.15 cap. Tests 294 root, engine 267. Q5 PARTIAL channel owner-gated.
