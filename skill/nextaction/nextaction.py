@@ -5728,6 +5728,33 @@ class Store:
                 "excluded_terminal": excluded_terminal,
                 "truncated": truncated}
 
+    def csv_restore_gaps(self):
+        """What this store holds that a CSV export cannot carry back.
+
+        Owner bark 2026-12-22: the demo CSV restored into a fresh
+        store with the same deal totals but silently lost the
+        $50,000 target and the waiting question, while the export
+        surface called CSV a restore file. Deals restore; these do
+        not. Named from live state so the warning only fires when
+        something would actually be lost. The store JSON (backup)
+        remains the full restore."""
+        gaps = []
+        if self.data.get("target"):
+            gaps.append("your sales target")
+        n_q = len(self.data.get("questions", []))
+        if n_q:
+            gaps.append(f"{n_q} waiting question"
+                        + ("s" if n_q != 1 else ""))
+        n_snoozed = sum(1 for d in self.data["deals"]
+                        if d.get("snoozed_until"))
+        if n_snoozed:
+            gaps.append(f"{n_snoozed} snoozed deal"
+                        + ("s" if n_snoozed != 1 else "")
+                        + " (they resurface at once)")
+        if any(person.get("aliases") for person in self.data["people"]):
+            gaps.append("contact aliases")
+        return gaps
+
     def export_csv(self):
         def cell(v):
             s = "" if v is None else str(v)
@@ -6419,9 +6446,15 @@ class Store:
                          f"outstanding "
                          f"{_fmt_money(t['outstanding'], cur)}). "
                          f"Lost: {_fmt_money(t['lost'], cur)}.")
-        lines.append("Markdown is a reading view, not a restore "
-                     "file. The CSV export or the store JSON restores "
-                     "the pipeline.")
+        restore_line = ("Markdown is a reading view, not a restore "
+                        "file. The CSV export restores the deals; "
+                        "the store JSON restores everything.")
+        gaps = self.csv_restore_gaps()
+        if gaps:
+            restore_line += (" A CSV restore would not bring back "
+                             + ", ".join(gaps)
+                             + "; use backup for a full restore.")
+        lines.append(restore_line)
 
         def amount(r):
             return _fmt_money(r["amount"], r["currency"])
@@ -6857,8 +6890,18 @@ def main(argv=None):
                 sys.stdout.write(import_report_markdown(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "export":
-            sys.stdout.write(store.export_csv() if a.format == "csv"
-                             else store.export_markdown(a.today))
+            if a.format == "csv":
+                gaps = store.csv_restore_gaps()
+                if gaps:
+                    # stderr, never stdout: the CSV itself must stay
+                    # a clean spreadsheet/restore file.
+                    print("Note: this CSV restores the deals, but not "
+                          + ", ".join(gaps)
+                          + ". Use backup (store JSON) for a full "
+                            "restore.", file=sys.stderr)
+                sys.stdout.write(store.export_csv())
+            else:
+                sys.stdout.write(store.export_markdown(a.today))
         elif a.cmd == "restore":
             if a.confirm != "RESTORE":
                 print(_json_dumps({"ok": False, "error":

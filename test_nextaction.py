@@ -647,6 +647,39 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertIn("never touched on record",
                       self.s.digest_markdown("2026-12-21"))
 
+    def test_csv_export_names_what_restore_would_lose(self):
+        # Owner bark 2026-12-22: demo CSV restored deal totals into a
+        # fresh store but silently lost the target and the waiting
+        # question. Export must name live losses; clean store, no nag.
+        s = self.s
+        s.apply_event(ev(amount=4500, stage="proposal",
+                         next_action="Send revised quote",
+                         due_date="2026-12-19"), today="2026-12-20")
+        self.assertEqual(s.csv_restore_gaps(), [])
+        self.assertNotIn("would not bring back",
+                         s.export_markdown("2026-12-20"))
+        s.set_target(amount=50000, by="2027-01-31", today="2026-12-20")
+        s.data["questions"].append(
+            {"question": "Which Sam?", "source_msg_id": "mQ",
+             "event": {"source_msg_id": "mQ", "person": "Sam"}})
+        s.snooze(s.data["deals"][0]["id"], until="2026-12-27",
+                 today="2026-12-20")
+        s.data["people"][0]["aliases"] = ["Maya C."]
+        gaps = s.csv_restore_gaps()
+        self.assertEqual(len(gaps), 4, gaps)
+        md = s.export_markdown("2026-12-20")
+        for phrase in ("your sales target", "1 waiting question",
+                       "1 snoozed deal", "contact aliases",
+                       "use backup for a full restore"):
+            self.assertIn(phrase, md)
+        # The CSV itself stays a clean restore file for the deals.
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "nextaction-export.csv")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(fresh.totals()["open_pipeline"], 4500)
+        self.assertIsNone(fresh.data.get("target"))
+        self.assertEqual(fresh.data["questions"], [])
+
     def test_search_partial_alias_company_and_miss(self):
         s = self.s
         s.apply_event(ev(amount=4500, stage="proposal", aliases=["May"],

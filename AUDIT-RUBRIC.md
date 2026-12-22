@@ -486,3 +486,10 @@ won deal invoiced or paid beside Tom's overdue invoice chase, and
 "Nothing is overdue" beside snoozed overdue deals; both all-clears
 now suppressed, engine parity. Q7 trust strengthened, grades
 unchanged. Mockup tests 10/10 root+repo. Spend $0.
+
+Fixed 14:38 loop run 2026-12-22: CSV restore silently lost the
+sales target and waiting question (snoozes/aliases uncarried too)
+while export/README called CSV a restore file; export now names
+live losses (markdown line, CSV stderr), clean stores get no nag.
+Q7 trust / safety backup strengthened, grades unchanged.
+Tests 305/305 root+repo, engine 275. Spend $0.

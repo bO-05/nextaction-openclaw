@@ -1672,3 +1672,19 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   Node harness verified seed and snoozed states. Mockup tests
   10/10 root and repo. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 14:38 WIB: CSV export names what a restore would lose
+- Owner bark on fresh demo store: CSV export imported into a fresh
+  store restored all 6 deals and totals, but silently lost the
+  $50,000 sales target and the waiting Sam question, while the
+  markdown export and README called CSV a restore file. Snoozes
+  and contact aliases are likewise uncarried by the format.
+  Reproduced before fix (fresh digest: no target line, no question).
+- Fixed: csv_restore_gaps() names live losses (target, waiting
+  questions, snoozed deals, aliases) only when present; markdown
+  export states them, CSV export warns on stderr so the CSV stays
+  a clean spreadsheet, README lists the full not-brought-back set.
+  Regression test covers clean store (no nag), all four gaps, and
+  the deal round trip. Tests 305/305 root and repo discovery,
+  engine 275/275, copies identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

@@ -332,3 +332,8 @@ Pushed ea36c67429a671f23a5bb88f5ff5322020d3941d, live head read back. Spend $0/$
 Run start 2026-12-22 14:18 WIB. Parallel 14:06 lane claimed engine files (<30m, done/pushed ea36c67), so this run claims mockup-only snoozed clear-line bark (mockup/index.html + test_mockup.py + copies + logs), no engine files. Bark: snoozing an overdue deal leaves digest clear line claiming nothing overdue beside the Snoozed row; engine suppresses clear claims while anything snoozed. Cap $0.05 planned $0. Timeouts: 0.
 Run 14:18 WIB done locally: mockup clear line no longer contradicts invoice-chase/Snoozed rows, mockup tests 10/10 root+repo, node harness verified seed+snoozed. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed 47440ff4759b217a9c57a74088038850cf98c260, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 14:38 WIB. Last: mockup clear line pushed 47440ff, live head verified list_commits, tests 303. Claimed: CSV restore silent-loss bark (nextaction.py + test_nextaction.py + copies + repo/README.md + BUILD-LOG/AUDIT/LOOP). Bark reproduced: demo CSV imported into fresh store loses $50,000 target and waiting Sam question (also snooze/aliases by format) while export/README call CSV a restore file. Anti-duplicate: 14:06 engine-id and 14:18 mockup lanes done/pushed, different gap. Cap $0.05 planned $0. Timeouts: 0.
+Run 14:38 WIB done locally: CSV export names restore losses (target/questions/snoozed/aliases) in markdown + CSV stderr, README corrected, tests 305/305 root+repo engine 275, copies identical. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
