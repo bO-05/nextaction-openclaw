@@ -628,3 +628,8 @@ unchanged. Deposit-as-paid money lie closed by engine gate
 refused; balance-paid-in-full still collects), balance chase lands
 on won deal with stage omitted. Tests 333/333 root+repo, spend $0.
 Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+2026-12-22 19:36 WIB: Q10/Q7 strengthened, grades unchanged.
+Lost-deal revival holds the whole returning update behind the
+reopen question; yes lands amount/next/due with evidence, was
+silent loss of all three. Tests 334/334 root+repo, spend $0.
+Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.

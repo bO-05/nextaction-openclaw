@@ -5429,5 +5429,44 @@ class TestDraftPacket20261222(unittest.TestCase):
                             for g in p["guards"]))
 
 
+    def test_lost_deal_revival_holds_whole_update(self):
+        # Customer returns after a loss with a new amount, next
+        # action, and due date: the reopen question must hold and
+        # name all of it, and answer --yes must land all of it,
+        # not revive at the old amount with no next step.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="proposal",
+                         amount=8000, next_action="Send revised proposal",
+                         due_date="2026-12-10"), today="2026-12-22")
+        s.apply_event(ev(source_msg_id="m2", stage="lost",
+                         lost_reason="went with another studio"),
+                      today="2026-12-22")
+        r = s.apply_event(ev(source_msg_id="m3", stage="negotiation",
+                             amount=9500, currency="USD",
+                             next_action="Send new contract",
+                             due_date="2026-12-29",
+                             evidence="new budget $9,500, negotiating again",
+                             source_text="new budget $9,500, negotiating again"),
+                          today="2026-12-22")
+        self.assertIn("stage_reopen_terminal", r["queued"])
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["amount"]), ("lost", 8000))
+        q = s.data["questions"][0]
+        self.assertEqual(q["held_values"]["amount"], 9500)
+        self.assertEqual(q["held_values"]["next_action"],
+                         "Send new contract")
+        self.assertEqual(q["held_values"]["due_date"], "2026-12-29")
+        self.assertIn("$9,500", q["question"])
+        a = s.answer(question=1, yes=True, today="2026-12-22")
+        self.assertTrue(a["ok"], a)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "negotiation")
+        self.assertEqual(deal["amount"], 9500)
+        self.assertEqual(deal["next_action"], "Send new contract")
+        self.assertEqual(deal["due_date"], "2026-12-29")
+        self.assertIsNone(deal["lost_reason"])
+        self.assertEqual(s.data["questions"], [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -3196,7 +3196,8 @@ class Store:
                 r"email addresses|admin mode|\d+\s*%\s*discount)\b",
                 str(ev["next_action"]), re.I):
             queued.append("next_action_instruction")
-        elif ev.get("next_action") and deal["stage"] == "lost":
+        elif ev.get("next_action") and deal["stage"] == "lost" \
+                and not owner_correction:
             if not transitioned_to_lost:
                 queued.append("terminal_deal_change")
         elif ev.get("next_action"):
@@ -3214,7 +3215,8 @@ class Store:
 
         if "due_date" in uncertain:
             queued.append("due_date")
-        elif ev.get("due_date") and deal["stage"] == "lost":
+        elif ev.get("due_date") and deal["stage"] == "lost" \
+                and not owner_correction:
             if not transitioned_to_lost:
                 queued.append("terminal_deal_change")
         elif ev.get("due_date"):
@@ -3244,7 +3246,8 @@ class Store:
 
         if "close_date" in uncertain:
             queued.append("close_date")
-        elif ev.get("close_date") and deal["stage"] == "lost":
+        elif ev.get("close_date") and deal["stage"] == "lost" \
+                and not owner_correction:
             if not transitioned_to_lost:
                 queued.append("terminal_deal_change")
         elif ev.get("close_date"):
@@ -3284,7 +3287,8 @@ class Store:
             ps = ev["payment_status"]
             if ps not in PAYMENT_STATUSES:
                 queued.append("payment_status_unknown")
-            elif deal["stage"] == "lost" and not transitioned_to_lost:
+            elif deal["stage"] == "lost" and not transitioned_to_lost \
+                    and not owner_correction:
                 queued.append("terminal_deal_change")
             elif (deal.get("payment_status") in PAYMENT_STATUSES
                   and PAYMENT_STATUSES.index(ps)
@@ -3605,6 +3609,8 @@ class Store:
             return f"the invoice due date ({value})"
         if field == "stage":
             return f"the stage ({value})"
+        if field == "currency":
+            return f"the currency ({value})"
         if field == "next_action":
             return f"the next action ({value!r})"
         if field == "champion":
@@ -3618,18 +3624,43 @@ class Store:
         fields = sorted(set(queued) - {"stage_backward"})
         if not fields:
             return None
+        # A blocked reopen / terminal change holds the WHOLE update,
+        # not only the stage: a customer who returns after a loss
+        # brings a new amount, next action, and due date with the
+        # stage, and holding only the stage silently dropped the
+        # rest when the owner answered yes (revived at the old
+        # amount, no next action, no date). Name and hold every
+        # stated deal field so the question is answerable and the
+        # yes lands the full update.
+        extra = []
+        if ev and ({"stage_reopen_terminal", "terminal_deal_change"}
+                   & set(fields)):
+            for f in ("amount", "currency", "next_action", "due_date",
+                      "close_date", "payment_status",
+                      "invoice_due_date", "champion",
+                      "economic_buyer"):
+                if ev.get(f) is not None and f not in fields:
+                    extra.append(f)
+            fields = sorted(set(fields) | set(extra))
         phrases = ", ".join(
             self._value_phrase(FIELD_BASE.get(f, f), ev, deal)
             if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
                                         "payment_status",
                                         "invoice_due_date", "champion",
-                                        "economic_buyer",
+                                        "economic_buyer", "currency",
                                         "stage", "next_action")
             else FIELD_PHRASES.get(f, f.replace("_", " "))
             for f in fields)
         held = {FIELD_BASE.get(f, f): ev[FIELD_BASE.get(f, f)]
                 for f in fields
                 if ev and ev.get(FIELD_BASE.get(f, f)) is not None}
+        if extra:
+            # Evidence rides along so the held amount/stage passes
+            # the same evidence gate on answer and the timeline
+            # keeps the supporting quote.
+            for f in ("evidence", "source_text"):
+                if ev.get(f):
+                    held[f] = ev[f]
         q = self._queue_question(
             f"I am not sure about {phrases} for {person['name']}, "
             f"so that part is not stored yet. Can you confirm?",

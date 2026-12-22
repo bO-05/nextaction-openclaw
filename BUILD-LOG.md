@@ -2090,3 +2090,27 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   engine copies identical. Spend $0/$0.05. Q10/Q7 strengthened,
   grades unchanged; remaining lowest Q2/Q3/Q10/Q13, WhatsApp and
   in-channel draft-approve-send still unproven live.
+
+## 2026-12-22 19:36 WIB lost-deal revival journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: proposal -> lost -> customer returns with
+  new amount/next action/due date -> answer -> digest, fresh store.
+- Bark reproduced: the reopen question held only the stage, so
+  answering yes revived the deal at the old $8,000 with no next
+  action and no due date; the stated $9,500, contract step, and
+  29 Dec date were silently dropped, not held anywhere.
+- Fix: a blocked reopen or terminal change now holds and names
+  the whole stated update (amount, currency, next action, due
+  and close dates, payment, invoice date, champion, economic
+  buyer) plus its evidence, so the question is answerable and
+  yes lands all of it; an owner-confirmed held update also lands
+  its next action/dates/payment on a lost deal instead of
+  re-queueing forever. Stale forwards still queue, nothing
+  stores without the owner.
+- Dogfooded fresh store: question named $9,500, USD, 29 Dec,
+  contract step, negotiation; yes landed all four, digest Start
+  here is the contract step due 29 Dec, timeline keeps the quote.
+  Tests 334/334 root+repo (engine 294), six copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.
