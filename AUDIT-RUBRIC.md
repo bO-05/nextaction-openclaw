@@ -734,3 +734,10 @@ renewal framing; --new-deal refused on held lost stage, so
 collected totals cannot keep refunded money beside a phantom lost
 deal. Tests 363/363 root, spend $0. Lowest Q2/Q3/Q10/Q13 PARTIAL,
 WhatsApp unproven.
+2026-12-23 02:52 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Add-on
+forward raising a won+paid $6,000 deal to $9,000 no longer
+reads $9,000 collected on a generic yes: the question names
+the consequence, and new deal opens only the $3,000 unpaid
+difference as a won, uninvoiced add-on. Tests 367/367 root,
+spend $0.

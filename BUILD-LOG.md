@@ -2464,3 +2464,23 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   repo engine 320, six engine copies identical. Spend $0/$0.05.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 02:52 WIB paid upsell add-on question (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey. Bark reproduced via fresh CLI store:
+  won+paid $6,000 deal, add-on forward raising total to $9,000
+  queued a generic confirm question; answering yes read $9,000
+  collected though the extra $3,000 was never paid, and new deal
+  was refused, so the add-on had no truthful path.
+- Fix: amount change on a won+paid deal now names the collected
+  consequence (yes only if the whole new total was paid; a drop
+  names refund/price correction), and new deal on an increase
+  opens only the unpaid difference as its own won, not-yet-
+  invoiced add-on deal. SKILL mapping and --new-deal help updated.
+- Dogfooded exact path in fresh CLI store: new deal lands Website
+  $6,000 paid + Website add-on $3,000 uninvoiced, totals won
+  $9,000 collected $6,000 outstanding $3,000, one undo restores
+  question. Tests 367/367 root, six engine copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

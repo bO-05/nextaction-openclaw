@@ -4075,10 +4075,54 @@ class Store:
                     f"if this is a renewal or repeat order: a new "
                     f"deal opens separately and the {deal['stage']} "
                     f"record stays whole.")
+        paid_note = ""
+        if ("terminal_deal_change" in fields and deal
+                and deal.get("stage") == "won"
+                and deal.get("payment_status") == "paid"
+                and ev and ev.get("amount") is not None
+                and deal.get("amount") is not None
+                and ev.get("payment_status") is None
+                and (ev.get("stage") in (None, "won"))
+                and float(ev["amount"]) != float(deal["amount"])):
+            # Amount change on a paid deal silently rewrites
+            # collected money: an upsell forward ($6,000 paid,
+            # add-on to $9,000) answered yes read $9,000
+            # collected though the extra was never paid. Name
+            # the consequence; an increase also offers new deal,
+            # which opens only the unpaid difference as its own
+            # won, not-yet-invoiced add-on deal.
+            cur = _fmt_money(deal["amount"], deal.get("currency"))
+            new_amt = _fmt_money(ev["amount"],
+                                 ev.get("currency")
+                                 or deal.get("currency"))
+            if float(ev["amount"]) > float(deal["amount"]):
+                fields = sorted(set(fields)
+                                | {"paid_amount_increase"})
+                delta = _fmt_money(
+                    float(ev["amount"]) - float(deal["amount"]),
+                    ev.get("currency") or deal.get("currency"))
+                paid_note = (
+                    f" The {deal.get('title') or 'existing'} deal "
+                    f"is already won and paid ({cur} collected). "
+                    f"Confirming {new_amt} on that same deal "
+                    f"would read {new_amt} collected, so reply "
+                    f"yes only if the whole {new_amt} has been "
+                    f"paid. If the extra {delta} is an add-on "
+                    f"still owed, reply new deal: it opens as "
+                    f"its own won deal for {delta}, not invoiced "
+                    f"yet, and the {cur} collected stays true.")
+            else:
+                paid_note = (
+                    f" The {deal.get('title') or 'existing'} deal "
+                    f"is already won and paid ({cur} collected). "
+                    f"Confirming {new_amt} on that same deal "
+                    f"would drop collected to {new_amt}, so reply "
+                    f"yes only if that is a refund or a price "
+                    f"correction.")
         q = self._queue_question(
             f"I am not sure about {phrases} for {person['name']}, "
             f"so that part is not stored yet.{stale_note}"
-            f"{reopen_note} "
+            f"{reopen_note}{paid_note} "
             + ("Which is it?" if "Reply reopen" in reopen_note
                else "Can you confirm?"
                if not reopen_note else ""),
@@ -4849,6 +4893,44 @@ class Store:
                         f"{held_stage} deal. Answer --yes to apply "
                         f"it to the same deal, or --dismiss to "
                         f"store nothing. Nothing was changed"}
+            if "paid_amount_increase" in fields:
+                # Upsell on a paid deal: new deal opens only the
+                # unpaid difference, never the new total, so the
+                # collected money on the paid record stays true
+                # and the add-on is owed, not collected.
+                deal, err = self._deal_or_error(q.get("deal_id"))
+                if err:
+                    return err
+                held = q.get("held_values") or {}
+                delta = float(held["amount"]) - float(
+                    deal["amount"])
+                if delta <= 0:
+                    return {"ok": False, "error":
+                            "the held amount no longer exceeds "
+                            "the paid amount, so there is no "
+                            "add-on difference to open; answer "
+                            "--yes or --dismiss. Nothing was "
+                            "changed"}
+                merged = {"amount": delta, "stage": "won",
+                          "payment_status": "uninvoiced",
+                          "deal_title": (
+                              (deal.get("title") or "Deal")
+                              + " add-on")}
+                merged.update(overrides)
+                person = self.person(q["person_id"]) \
+                    if q.get("person_id") else None
+                result = self._answer_held(
+                    q, person, merged, yes, today,
+                    q.get("person_id"), new_person, deal_id,
+                    force_q_deal=False, forced_new_deal=True)
+                if result.get("ok"):
+                    result["note"] = (
+                        "add-on opened as its own won deal for "
+                        "the unpaid difference, not invoiced yet; "
+                        "the paid record and its collected money "
+                        "stay whole, and one undo reverses the "
+                        "whole answer")
+                return result
             if "stage_reopen_terminal" not in fields:
                 return {"ok": False, "error":
                         "this question does not ask reopen or "
@@ -8054,9 +8136,10 @@ def main(argv=None):
     an.add_argument("--new-person", action="store_true",
                     help="it is a different person, store as a new contact")
     an.add_argument("--new-deal", action="store_true",
-                    help="reopen question only: this is a renewal "
-                         "or repeat order, open a separate deal "
-                         "for the same contact and keep the "
+                    help="reopen or paid-amount-increase "
+                         "question: renewal, repeat order, or "
+                         "add-on still owed; open a separate "
+                         "deal for the same contact and keep the "
                          "closed record whole")
     an.add_argument("--today", default=None)
     tg = sub.add_parser("target", help="set or show the sales target the open pipeline must cover")

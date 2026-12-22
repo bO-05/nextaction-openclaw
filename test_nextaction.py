@@ -6144,6 +6144,64 @@ class TestRefundReversal20261223(unittest.TestCase):
         self.assertEqual(s.totals()["collected"], 6000)
 
 
+class TestPaidUpsellQuestion(unittest.TestCase):
+    """Pro bark: won+paid $6,000, add-on forward raises the total
+    to $9,000. The generic confirm question hid that yes reads
+    $9,000 collected though the extra $3,000 was never paid, and
+    new deal was refused, so the add-on had no truthful path."""
+
+    def _upsell_question(self, amount=9000):
+        s = Store()
+        s.apply_event(ev(amount=6000, stage="won",
+                         payment_status="paid"), today="2026-12-20")
+        text = f"Add-on signed, brings it to ${amount}"
+        r = s.apply_event(
+            ev(source_msg_id="u2", stage="won", amount=amount,
+               evidence=text, source_text=text), today="2026-12-23")
+        return s, r
+
+    def test_question_names_collected_consequence(self):
+        s, r = self._upsell_question()
+        q = r["queued_question"]
+        self.assertIn("already won and paid ($6,000 collected)", q)
+        self.assertIn("reply yes only if the whole $9,000", q)
+        self.assertIn("extra $3,000 is an add-on still owed", q)
+        self.assertEqual(s.totals()["collected"], 6000)
+
+    def test_new_deal_opens_only_unpaid_difference(self):
+        s, _ = self._upsell_question()
+        a = s.answer(1, new_deal=True, today="2026-12-23")
+        self.assertTrue(a["ok"], a)
+        deals = {(d["title"], d["amount"], d["payment_status"])
+                 for d in s.data["deals"]}
+        self.assertEqual(deals, {("Website redesign", 6000.0,
+                                  "paid"),
+                                 ("Website redesign add-on", 3000.0,
+                                  "uninvoiced")})
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"]), (9000, 6000, 3000))
+        # One undo restores the question and the single deal.
+        s.undo()
+        self.assertEqual(len(s.data["deals"]), 1)
+        self.assertEqual(len(s.data["questions"]), 1)
+
+    def test_yes_means_whole_amount_paid(self):
+        s, _ = self._upsell_question()
+        a = s.answer(1, yes=True, today="2026-12-23")
+        self.assertTrue(a["ok"], a)
+        self.assertEqual(s.totals()["collected"], 9000)
+
+    def test_paid_amount_drop_names_refund_consequence(self):
+        s, r = self._upsell_question(amount=4500)
+        q = r["queued_question"]
+        self.assertIn("would drop collected to $4,500", q)
+        self.assertIn("refund or a price correction", q)
+        a = s.answer(1, new_deal=True, today="2026-12-23")
+        self.assertFalse(a["ok"], a)
+        self.assertEqual(s.totals()["collected"], 6000)
+
+
 if __name__ == "__main__":
 
     unittest.main(verbosity=2)
