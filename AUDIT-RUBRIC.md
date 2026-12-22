@@ -378,3 +378,9 @@ sub-48px targets, mobile phone/totals/CTA above fold. Mockup
 regression tests 3/3 root and repo. U1-U8 stay PASS with stronger
 evidence; Q13 five-second scan strengthened, still PARTIAL until
 a stranger/judge test. Spend $0.
+
+Fixed 06:38 loop run 2026-12-22: pipeline coverage vs target, last
+pro-queue item. Owner `target` command, coverage raw and weighted
+over still-to-win in totals/digest/JSON, other currencies excluded,
+no target no claim, undo both ways. Tests 231/231 root+repo
+(engine 217). Q5 PARTIAL channel owner-gated.

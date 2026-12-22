@@ -3621,3 +3621,68 @@ class TestWonStaleContractNextDropped(unittest.TestCase):
         self.assertEqual(deal["stage"], "won")
         self.assertIsNone(deal["next_action"])
         self.assertIsNone(deal["due_date"])
+
+
+class TestPipelineCoverageTarget(unittest.TestCase):
+    def _store(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Ana Ruiz",
+                       "amount": 90000, "stage": "proposal",
+                       "next_action": "send proposal",
+                       "due_date": "2026-12-28"}, today="2026-12-22")
+        s.apply_event({"source_msg_id": "m2", "person": "Sam Lee",
+                       "amount": 10000, "stage": "won",
+                       "payment_status": "paid",
+                       "evidence": "signed and paid $10,000 in full",
+                       "source_text": "signed and paid $10,000 in full"},
+                      today="2026-12-22")
+        return s
+
+    def test_no_target_no_coverage_claim(self):
+        s = self._store()
+        self.assertIsNone(s.coverage("2026-12-22"))
+        self.assertNotIn("Target:", s.totals_markdown())
+        self.assertIn("No target set",
+                      s.set_target(today="2026-12-22")["note"])
+
+    def test_coverage_math_and_digest_line(self):
+        s = self._store()
+        r = s.set_target(amount=40000, by="2027-01-31",
+                         today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        c = r["coverage"]
+        # remaining 30k, open 90k proposal = 3x raw, 1.5x weighted
+        self.assertEqual((c["remaining"], c["coverage"],
+                          c["weighted_coverage"],
+                          c["attainment_pct"], c["collected"]),
+                         (30000.0, 3.0, 1.5, 25.0, 10000.0))
+        self.assertIn("covers it 3x", s.totals_markdown())
+        self.assertIn("Target: $40,000 by 31 Jan",
+                      s.digest_markdown("2026-12-22"))
+        self.assertEqual(s.totals()["coverage"]["coverage"], 3.0)
+
+    def test_other_currency_never_counts_and_undo_clear(self):
+        s = self._store()
+        s.apply_event({"source_msg_id": "m3", "person": "Budi",
+                       "amount": 900000000, "currency": "IDR",
+                       "stage": "negotiation",
+                       "next_action": "call",
+                       "due_date": "2026-12-28"}, today="2026-12-22")
+        s.set_target(amount=40000, today="2026-12-22")
+        self.assertEqual(s.coverage("2026-12-22")["coverage"], 3.0)
+        self.assertFalse(s.set_target(amount=-5)["ok"])
+        self.assertTrue(s.set_target(clear=True,
+                                     today="2026-12-22")["ok"])
+        self.assertIsNone(s.coverage("2026-12-22"))
+        s.undo()
+        self.assertIsNotNone(s.coverage("2026-12-22"))
+
+    def test_target_reached_and_past_date_said_plainly(self):
+        s = self._store()
+        s.set_target(amount=10000, by="2026-12-01",
+                     today="2026-12-22")
+        self.assertIn("Target reached", s._coverage_line("2026-12-22"))
+        s.set_target(amount=40000, by="2026-12-01",
+                     today="2026-12-22")
+        self.assertIn("target date passed 21d ago",
+                      s._coverage_line("2026-12-22"))

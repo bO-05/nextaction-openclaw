@@ -901,6 +901,26 @@ def _validate_store(data):
             raise _store_error("a waiting question is broken")
     if any(not isinstance(x, str) for x in data["applied_events"]):
         raise _store_error("the applied-events list is broken")
+    target = data.get("target")
+    if target is not None:
+        if not isinstance(target, dict):
+            raise _store_error("the sales target is broken")
+        amt = target.get("amount")
+        if isinstance(amt, bool) or not isinstance(amt, (int, float)) \
+                or not math.isfinite(amt) or amt <= 0:
+            raise _store_error("the sales target amount is broken")
+        cur = target.get("currency", "USD")
+        if not isinstance(cur, str) or not re.fullmatch(r"[A-Z]{3}", cur):
+            raise _store_error("the sales target currency is broken")
+        target["currency"] = cur
+        for key in ("by", "set_on"):
+            if target.get(key) is not None:
+                try:
+                    parse_date(target[key])
+                except (ValueError, TypeError):
+                    raise _store_error(
+                        f"the sales target {key} date is broken")
+            target.setdefault(key, None)
     return data
 
 
@@ -3766,6 +3786,131 @@ class Store:
             grouped.setdefault(d["person_id"], []).append(d)
         return grouped
 
+    def coverage(self, today=None):
+        """Pipeline coverage against the owner's own target, the
+        number a pro checks before trusting a forecast: open
+        pipeline in the target currency over what is still to win
+        (target minus signed won). Weighted coverage uses stage
+        odds. Other currencies never count toward it. No target
+        set returns None; nothing is invented."""
+        target = self.data.get("target")
+        if not target:
+            return None
+        cur = target.get("currency", "USD")
+        open_amt = weighted = won = collected = 0.0
+        for d in self.data["deals"]:
+            if d.get("currency", "USD") != cur:
+                continue
+            amt = d["amount"] or 0.0
+            if d["stage"] in OPEN_STAGES:
+                open_amt += amt
+                weighted += amt * STAGE_PROBABILITY[d["stage"]]
+            elif d["stage"] == "won":
+                won += amt
+                if d.get("payment_status") == "paid":
+                    collected += amt
+        remaining = max(target["amount"] - won, 0.0)
+        today_d = parse_date(today) if today else date.today()
+        by = target.get("by")
+        return {"target": target["amount"], "currency": cur,
+                "by": by, "set_on": target.get("set_on"),
+                "won": won, "collected": collected,
+                "remaining": remaining,
+                "open_pipeline": open_amt,
+                "weighted_pipeline": weighted,
+                "coverage": (round(open_amt / remaining, 2)
+                             if remaining else None),
+                "weighted_coverage": (round(weighted / remaining, 2)
+                                      if remaining else None),
+                "attainment_pct": round(
+                    won * 100 / target["amount"], 1),
+                "days_left": ((parse_date(by) - today_d).days
+                              if by else None)}
+
+    def _coverage_line(self, today=None):
+        c = self.coverage(today)
+        if not c:
+            return None
+        cur = c["currency"]
+        head = (f"Target: {_fmt_money(c['target'], cur)}"
+                + (f" by {_fmt_date(c['by'])}" if c["by"] else "")
+                + f". Won {_fmt_money(c['won'], cur)} "
+                  f"({c['attainment_pct']:g}%, collected "
+                  f"{_fmt_money(c['collected'], cur)}).")
+        if not c["remaining"]:
+            return head + " Target reached on signed deals."
+        line = (head + f" Still to win: "
+                f"{_fmt_money(c['remaining'], cur)}. Open pipeline "
+                f"covers it {c['coverage']:g}x, weighted by stage "
+                f"odds {c['weighted_coverage']:g}x")
+        if c["days_left"] is not None and c["days_left"] < 0:
+            line += (f". The target date passed "
+                     f"{-c['days_left']}d ago; set a new one or "
+                     f"clear it")
+        elif c["coverage"] < 3:
+            line += (". Under the usual 3x cover, so one slip "
+                     "puts the target out of reach")
+        return line + "."
+
+    def set_target(self, amount=None, currency=None, by=None,
+                   clear=False, today=None):
+        """Owner sets or clears the sales target coverage is read
+        against. One undo reverses. Bare call just reports."""
+        return self._locked(lambda: self._set_target(
+            amount, currency, by, clear, today))
+
+    def _set_target(self, amount, currency, by, clear, today):
+        today_d = parse_date(today) if today else date.today()
+        if clear:
+            if not self.data.get("target"):
+                return {"ok": False, "error":
+                        "no target is set, so there is nothing to "
+                        "clear; nothing was changed"}
+            self._snapshot("clear sales target", today_d)
+            self.data["target"] = None
+            self.save()
+            return {"ok": True, "target": None,
+                    "note": "Target cleared. Coverage lines stop "
+                            "until you set a new one."}
+        if amount is None:
+            c = self.coverage(today_d)
+            if not c:
+                return {"ok": True, "target": None,
+                        "note": "No target set. Set one with "
+                                "target --amount 50000 --by "
+                                "2027-01-31 and the digest will "
+                                "show whether the open pipeline "
+                                "covers what is still to win."}
+            return {"ok": True, "coverage": c,
+                    "note": self._coverage_line(today_d)}
+        if isinstance(amount, bool) or not isinstance(
+                amount, (int, float)) or not math.isfinite(amount) \
+                or amount <= 0:
+            return {"ok": False, "error":
+                    "the target amount must be a number above "
+                    "zero, like 50000; nothing was changed"}
+        cur = (currency or "USD").strip().upper()
+        if not re.fullmatch(r"[A-Z]{3}", cur):
+            return {"ok": False, "error":
+                    "the target currency must be a three-letter "
+                    "code like USD or IDR; nothing was changed"}
+        by_iso = None
+        if by:
+            try:
+                by_iso = parse_date(by).isoformat()
+            except (ValueError, TypeError):
+                return {"ok": False, "error":
+                        "the target date did not read as a date; "
+                        "use YYYY-MM-DD, like 2027-01-31. Nothing "
+                        "was changed"}
+        self._snapshot("set sales target", today_d)
+        self.data["target"] = {"amount": float(amount),
+                               "currency": cur, "by": by_iso,
+                               "set_on": today_d.isoformat()}
+        self.save()
+        return {"ok": True, "coverage": self.coverage(today_d),
+                "note": self._coverage_line(today_d)}
+
     def totals(self):
         """Per-currency totals. The top-level open_pipeline/won/lost
         fields are only numbers when every deal shares one
@@ -3824,18 +3969,23 @@ class Store:
                     "uninvoiced_won": bucket["uninvoiced_won"],
                     "open_deals": open_deals, "currency": cur,
                     "mixed_currencies": False,
+                    "coverage": self.coverage(),
                     "by_currency": by_currency}
         return {"open_pipeline": None, "weighted_pipeline": None,
                 "by_stage": {}, "won": None, "lost": None,
                 "collected": None, "outstanding": None,
                 "invoiced_outstanding": None, "uninvoiced_won": None,
                 "open_deals": open_deals, "currency": None,
-                "mixed_currencies": True, "by_currency": by_currency}
+                "mixed_currencies": True,
+                "coverage": self.coverage(),
+                "by_currency": by_currency}
 
     def totals_markdown(self):
         if not self.data["deals"]:
+            line = self._coverage_line()
             return ("No deals yet. Forward a customer chat with a "
-                    "promise in it, and the totals will start here.\n")
+                    "promise in it, and the totals will start here.\n"
+                    + (line + "\n" if line else ""))
         t = self.totals()
         if len(t["by_currency"]) > 1:
             lines = [f"Open ({cur}): "
@@ -3851,6 +4001,9 @@ class Store:
                 for cur, b in sorted(t["by_currency"].items()))
             lines.append(f"Open deals: {t['open_deals']}. "
                          + _stage_odds_note())
+            cov = self._coverage_line()
+            if cov:
+                lines.append(cov)
             return "\n".join(lines) + "\n"
         cur = next(iter(t["by_currency"]), "USD")
         sym = "$" if cur == "USD" else cur + " "
@@ -3863,7 +4016,9 @@ class Store:
                 f"Lost: {sym}{t['lost']:,.0f}.\n"
                 f"Weighted pipeline: {sym}"
                 f"{t['weighted_pipeline']:,.0f}. "
-                + _stage_odds_note() + "\n")
+                + _stage_odds_note() + "\n"
+                + ((self._coverage_line() + "\n")
+                   if self._coverage_line() else ""))
 
     def queue(self, today):
         """Ranked follow-ups: overdue first (most days, then amount),
@@ -5648,6 +5803,15 @@ def main(argv=None):
     an.add_argument("--new-person", action="store_true",
                     help="it is a different person, store as a new contact")
     an.add_argument("--today", default=None)
+    tg = sub.add_parser("target", help="set or show the sales target the open pipeline must cover")
+    tg.add_argument("--amount", default=None,
+                    help="target amount, digits only, like 50000")
+    tg.add_argument("--currency", default=None,
+                    help="three-letter code, default USD")
+    tg.add_argument("--by", default=None, help="target date, YYYY-MM-DD")
+    tg.add_argument("--clear", action="store_true",
+                    help="remove the target")
+    tg.add_argument("--today", default=None)
     tl = sub.add_parser("timeline", help="per-person history from sourced facts")
     tl.add_argument("query", nargs="+")
     tl.add_argument("--format", choices=["md", "json"], default="md")
@@ -5812,6 +5976,23 @@ def main(argv=None):
                 economic_buyer=a.economic_buyer, stage=a.stage,
                 next_action=a.next_action, today=a.today,
                 person_id=a.person_id, new_person=a.new_person)
+            print(json.dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "target":
+            amount = None
+            if a.amount is not None:
+                try:
+                    amount = float(str(a.amount).replace(",", ""))
+                except ValueError:
+                    print(json.dumps({"ok": False, "error":
+                        "the target amount did not read as a "
+                        "number; use digits only, like 50000. "
+                        "Nothing was changed"}))
+                    return 2
+            result = store.set_target(amount=amount,
+                                      currency=a.currency,
+                                      by=a.by, clear=a.clear,
+                                      today=a.today)
             print(json.dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":
