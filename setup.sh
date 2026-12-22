@@ -61,11 +61,15 @@ fi
 echo "1. python3 found: $(python3 --version 2>&1). Engine needs nothing else."
 
 ENGINE="skill/nextaction/scripts/nextaction.py"
+# Honest end verdict depends on this: never tell the owner to
+# forward a message when no chat path exists yet.
+LIVE_STATE="not-ready"
 if [ "$SKIP_OPENCLAW" = "1" ]; then
   echo "2. Skipping OpenClaw skill install (--skip-openclaw)."
 elif command -v openclaw >/dev/null 2>&1; then
   echo "2. Installing the skill into OpenClaw..."
   if openclaw skills install ./skill/nextaction; then
+    LIVE_STATE="skill-installed"
     echo "   Skill installed. Keep the Gateway alive as a service:"
     echo "     openclaw gateway install   (once; restart: openclaw gateway restart)"
   else
@@ -82,8 +86,20 @@ else
 fi
 
 echo "3. Store file: $STORE"
+# Verify quietly: a noob needs one plain line, not the raw JSON
+# counts wall. A failed verify still prints its error and stops.
+verify_store() {
+  if ! VERIFY_OUT="$(python3 "$ENGINE" --store "$STORE" verify 2>&1)"; then
+    echo "$VERIFY_OUT"
+    echo "   Store check failed; nothing was changed. Fix the file"
+    echo "   above or rerun with --store <another-path>."
+    exit 1
+  fi
+}
+STORE_EXISTED=0
 if [ -f "$STORE" ]; then
-  python3 "$ENGINE" --store "$STORE" verify
+  STORE_EXISTED=1
+  verify_store
   echo "   Existing store verified, left untouched."
 else
   # First apply-free creation: import an empty-but-valid header set
@@ -98,12 +114,16 @@ store = {"people": [], "deals": [], "questions": [], "seq": 0,
 with open(sys.argv[1], "w") as f:
     json.dump(store, f, indent=1)
 PYEOF
-  python3 "$ENGINE" --store "$STORE" verify
+  verify_store
   echo "   Empty store created and verified."
 fi
 
 echo
-echo "First digest (empty until your first forwarded message):"
+if [ "$STORE_EXISTED" = "1" ]; then
+  echo "Digest from your existing store:"
+else
+  echo "First digest (empty until your first forwarded message):"
+fi
 python3 "$ENGINE" --store "$STORE" digest
 
 TZ_NAME="$(python3 -c 'import time; print(time.tzname[0])' 2>/dev/null || echo UTC)"
@@ -126,6 +146,22 @@ echo "routing block into your OpenClaw workspace AGENTS.md (idempotent,"
 echo "with a backup), so fresh sessions read the skill instead of"
 echo "generic task or memory tools."
 echo
-echo "Done. Forward a message about a deal to your OpenClaw chat and ask"
-echo "for the queue. Backup any time with:"
+echo "Your data: this store starts empty and stays on this machine."
+echo "Sample people live only in the demo file and the labelled mockup."
+echo "Telegram: create your own bot with @BotFather (/newbot), then"
+echo "  openclaw channels add --channel telegram"
+echo "and approve your own pairing. No shared NextAction bot or account."
+echo
+if [ "$LIVE_STATE" = "skill-installed" ]; then
+  echo "Engine ready and skill installed. Run python3 wizard.py to"
+  echo "check Gateway, model, channel, and cron before forwarding"
+  echo "your first message; it names any owner step left."
+else
+  echo "Engine store ready; live chat is not ready yet, so there is"
+  echo "nowhere to forward a message to. Install OpenClaw, configure"
+  echo "Gateway, model provider, and channel, then rerun:"
+  echo "  bash setup.sh"
+  echo "  python3 wizard.py"
+fi
+echo "Backup any time with:"
 echo "  python3 $ENGINE --store $STORE backup"

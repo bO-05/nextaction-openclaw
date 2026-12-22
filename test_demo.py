@@ -2,6 +2,8 @@
 import io
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -29,7 +31,7 @@ class DemoTest(unittest.TestCase):
                        "Sam Lee", "Recently lost", "Chose a cheaper",
                        "demo.py --reset", "demo.py --remove",
                        "Target: $50,000", "Gap to the usual 3x",
-                       "--period quarter"):
+                       "target --amount 50000 --by 2027-01-30"):
             self.assertIn(needle, out)
         with open(self.store) as f:
             self.assertTrue(json.load(f)["nextaction_demo"])
@@ -72,6 +74,22 @@ class DemoTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Sample pipeline built", out)
 
+    def test_printed_reset_remove_name_the_custom_store(self):
+        # Bark 2026-12-22: with --store my-sample.json the printed
+        # Remove line omitted --store, so following it verbatim
+        # said "No sample store to remove" and left the sample
+        # behind (or would delete the default sample instead).
+        code, out = run(["--store", self.store,
+                         "--today", "2026-12-21"])
+        self.assertEqual(code, 0)
+        for verb in ("--reset", "--remove"):
+            line = next(l for l in out.splitlines() if verb in l
+                        and ("Start over" in l or "Remove it" in l))
+            self.assertIn(f"--store {self.store}", line)
+        code, out = run(["--store", self.store,
+                         "--today", "2026-12-21"])
+        self.assertIn(f"--reset --store {self.store}", out)
+
     def test_bad_date_plain_error(self):
         code, out = run(["--store", self.store, "--today", "21/12/2026"])
         self.assertEqual(code, 2)
@@ -95,6 +113,39 @@ class DemoTest(unittest.TestCase):
             demo.build(real, datetime.date(2026, 12, 22))
         self.assertTrue(os.path.exists(real))
 
+
+    def test_setup_skip_openclaw_honest_verdict_no_json_wall(self):
+        # First-run bark 2026-12-22: setup.sh printed the raw verify
+        # JSON, then "Done. Forward a message..." even with no
+        # OpenClaw installed, telling a noob to do the impossible.
+        here = os.path.dirname(os.path.abspath(__file__))
+        work = tempfile.mkdtemp()
+        shutil.copy(os.path.join(here, "setup.sh"),
+                    os.path.join(work, "setup.sh"))
+        engine_dir = os.path.join(work, "skill", "nextaction",
+                                  "scripts")
+        os.makedirs(engine_dir)
+        shutil.copy(os.path.join(here, "skill", "nextaction",
+                                 "scripts", "nextaction.py"),
+                    os.path.join(engine_dir, "nextaction.py"))
+        proc = subprocess.run(
+            ["bash", "setup.sh", "--skip-openclaw"], cwd=work,
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn('"ok": true', proc.stdout)
+        self.assertNotIn("Done. Forward", proc.stdout)
+        self.assertIn("live chat is not ready", proc.stdout)
+        self.assertIn("Empty store created and verified",
+                      proc.stdout)
+        # Second run: existing store, digest header must not claim
+        # the pipeline is empty until a first forward.
+        proc = subprocess.run(
+            ["bash", "setup.sh", "--skip-openclaw"], cwd=work,
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Existing store verified", proc.stdout)
+        self.assertNotIn("empty until your first forwarded",
+                         proc.stdout)
 
 if __name__ == "__main__":
     unittest.main()

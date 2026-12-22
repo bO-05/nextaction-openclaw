@@ -1989,3 +1989,27 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   2,491 bytes. Regression test added. Tests 327/327 root+repo,
   copies identical. Spend $0/$0.05. Q8/Q10 strengthened, grades
   unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL.
+
+## 2026-12-22 18:31 WIB fresh-clone first-run journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane first-run: fresh copy of repo/, README commands verbatim,
+  no OpenClaw on PATH. Demo 0.75s, setup 0.49s, wizard 0.62s honest.
+- Barks reproduced: (1) README apply example stored nothing, the
+  amount had no evidence/source_text, so the first engine command a
+  judge copy-pastes failed the evidence gate; digest/search examples
+  carried placeholders. (2) setup.sh printed the raw verify JSON
+  wall, then "Done. Forward a message..." with no OpenClaw installed.
+  (3) Demo copy-paste target line used --period quarter, silently
+  moving the sample deadline 31 Jan to 31 Dec and the pace $7,700 to
+  $34,222 a week. (4) README engine test count stale at 286.
+- Fix: README example carries evidence+source_text and runs as
+  written (stored Maya $4,500, digest/search verified), count 288;
+  setup.sh verifies quietly (failure still prints and stops),
+  existing-store digest header no longer claims empty, final verdict
+  splits skill-installed from live-chat-not-ready with exact rerun
+  steps; demo target line uses --by the sample deadline date.
+- Regression test: setup --skip-openclaw honest verdict, no JSON
+  wall, second run existing-store header. Tests 328/328 root+repo,
+  copies identical. Spend $0/$0.05. Q2/Q3 strengthened, grades
+  unchanged PARTIAL; remaining lowest Q2/Q3/Q10/Q13, WhatsApp and
+  draft-approve-send in channel unproven.

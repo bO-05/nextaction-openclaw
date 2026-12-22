@@ -599,3 +599,10 @@ pro scale (500-deal digest 64KB to 1.9KB, 3,000-deal queue 2MB to
 2.5KB, counts and totals still exact, JSON complete). Concurrent
 applies 30/30 stored. Tests 327/327 root+repo. Q8/Q10 strengthened
 unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL.
+
+Fixed 2026-12-22 18:31 run: fresh-clone first-run journey verbatim
+README. Apply example now carries evidence+source_text and stores
+(was refused by the evidence gate), setup.sh no longer prints raw
+verify JSON or "Done. Forward" without OpenClaw, demo target
+copy-paste keeps the 31 Jan deadline. Tests 328/328 root+repo.
+Q2/Q3 strengthened, grades unchanged PARTIAL; lowest Q2/Q3/Q10/Q13.

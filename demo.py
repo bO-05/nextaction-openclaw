@@ -177,9 +177,11 @@ def main(argv=None):
 
     if exists and not args.reset:
         store = Store(args.store)
+        hint = "python3 demo.py --reset"
+        if args.store != DEFAULT_STORE:
+            hint += f" --store {shlex.quote(args.store)}"
         print("Sample pipeline already here. Showing it as you "
-              "left it. Rebuild fresh any time with: "
-              "python3 demo.py --reset")
+              f"left it. Rebuild fresh any time with: {hint}")
     else:
         store = build(args.store, today)
         print("Sample pipeline built. Invented people, invented "
@@ -201,12 +203,21 @@ def main(argv=None):
           "search --format md -- 'maya'")
     print(f"  python3 {q_engine} --store {q_store} "
           "timeline -- 'Maya Chen'")
+    # The sample target ends 40 days out; the copy-paste line must
+    # keep that date. --period quarter would silently move the
+    # deadline to quarter-end and multiply the weekly pace.
+    target_by = (today + datetime.timedelta(days=40)).isoformat()
     print(f"  python3 {q_engine} --store {q_store} "
-          "target --amount 50000 --period quarter")
+          f"target --amount 50000 --by {target_by}")
     print(f"  python3 {q_engine} --store {q_store} undo")
     q_demo = " ".join(shlex.quote(x) for x in demo_cmd)
-    print(f"Start over:  {q_demo} --reset")
-    print(f"Remove it:   {q_demo} --remove")
+    # Reset/remove must name the same store the sample lives in:
+    # without --store they would rebuild or delete the default
+    # sample and leave a custom-named one behind, untouched.
+    store_arg = ("" if args.store == DEFAULT_STORE
+                 else f" --store {q_store}")
+    print(f"Start over:  {q_demo} --reset{store_arg}")
+    print(f"Remove it:   {q_demo} --remove{store_arg}")
     print(f"Real use:    {shlex.quote(setup_cmd)}  "
           "(then forward messages in "
           "your OpenClaw chat)")
