@@ -225,3 +225,7 @@ Routing reliability lane 2026-12-22: AGENTS.md routing block via
 wizard idempotent+backup, confirm verify-after-claim, live 2 fresh
 sessions routing 2/2, timeline/digest verbatim, $0.057/$0.08,
 tests 274 root+repo engine 251. Push next. Q5 PARTIAL channel.
+
+Run start 2026-12-22 08:48 WIB. Last: Needs-you distinct pushed f5a3bb2, routing lane push-next (tests 274 root engine 251). Claimed: bark queue/totals/search lead lines for count inflation / robot wording (next-resume). Files: nextaction.py + test_nextaction.py + copies + BUILD-LOG/AUDIT/LOOP if fix lands. Cap $0.05 planned $0. Timeouts: 0.
+Run 08:48 WIB done locally: queue earliest-obligation ranking (Sam chase #2, kickoff annotated), digest/review/export agree, tests 276/276 root+repo engine 253, six copies identical. Live head before push af4b11a (routing landed). Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces (search/totals lead, mockup queue parity); Q5 live PARTIAL channel owner-gated (openclaw channels add).

@@ -1341,3 +1341,21 @@ live, 28 calls 367,537/3,091 tokens about $0.057 of $0.08 cap,
 forwards 87-107s bark latency, runtime restart mid-run resumed
 from store. Tests 274/274 root+repo, engine 251. Push next.
 Q5 PARTIAL channel owner-gated.
+
+## Loop 2026-12-22 08:48 WIB: queue ranks earliest obligation
+- Owner bark on demo: digest Start here said chase Sam Lee's
+  overdue invoice (due 20 Dec), but the follow-up queue listed
+  only his future kickoff (23 Dec) at #3, and review hid the
+  invoice chase behind the due-soon listing. One row per deal
+  keyed on due_date alone made the earlier money obligation
+  invisible on the ranked surface.
+- Fixed queue(): one row per deal ranked by its earliest dated
+  obligation (next action vs invoice chase), the other rides as
+  also_next_action/also_due_date and prints in queue, digest
+  invoice line, and export. Digest buckets exclude
+  invoice-primary rows so the customer's late payment never
+  counts as overdue-on-you money; review now shows the invoice
+  chase section. Won uninvoiced with a dated kickoff annotates
+  send invoice. Two regression tests. Tests 276/276 root and
+  repo, engine 253/253, six engine copies identical. Spend
+  $0/$0.05. Q5 PARTIAL channel owner-gated, never faked.

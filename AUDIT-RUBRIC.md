@@ -397,3 +397,11 @@ nobody is past their date while the owner is overdue ("no
 customer is past their date"), and "1 invoices overdue" reads
 "1 invoice overdue". Q7 trust / accuracy strengthened. Tests
 258 root discovery, engine 238. Q5 PARTIAL channel owner-gated.
+
+Fixed 08:48 loop run 2026-12-22: follow-up queue ranked a won
+deal by its future kickoff and hid its overdue invoice chase,
+contradicting digest Start here; review hid the chase too.
+Queue now ranks each deal by earliest dated obligation with the
+other annotated, digest overdue-on-you money excludes invoice
+rows. Q8 daily usefulness / Q13 five-second scan strengthened.
+Tests 276 root+repo, engine 253. Q5 PARTIAL channel owner-gated.

@@ -4572,17 +4572,37 @@ class Store:
             if d["stage"] == "won" and not d.get("next_action") \
                     and d.get("payment_status") == "paid":
                 continue
-            due = parse_date(d["due_date"] or invoice_due)
+            # One row per deal, ranked by its earliest dated
+            # obligation: an overdue invoice must not hide behind a
+            # future kickoff (or the reverse). The other obligation
+            # rides on the row as also_*, never a second row, so
+            # digest/export still partition deals once.
+            obligations = []
+            if d["due_date"]:
+                obligations.append((d["due_date"], d["next_action"] or (
+                    "send invoice" if d["stage"] == "won"
+                    and d.get("payment_status") not in ("paid", "invoiced")
+                    else None), "next_action"))
+            if invoice_due:
+                obligations.append((invoice_due, "chase payment",
+                                    "invoice"))
+            obligations.sort(key=lambda o: o[0])
+            primary_due, primary_action, obligation = obligations[0]
+            also = obligations[1] if len(obligations) > 1 else None
+            if also is None and d["stage"] == "won" \
+                    and d.get("payment_status") not in ("paid", "invoiced") \
+                    and primary_action != "send invoice":
+                also = (None, "send invoice", "invoice")
+            due = parse_date(primary_due)
             rows.append({"deal_id": d["id"], "person": people[d["person_id"]]["name"],
                          "company": people[d["person_id"]].get("company"),
                          "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                          "currency": d.get("currency", "USD"),
-                         "next_action": d["next_action"] or (
-                             "chase payment" if invoice_due else
-                             "send invoice" if d["stage"] == "won"
-                             and d.get("payment_status") != "paid"
-                             else None),
-                         "due_date": d["due_date"] or invoice_due,
+                         "next_action": primary_action,
+                         "obligation": obligation,
+                         "also_next_action": also[1] if also else None,
+                         "also_due_date": also[0] if also else None,
+                         "due_date": primary_due,
                          "close_date": d.get("close_date"),
                "payment_status": d.get("payment_status"),
                "invoice_due_date": d.get("invoice_due_date"),
@@ -4590,8 +4610,8 @@ class Store:
                          "invoice_due_date": d.get("invoice_due_date"),
                          "lost_reason": d.get("lost_reason"),
                          "snoozed_until": d.get("snoozed_until"),
-                         "waiting_on_them": _waiting_on_them(
-                             d.get("next_action")),
+                         "waiting_on_them": obligation == "next_action"
+                         and _waiting_on_them(d.get("next_action")),
                          "weighted_amount": (
                              (d["amount"] or 0.0)
                              * STAGE_PROBABILITY[d["stage"]]
@@ -4717,14 +4737,19 @@ class Store:
             raise ValueError("stale_days must be an integer >= 0")
         today = parse_date(today)
         rows = self.queue(today)
-        overdue_all = [r for r in rows if r["days_overdue"] > 0]
+        # Invoice-primary rows are covered by the invoice lens
+        # below; counting them as overdue-on-you would bill the
+        # customer's late payment to the owner.
+        dated_rows = [r for r in rows
+                      if r.get("obligation") != "invoice"]
+        overdue_all = [r for r in dated_rows if r["days_overdue"] > 0]
         overdue = [r for r in overdue_all if not r["waiting_on_them"]]
         waiting_overdue = [r for r in overdue_all
                            if r["waiting_on_them"]]
-        due_today = [r for r in rows if r["days_overdue"] == 0]
+        due_today = [r for r in dated_rows if r["days_overdue"] == 0]
         # Due within the next week: a deal due tomorrow must be visible
         # in the morning view, not hidden behind "nothing needs you".
-        due_soon = [r for r in rows if -7 <= r["days_overdue"] < 0]
+        due_soon = [r for r in dated_rows if -7 <= r["days_overdue"] < 0]
         deals_by_id = {d["id"]: d for d in self.data["deals"]}
         for r in due_soon:
             deal = deals_by_id[r["deal_id"]]
@@ -4737,7 +4762,9 @@ class Store:
         # calling the due-soon section clear while it sits in stale
         # reads as a lie in the morning digest.
         listed = {r["deal_id"] for r in
-                  overdue + waiting_overdue + due_today + due_soon}
+                  overdue + waiting_overdue + due_today + due_soon
+                  + [r for r in rows
+                     if r.get("obligation") == "invoice"]}
         snoozed = [self._deal_row(d, today) for d in self.data["deals"]
                    if d["stage"] != "lost" and d.get("snoozed_until")
                    and parse_date(d["snoozed_until"]) > today]
@@ -5186,7 +5213,11 @@ class Store:
                 lines.append(f"  {money(r)} · {r['stage'].title()}"
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
-                                r["title"] != "Untitled deal" else ""))
+                                r["title"] != "Untitled deal" else "")
+                             + (f" · also: {esc(r['next_action'])}"
+                                + (f" due {short_date(r['due_date'])}"
+                                   if r.get("due_date") else "")
+                                if r.get("next_action") else ""))
         invoice_section(
             "Invoices overdue, chase payment",
             d.get("overdue_invoices", []),
@@ -5251,7 +5282,11 @@ class Store:
                          + self._risk_bits(r)
                          + (f" · {esc(r['title'])}"
                             if r.get("title") and
-                            r["title"] != "Untitled deal" else ""))
+                            r["title"] != "Untitled deal" else "")
+                         + (f" · also: {esc(r['also_next_action'])}"
+                            + (f" due {_fmt_date(r['also_due_date'])}"
+                               if r.get("also_due_date") else "")
+                            if r.get("also_next_action") else ""))
         unsched = self.unscheduled(today)
         if unsched:
             # Names alone give the owner nothing to act on; show the
@@ -6212,11 +6247,16 @@ class Store:
                     flag += f" · champion {r['champion']}"
                 if r.get("economic_buyer"):
                     flag += f" · signs: {r['economic_buyer']}"
-                if r.get("payment_status"):
+                if r.get("payment_status") \
+                        and r.get("obligation") != "invoice":
                     flag += f" · {r['payment_status']}"
                     if r.get("invoice_due_date"):
                         flag += (" invoice due "
                                  + _fmt_date(r["invoice_due_date"]))
+                if r.get("also_next_action"):
+                    flag += (f" · also {r['also_next_action']}"
+                             + (f" due {_fmt_date(r['also_due_date'])}"
+                                if r.get("also_due_date") else ""))
                 out.append(
                     f"| {esc(r['person'])} | {esc(r['company'])} | "
                     + (f"{esc(_real_title(r['title']) or '')} | "

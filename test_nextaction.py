@@ -4356,5 +4356,54 @@ class TestConfirmSourceVerifyAfterClaim(unittest.TestCase):
             self.assertFalse(c["ok"])
             self.assertIn("workspace root", c["error"])
 
+class TestQueueEarliestObligation(unittest.TestCase):
+    def test_overdue_invoice_ranks_ahead_of_future_kickoff(self):
+        # Demo bark 2026-12-22: digest Start here said chase Sam's
+        # overdue invoice, queue listed only his future kickoff.
+        s = Store()
+        s.apply_event({"source_msg_id": "q1", "person": "Sam Lee",
+                       "amount": 6000, "stage": "won",
+                       "next_action": "Kickoff call",
+                       "due_date": "2026-12-23",
+                       "payment_status": "invoiced",
+                       "invoice_due_date": "2026-12-20"},
+                      today="2026-12-19")
+        q = s.queue("2026-12-22")
+        self.assertEqual(len(q), 1)  # one row per deal, no double count
+        self.assertEqual((q[0]["next_action"], q[0]["due_date"],
+                          q[0]["days_overdue"], q[0]["obligation"]),
+                         ("chase payment", "2026-12-20", 2, "invoice"))
+        self.assertEqual((q[0]["also_next_action"],
+                          q[0]["also_due_date"]),
+                         ("Kickoff call", "2026-12-23"))
+        self.assertIn("also: Kickoff call due 23 Dec",
+                      s.queue_markdown("2026-12-22"))
+        d = s.digest("2026-12-22")
+        # Customer's late payment is not overdue-on-you money, and
+        # the kickoff still reads on the invoice line.
+        self.assertEqual(d["overdue"], [])
+        self.assertEqual(len(d["overdue_invoices"]), 1)
+        self.assertIn("also: Kickoff call due 23 Dec",
+                      s.digest_markdown("2026-12-22"))
+        self.assertIn("also Kickoff call due 23 Dec",
+                      s.export_markdown("2026-12-22"))
+
+    def test_earlier_kickoff_keeps_invoice_as_also(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "q2", "person": "Sam Lee",
+                       "amount": 6000, "stage": "won",
+                       "next_action": "Kickoff call",
+                       "due_date": "2026-12-23",
+                       "payment_status": "invoiced",
+                       "invoice_due_date": "2026-12-30"},
+                      today="2026-12-19")
+        q = s.queue("2026-12-22")
+        self.assertEqual((q[0]["next_action"], q[0]["obligation"],
+                          q[0]["also_next_action"],
+                          q[0]["also_due_date"]),
+                         ("Kickoff call", "next_action",
+                          "chase payment", "2026-12-30"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
