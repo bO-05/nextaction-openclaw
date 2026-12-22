@@ -1629,3 +1629,17 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   test_review_overdue_invoice_not_claimed_clear at both dates.
   Tests 303/303 root and repo, six engine copies identical.
   Spend $0/$0.05. Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 11:38 WIB: search days_overdue tracks earliest obligation
+- Owner bark on fresh demo store: search Sam Lee JSON said
+  days_overdue -1 (kickoff due tomorrow) while queue/digest said
+  his invoice was 2d overdue. _deal_row computed days_overdue
+  from due_date alone; an invoice-only deal dropped the field
+  entirely. Reproduced before fix.
+- Fixed: days_overdue computes from the earliest dated
+  obligation, the same date queue ranks by. Regression
+  assertions on search/timeline plus invoice-only deal in
+  test_search_and_timeline_lead_with_earliest_obligation.
+  Tests 303/303 root discovery, engine 274/274 root+repo, six
+  engine copies identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

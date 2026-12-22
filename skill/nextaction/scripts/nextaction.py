@@ -4903,15 +4903,19 @@ class Store:
                    if d["amount"] is not None else None),
                "last_touched": d.get("last_touched"),
                **self._age_fields(d, today)}
-        if today is not None and d["due_date"]:
-            row["days_overdue"] = (today - parse_date(d["due_date"])).days
+        obs = self._obligations(d)
+        # days_overdue tracks the earliest dated obligation, the
+        # same date queue ranks by: computing it from due_date alone
+        # read -1 (kickoff tomorrow) beside an invoice 2d overdue,
+        # and dropped the field entirely for an invoice-only deal.
+        if today is not None and obs and obs[0][0]:
+            row["days_overdue"] = (today - parse_date(obs[0][0])).days
         if today is not None and d.get("close_date"):
             row["days_to_close"] = (parse_date(d["close_date"])
                                     - today).days
         if today is not None:
             lt = d.get("last_touched")
             row["days_since_touch"] = (today - parse_date(lt)).days if lt else None
-        obs = self._obligations(d)
         row["obligation"] = obs[0][2] if obs else None
         row["earliest_next_action"] = obs[0][1] if obs else None
         row["earliest_due_date"] = obs[0][0] if obs else None

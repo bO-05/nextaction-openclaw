@@ -4615,6 +4615,23 @@ class TestQueueEarliestObligation(unittest.TestCase):
             self.assertIn("next: chase payment · invoice due 20 Dec"
                           " · also Kickoff call due 23 Dec", md)
             self.assertNotIn("next: Kickoff call", md)
+        # 11:38 bark: search JSON days_overdue read -1 (kickoff
+        # tomorrow) beside that invoice 2d overdue, because it was
+        # computed from due_date alone. It tracks the earliest
+        # obligation, same as queue, on search and timeline.
+        deal = s.search("Sam Lee", today="2026-12-22")[0]["deals"][0]
+        self.assertEqual(deal["days_overdue"], 2)
+        tdeal = s.timeline("Sam Lee", today="2026-12-22")["deals"][0]
+        self.assertEqual(tdeal["days_overdue"], 2)
+        # Invoice-only deal (no due_date) carries the field too.
+        s2 = Store()
+        s2.apply_event({"source_msg_id": "q3b", "person": "Sam Lee",
+                        "amount": 6000, "stage": "won",
+                        "payment_status": "invoiced",
+                        "invoice_due_date": "2026-12-20"},
+                       today="2026-12-19")
+        deal2 = s2.search("Sam Lee", today="2026-12-22")[0]["deals"][0]
+        self.assertEqual(deal2["days_overdue"], 2)
 
     def test_won_uninvoiced_undated_search_says_send_invoice(self):
         s = Store()

@@ -463,3 +463,14 @@ date inside digest/review/totals, so a past target still quoted a
 weekly pace; today now threads through every totals surface and
 totals/verify accept --today. Q7 trust strengthened, grades
 unchanged. Tests 303/303 root+repo. Spend $0.
+
+Fixed 11:28 loop run 2026-12-22: review clear line no longer
+claims every won deal invoiced or paid beside an overdue invoice
+chase. Q7 trust strengthened, grades unchanged. Tests 303/303
+root+repo, pushed d2e6030.
+
+Fixed 11:38 loop run 2026-12-22: search/timeline JSON
+days_overdue read -1 beside an invoice 2d overdue (computed from
+due_date alone, absent for invoice-only deals); now tracks the
+earliest dated obligation like queue. Q7 trust / Q8 daily
+usefulness strengthened, grades unchanged. Tests 303/303 root.
