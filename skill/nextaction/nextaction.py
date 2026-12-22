@@ -759,6 +759,20 @@ def _event_hash(ev):
         allow_nan=True).encode()).hexdigest()
 
 
+def _event_content_hash(ev):
+    # Same extracted update forwarded again gets a new source id
+    # (re-forward, second channel, agent retry), so identity for
+    # duplicate detection is the content, not the envelope. A
+    # verbatim re-forward after the owner marked the next action
+    # done must not resurrect it. Confidence is extraction
+    # metadata, not content.
+    body = {k: v for k, v in ev.items()
+            if k not in ("source_msg_id", "confidence")}
+    return hashlib.sha256(_json_dumps(
+        body, sort_keys=True, ensure_ascii=False, default=str,
+        allow_nan=True).encode()).hexdigest()
+
+
 # --- CSV import ---------------------------------------------------------
 # Switching in must not mean starting empty, and NextAction's own export
 # must restore. Import is CSV only: no live HubSpot/Salesforce API, no
@@ -2739,9 +2753,46 @@ class Store:
             if inferred:
                 ev = dict(ev, stage=inferred)
         src = ev["source_msg_id"]
-        digest = _event_hash(ev)
-        if digest in self.data["applied_events"]:
-            return {"ok": True, "duplicate": True, "applied": [], "queued": []}
+        # Content identity only for evidence-carrying forwards;
+        # an evidence-less identical contact update is a touch
+        # that refreshes recency, not a re-forward.
+        digest = (_event_content_hash(ev) if ev.get("evidence")
+                  else _event_hash(ev))
+        if digest in self.data["applied_events"] \
+                or _event_hash(ev) in self.data["applied_events"]:
+            return {"ok": True, "duplicate": True, "applied": [],
+                    "queued": [],
+                    "relay": (f"Already stored: that update about "
+                              f"{ev['person']} was forwarded before, "
+                              f"so nothing changed.")}
+        # Re-forward with extraction variance: fields may be
+        # rephrased, but the checked evidence quote is verbatim
+        # from the same message. A long exact quote already on
+        # this person's deal is that message again, not a new
+        # update, even if the owner has since finished the next
+        # action it named. Owner corrections are exempt: fixing
+        # a value under the same quote is the owner's word.
+        _ev_quote = norm(ev.get("evidence"))
+        if _ev_quote and len(_ev_quote) >= 20 and not owner_channel \
+                and not ev.get("correction"):
+            _people = {q["id"] for q in self.data["people"]
+                       if norm(q.get("name")) == norm(ev["person"])
+                       or norm(ev["person"]) in
+                       [norm(a) for a in q.get("aliases") or []]}
+            for _deal in self.data["deals"]:
+                if _deal.get("person_id") not in _people:
+                    continue
+                if ev.get("deal_title") and _deal.get("title") \
+                        and norm(ev["deal_title"]) != norm(_deal["title"]):
+                    continue
+                if any(norm(f.get("evidence")) == _ev_quote
+                       for f in _deal.get("facts") or []):
+                    return {"ok": True, "duplicate": True,
+                            "applied": [], "queued": [],
+                            "relay": (f"Already stored: that update "
+                                      f"about {ev['person']} was "
+                                      f"forwarded before, so nothing "
+                                      f"changed.")}
         today = parse_date(today) if today else date.today()
         self._snapshot(f"apply {src} ({ev['person']})", today)
         # The event hash is recorded only once the event is held behind

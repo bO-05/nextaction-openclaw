@@ -559,6 +559,44 @@ class TestDroidReviewFixes(unittest.TestCase):
         self.assertEqual(len(s.data["deals"][0]["facts"]), facts)
         self.assertEqual(len(s.data["questions"]), 1)
 
+    def test_reforward_new_id_after_done_stays_done(self):
+        # Same chat forwarded again (new source id, rephrased
+        # extraction, same verbatim evidence) after the owner
+        # finished the next action must not resurrect it.
+        s = EngineStore()
+        e = {"source_msg_id": "tg-100", "person": "Maya Chen",
+             "company": "Northwind Bakery",
+             "deal_title": "Website redesign", "amount": 12000,
+             "currency": "USD", "stage": "proposal",
+             "next_action": "Send contract",
+             "due_date": "2026-12-23",
+             "evidence": "budget is $12000, send contract by 23 Dec",
+             "source_text": "budget is $12000, send contract by 23 Dec"}
+        self.assertTrue(s.apply_event(dict(e), today="2026-12-22")["ok"])
+        deal_id = s.data["deals"][0]["id"]
+        s.done(deal_id, today="2026-12-22")
+        self.assertIsNone(s.data["deals"][0]["next_action"])
+        again = dict(e, source_msg_id="tg-999",
+                     next_action="Send the contract")
+        r = s.apply_event(again, today="2026-12-22")
+        self.assertTrue(r["duplicate"], r)
+        self.assertIn("Already stored", r["relay"])
+        self.assertIsNone(s.data["deals"][0]["next_action"])
+        self.assertEqual(s.totals()["open_pipeline"], 12000)
+        # A genuinely new update from the same person still lands.
+        fresh = dict(e, source_msg_id="tg-1000", amount=None,
+                     stage="negotiation",
+                     next_action="Send revised terms",
+                     due_date="2026-12-28",
+                     evidence="please send revised terms by 28 Dec, "
+                              "legal is reviewing",
+                     source_text="please send revised terms by 28 Dec, "
+                                 "legal is reviewing")
+        r2 = s.apply_event(fresh, today="2026-12-22")
+        self.assertTrue(r2["ok"] and not r2.get("duplicate"), r2)
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Send revised terms")
+
     def test_alias_of_existing_person_not_poisoned(self):  # M3
         s = Store()
         s.apply_event({"source_msg_id": "m1", "person": "Jonah Park",

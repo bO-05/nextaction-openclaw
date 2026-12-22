@@ -2181,3 +2181,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   (engine 299), six engine copies identical. Spend $0/$0.05.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-22 20:08 WIB duplicate-forward reliability (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: same customer chat forwarded twice.
+- Bark reproduced: identical chat re-forwarded under a new source
+  id after the owner marked "Send contract" done silently
+  resurrected the finished next action and due date in the digest,
+  no question. Same-id duplicates were already no-ops; a
+  re-forward, second channel, or agent retry mints a new id.
+- Fix: evidence-carrying forwards deduplicate on content (source
+  id and confidence excluded) and on a long verbatim evidence
+  quote already on that person's deal, so extraction rephrasing
+  cannot revive finished work. Relay says "Already stored ...
+  nothing changed" instead of claiming a store. Owner corrections
+  exempt; evidence-less identical contact updates still count as a
+  recency touch (roster test caught the overreach, narrowed).
+- Dogfooded fresh store: apply -> done -> re-forward new id
+  rephrased stays done; genuine new update still lands.
+  Tests 340/340 root+repo (engine 300), six copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

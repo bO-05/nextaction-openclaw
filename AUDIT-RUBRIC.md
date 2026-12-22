@@ -655,3 +655,9 @@ question (was silent amount/next/due regression to a stale chat,
 pipeline $12,000 to $9,000, digest led with the old task). Tests
 339/339 root, engine 299, spend $0. Q10/Q7 strengthened, grades
 unchanged. Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+
+2026-12-22 20:08 WIB duplicate-forward lane: Q10/Q7 strengthened,
+grades unchanged PARTIAL Q2/Q3/Q10/Q13. Re-forward under a new
+source id after done no longer resurrects the finished next
+action; content/evidence idempotency, honest Already-stored relay.
+Tests 340/340 root+repo. WhatsApp unproven.
