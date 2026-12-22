@@ -16,15 +16,21 @@
 #     (WhatsApp, Telegram, ...). Those are your accounts and keys.
 #   - Confirm the first cron digest actually arrived in your chat.
 #
-# Usage: ./setup.sh [--store <path>] [--skip-openclaw]
-#        ./setup.sh --demo [demo.py options]   sample pipeline, no OpenClaw
-#        ./setup.sh --wizard [wizard.py options]
+# Usage: bash setup.sh [--store <path>] [--skip-openclaw]
+#        bash setup.sh --demo [demo.py options]   sample pipeline, no OpenClaw
+#        bash setup.sh --wizard [wizard.py options]
+# (bash setup.sh, not ./setup.sh: the file may arrive without its
+# executable bit, and the first run restores it for later runs.)
 # --wizard runs the readiness wizard instead: detects OpenClaw,
 # installs the skill, checks Gateway/model/channel/cron state,
 # self-tests through the installed skill, and prints the exact
 # owner steps remaining. See wizard.py --help.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Restore the executable bit when the file arrived without it
+# (some download and push routes drop file modes), so a later
+# ./setup.sh works too. Never fatal.
+chmod +x "$0" 2>/dev/null || true
 
 if [ "${1:-}" = "--demo" ]; then
   shift
@@ -49,7 +55,7 @@ echo "NextAction setup"
 echo "================"
 
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "python3 was not found. Install Python 3 first, then rerun ./setup.sh."
+  echo "python3 was not found. Install Python 3 first, then rerun bash setup.sh."
   exit 1
 fi
 echo "1. python3 found: $(python3 --version 2>&1). Engine needs nothing else."

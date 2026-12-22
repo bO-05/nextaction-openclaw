@@ -37,7 +37,7 @@ The deterministic engine owns the state decisions:
 - Amount history. A changed budget is kept as history, not overwritten silently.
 - Due-date validation and overdue queue ranking.
 - Pipeline totals: open, won, lost.
-- Rejection of any event without a source message id, and an evidence gate at intake: the exact supporting words are checked against the forwarded text and a claimed amount must be stated inside the quote, so an invented quote or amount stores nothing; the full text is discarded, only the quote stays on the facts and shows on the timeline.
+- Rejection of any event without a source message id, and a mandatory evidence gate at intake: the exact supporting words are checked against the forwarded text and a claimed amount must be stated inside the quote, so an invented quote or amount stores nothing. Omitting the evidence is not a bypass: a forwarded amount, won stage, paid status, or named champion/economic buyer without both `evidence` and `source_text` stores nothing, and a conditional amount's quote must keep the hedge words. Only the owner's own words applied with `--owner-channel` bypass the gate. The full text is discarded, only the quote stays on the facts and shows on the timeline.
 - Uncertain or low-confidence fields queue one question and are not stored as fact. An uncertain person or a low-confidence event is held whole, with its payload, until the owner confirms.
 
 OpenClaw does the parts that need language and timing: chat intake, the extraction workflow in `SKILL.md`, persistent state in the workspace, the cron morning queue, and approval-gated drafting.
@@ -47,7 +47,7 @@ OpenClaw does the parts that need language and timing: chat intake, the extracti
 One command, from the repo root:
 
 ```bash
-./setup.sh
+bash setup.sh
 ```
 
 It checks python3, installs the skill into OpenClaw when the `openclaw` CLI is on PATH (and prints the exact install command when it is not), creates and verifies the local store file, prints the first digest, and prints the morning-digest cron command with your timezone. Timed first-timer simulation on 2026-12-21: 7.3 seconds with OpenClaw 2026.12.16 already present in an isolated profile, 0.3 seconds without OpenClaw on PATH (`benchmark/setup-timing-summary.json`). That is the script, not the whole setup. Excluded, because they are the owner's accounts and keys: installing OpenClaw itself, configuring the Gateway, entering model-provider credentials, connecting a chat channel, and confirming the first cron digest arrived. A non-technical owner with OpenClaw already configured is under five minutes; a non-technical owner starting from no OpenClaw is not, and this page does not claim otherwise.
@@ -55,7 +55,7 @@ It checks python3, installs the skill into OpenClaw when the `openclaw` CLI is o
 To check live-chat readiness end to end, run the wizard:
 
 ```bash
-python3 wizard.py            # or ./setup.sh --wizard
+python3 wizard.py            # or bash setup.sh --wizard
 python3 wizard.py --profile <name> --timezone Asia/Jakarta --add-cron
 ```
 

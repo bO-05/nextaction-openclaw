@@ -186,3 +186,19 @@ demo evidence/quoting/conflict, wizard detect/timeout/cron-
 exact/channel-step, live_proxy exact path/thread lock/
 content-length bound. Tests 257 root OK engine 237, spend $0.
 Push next. Q5 PARTIAL channel owner-gated.
+
+Droid P1 lane2 2026-12-22: CSV export deal_id/person_id identity
+restore (duplicate + merged untitled titles survive, totals exact,
+re-import no-op, id collision skipped, id-less duplicate-title row
+skipped, legacy export restores), setup.sh 100644 on GitHub fixed
+by bash-first docs + self-chmod (connector push carries no mode).
+Spend $0. Push next, read back. Q5 PARTIAL channel owner-gated.
+
+Droid P1 lane1 2026-12-22: evidence gate mandatory (forwarded
+amount/won/paid/champion/buyer without evidence+source_text stores
+nothing, owner-channel only bypass, conditional hedge must ride
+in quote), extension numbers state no amount, strict JSON
+NaN/Infinity/1e999 refused at boundaries, legacy benchmark replay
+labelled in scorer/BENCHMARK (97.92/97.73/97.73 unchanged,
+17/15/16 legacy events). Tests 257 root OK engine 237 scorer 4/4,
+spend $0. Push next. Q5 PARTIAL channel owner-gated.

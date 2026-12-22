@@ -23,6 +23,8 @@ Four runs shaped the contract and engine. Fixes between runs were general rules.
 
 Runs 1 to 3 were scored with the engine as it stood at the time. Their events are published in `benchmark/`, and rescoring them with the current engine (after the 2026-12-20 adversarial-review fixes below) gives core accuracy 91.67% for run 1 (4 queued questions, 5 false alarms), 85.42% for run 2 (2 questions, 3 false alarms), and 93.75% for run 3 (4 questions, 4 false alarms). Run 4 rescores at the same 97.92% core, 0 questions, 0 false alarms under the hardened engine, and now also reports all-field accuracy 98.33% (amount included) with `claim_gate_pass: true`.
 
+Evidence-gate honesty, 2026-12-22: the published events above were extracted before the evidence gate existed and carry no `evidence`/`source_text`. Rescoring them now replays those amount/won/role events through the engine's internal legacy path, counted as `legacy_replay_events` in scorer output (run 4: 17, held-out: 15, fresh trimmed: 16; core scores unchanged at 97.92%, 97.73%, 97.73%). A legacy rescore measures extraction and engine state handling. It does not prove current forwarded intake passes the mandatory gate; that is covered by engine regression tests, and new events carrying evidence go through the gate in the scorer.
+
 Run 3 still dropped one $9,500 amount as uncertain, which understated the open pipeline. Run 4 added general question-cutting rules. Hedge words do not make a stated value uncertain. Weekday-only dates are omitted rather than guessed. A later certain message resolves an earlier open question for the same person. The analysis is in `benchmark/run4-question-analysis.md`.
 
 ## Run 4 in full

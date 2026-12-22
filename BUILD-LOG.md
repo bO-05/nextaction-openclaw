@@ -1208,3 +1208,52 @@ refused, cap counter and token totals lock-guarded under
 ThreadingHTTPServer, non-integer max_tokens capped. Tests:
 257 root discovery OK (engine 237), new regression tests for
 each item. Spend $0. Q5 live PARTIAL, channel owner-gated.
+
+## Droid P1 lane2 2026-12-22: CSV restore identity + setup mode
+- Bark reproduced: two same-name contacts merged into one person
+  left two deals sharing a title (untitled or "Website"); export
+  carried no identity, so restore merged by person+title and
+  dropped the second deal, open $4,000 -> $1,000.
+- Export now leads with deal_id,person_id (16 columns). Import
+  treats ids as identity: preserved on restore, seq counters bump
+  past imported ids, same-name contacts stay apart, re-import is
+  a no-op (snapshot-identical), a deal_id belonging to a different
+  person/title is skipped and reported with no orphan person, an
+  id-less row against duplicate titles is skipped and reported
+  instead of merging into an arbitrary deal, malformed ids are
+  bad rows, pre-identity exports still restore.
+- setup.sh was 100644 on GitHub (verified by public clone), so
+  ./setup.sh failed on a fresh clone. The GitHub connector's
+  push_files carries no file mode, so the mode cannot be set
+  through it; docs and demo now lead with `bash setup.sh`, and
+  setup.sh restores its own executable bit on first run
+  (verified from a 644 copy). Local copies are executable.
+- Tests: 5 new CSV identity tests; TestCsvImport 19/19 on the
+  synced tree. Spend $0. Q5 PARTIAL channel owner-gated.
+
+## Droid P1 lane1 2026-12-22: evidence gate is not opt-in
+- Bark: omitting `evidence` and `source_text` stored amount, won
+  stage, paid status, and champion/economic buyer unchecked. Now a
+  forwarded event claiming any of those without both fields stores
+  nothing (no person, deal, or question). Only an apply explicitly
+  marked `--owner-channel` (owner's own words) bypasses; the
+  `owner_confirmed` flag inside forwarded JSON does not.
+- Conditional amount: quoting only "$15,000" out of "might stretch
+  to $15,000" is refused; the quote must keep the hedge, then the
+  existing conditional-change question applies.
+- P2: phone extension numbers state no amount ("ext 4500",
+  "extension number 4500", "x4500"); a real amount in the same
+  sentence still passes. Strict JSON at every boundary: NaN,
+  Infinity, and overflow floats (1e999) are unreadable input in
+  event stdin, store load, restore, undo snapshot, and scorer;
+  output dumps refuse non-finite values; a non-finite amount via
+  the direct API is rejected storing nothing.
+- Backward compat: published benchmark events predate the gate.
+  The scorer replays those through an internal legacy path and
+  counts them (`legacy_replay_events`); rescore unchanged
+  97.92/97.73/97.73 with 17/15/16 legacy events. Legacy rescore
+  does not prove current intake passes the gate, stated in
+  BENCHMARK.md and scorer output. Demo and wizard self-test now
+  carry evidence like real intake.
+- Tests: 5 new gate tests; root discovery 257 OK, engine 237,
+  scorer 4/4. Spend $0. Q5 PARTIAL channel owner-gated.

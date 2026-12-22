@@ -190,7 +190,7 @@ def main(argv=None):
     if os.path.abspath(os.getcwd()) == HERE:
         engine = "skill/nextaction/scripts/nextaction.py"
         demo_cmd = ["python3", "demo.py"]
-        setup_cmd = "./setup.sh"
+        setup_cmd = "bash setup.sh"
     else:
         engine = os.path.join(HERE, "skill/nextaction/scripts/nextaction.py")
         demo_cmd = ["python3", os.path.join(HERE, "demo.py")]
