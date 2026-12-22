@@ -39,6 +39,13 @@ class TestMockupProfessionalFloor(unittest.TestCase):
         for robot in ["stage=<b>", "amount=<b>", "Clear: \" + clear.join"]:
             self.assertNotIn(robot, self.html)
 
+    def test_won_deal_one_digest_row_earliest_obligation(self):
+        # Tom Becker: overdue invoice chase is the row; his kickoff
+        # rides on it, no second Won follow-through row (engine parity).
+        for needle in ["alsoFollow(d)", 'd.payment === "paid"',
+                       '", your chase" + alsoFollow(d)']:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",

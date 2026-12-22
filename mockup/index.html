@@ -800,17 +800,26 @@ function digestSections(){
   var waitingInv = deals.filter(function(d){
     return d.payment === "invoiced" && (!d.invoiceDue ||
       daysLate(d.invoiceDue) <= 0) && !snoozedIds[d.id]; });
+  /* One row per deal, earliest obligation first (engine parity):
+     a won deal with an invoice chase/send/wait row does not repeat
+     under follow-through; the kickoff rides on that row instead. */
   var wonFollow = deals.filter(function(d){
-    return d.stage === "Won" && d.due && d.next && !snoozedIds[d.id]; });
+    return d.stage === "Won" && d.due && d.next && !snoozedIds[d.id] &&
+      d.payment === "paid"; });
+  function alsoFollow(d){
+    return d.stage === "Won" && d.due && d.next
+      ? "; also " + d.next.charAt(0).toLowerCase() + d.next.slice(1) +
+        " due " + fmtDate(d.due)
+      : ""; }
   var recentlyLost = deals.filter(function(d){
     return d.stage === "Lost" && daysLate(d.lastTouch) < 7; });
   return [
     ["Invoices overdue, chase payment", overdueInv,
-      function(d){ return "invoice due " + fmtDate(d.invoiceDue) + ", your chase"; }],
+      function(d){ return "invoice due " + fmtDate(d.invoiceDue) + ", your chase" + alsoFollow(d); }],
     ["Won, not invoiced yet", uninvoicedWon,
-      function(){ return "signed, send invoice"; }],
+      function(d){ return "signed, send invoice" + alsoFollow(d); }],
     ["Invoices waiting on them", waitingInv,
-      function(d){ return d.invoiceDue ? "due " + fmtDate(d.invoiceDue) + ", waiting" : "waiting"; }],
+      function(d){ return (d.invoiceDue ? "due " + fmtDate(d.invoiceDue) + ", waiting" : "waiting") + alsoFollow(d); }],
     ["Overdue", overdue, function(d){ return daysLate(d.due) + "d overdue"; }],
     ["Due today", dueToday, function(){ return "due today"; }],
     ["Stale, no touch in 14+ days", stale,
