@@ -741,3 +741,8 @@ reads $9,000 collected on a generic yes: the question names
 the consequence, and new deal opens only the $3,000 unpaid
 difference as a won, uninvoiced add-on. Tests 367/367 root,
 spend $0.
+2026-12-23 03:00 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Which-deal
+question now names the held update and each candidate's stage,
+amount, payment state, and id (was bare titles beside an unnamed
+$3,000 payment). Tests 368/368 root, spend $0.

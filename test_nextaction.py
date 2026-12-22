@@ -3214,6 +3214,43 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(amounts["Website"], 1000)
         self.assertEqual(len(s.data["questions"]), 1)
 
+    def test_which_deal_question_names_payment_and_candidates(self):
+        # Owner bark 2026-12-23: two won invoiced deals, a $3,000
+        # payment forward with no title queued correctly, but the
+        # question read bare "Which deal for Maya Chen is this
+        # about: Website; Branding?" - no held payment, no amounts
+        # or payment state or ids, unanswerable from the digest.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1", "person": "Maya Chen",
+                       "company": "Northwind",
+                       "deal_title": "Website", "amount": 6000,
+                       "stage": "won",
+                       "payment_status": "invoiced"},
+                      today="2026-12-21")
+        s.apply_event({"source_msg_id": "w2", "person": "Maya Chen",
+                       "company": "Northwind",
+                       "deal_title": "Branding", "amount": 3000,
+                       "stage": "won",
+                       "payment_status": "invoiced"},
+                      today="2026-12-21")
+        r = s.apply_event({"source_msg_id": "w3",
+                           "person": "Maya Chen", "amount": 3000,
+                           "payment_status": "paid"},
+                          today="2026-12-21")
+        self.assertEqual(r["queued"], ["deal_ambiguous"])
+        q = r["queued_question"]
+        self.assertIn("the $3,000 payment", q)
+        self.assertIn("Website, Won, $6,000, invoiced (d001)", q)
+        self.assertIn("Branding, Won, $3,000, invoiced (d002)", q)
+        self.assertIn("nothing is stored yet", q)
+        # Answering by the id named in the question lands the
+        # payment on that deal only; collected follows.
+        r = s.answer(deal_id="d002", today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        t = s.totals()
+        self.assertEqual(t["collected"], 3000)
+        self.assertEqual(t["outstanding"], 6000)
+
 
 class HumanSurfaceTests(unittest.TestCase):
     def test_digest_question_plain_words_one_money_format(self):

@@ -2484,3 +2484,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 03:00 WIB which-deal question answerable (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey. Bark reproduced via fresh CLI store:
+  Website $6,000 and Branding $3,000 both won/invoiced, $3,000
+  payment forward with no title queued correctly, but the question
+  read bare "Which deal for Maya Chen is this about: Website;
+  Branding?" - held payment unnamed, candidates without amount,
+  stage, payment state, or id, unanswerable from the digest alone.
+- Fix: _deal_label carries title, stage, amount, payment state,
+  next step/due, and id for titled and untitled deals alike;
+  _which_deal_question names the held update (payment/invoice/
+  stage/amount/next action) and the reply route, both queue sites.
+  Queueing itself unchanged: exact-amount match still asks, since
+  a partial payment on the bigger deal reads the same.
+- Dogfooded exact path in fresh CLI store: digest question names
+  the $3,000 payment and both candidates with ids, answer
+  --deal-id d002 lands collected $3,000 outstanding $6,000.
+  Tests 368/368 root, six engine copies identical. Spend
+  $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

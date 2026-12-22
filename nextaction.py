@@ -355,14 +355,20 @@ def _fmt_date(iso, year=False):
 
 def _deal_label(deal):
     """How a deal is named to the owner when they must pick one.
-    A real title names it; an untitled chat deal is described by
-    the facts that tell it apart, never listed as the placeholder
-    twice in a question nobody can answer."""
+    Every candidate carries the facts that tell it apart (stage,
+    amount, payment state, next step, id), titled or not: a bare
+    title list beside a held $3,000 payment cannot be answered
+    from the digest, and the chat agent had to search just to map
+    the owner's reply back to a deal."""
     title = _real_title(deal["title"])
+    bits = []
     if title:
-        return title
-    bits = [deal["stage"].title(),
-            _fmt_money(deal["amount"], deal.get("currency", "USD"))]
+        bits.append(title)
+    bits.append(deal["stage"].title())
+    bits.append(_fmt_money(deal["amount"],
+                           deal.get("currency", "USD")))
+    if deal.get("payment_status"):
+        bits.append(deal["payment_status"])
     if deal.get("next_action"):
         bits.append(deal["next_action"])
     if deal.get("due_date"):
@@ -370,6 +376,32 @@ def _deal_label(deal):
     if deal.get("close_date"):
         bits.append(f"closes {_fmt_date(deal['close_date'])}")
     return ", ".join(bits) + f" ({deal['id']})"
+
+
+def _which_deal_question(name, deals, ev):
+    """The held update is named too, not just the candidates:
+    'this' told the owner nothing about the $3,000 payment waiting
+    behind the question."""
+    amount = ev.get("amount")
+    money = _fmt_money(amount, ev.get("currency") or "USD") \
+        if amount is not None else None
+    if ev.get("payment_status") == "paid":
+        what = f"the {money} payment" if money else "the payment"
+    elif ev.get("payment_status") == "invoiced":
+        what = f"the {money} invoice" if money else "the invoice"
+    elif ev.get("stage"):
+        what = f"the {ev['stage']} update" + \
+            (f" at {money}" if money else "")
+    elif money:
+        what = f"the {money} update"
+    elif ev.get("next_action"):
+        what = f"the update ({ev['next_action']})"
+    else:
+        what = "this update"
+    return (f"Which deal for {name} is {what} about: "
+            + "; ".join(_deal_label(d) for d in deals)
+            + "? Reply with the deal name or its id and I will "
+              "store it; nothing is stored yet.")
 
 
 def _has_cjk(s):
@@ -3171,8 +3203,7 @@ class Store:
                         if d["person_id"] == resolved["id"]]
             if len(mine_pre) > 1:
                 q = self._queue_question(
-                    f"Which deal for {resolved['name']} is this about: "
-                    + "; ".join(_deal_label(d) for d in mine_pre) + "?",
+                    _which_deal_question(resolved["name"], mine_pre, ev),
                     src, fields=["deal_title"],
                     person_id=resolved["id"], event=ev)
                 self.save()
@@ -3300,8 +3331,7 @@ class Store:
             deal = mine[0]
         elif len(mine) > 1:
             q = self._queue_question(
-                f"Which deal for {person['name']} is this about: "
-                + "; ".join(_deal_label(d) for d in mine) + "?",
+                _which_deal_question(person["name"], mine, ev),
                 src, fields=["deal_title"], person_id=person["id"], event=ev)
             self.save()
             return {"ok": False, "queued_question": q["question"],
