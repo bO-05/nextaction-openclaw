@@ -101,6 +101,17 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        '"paid, no due date"']:
             self.assertIn(needle, self.html)
 
+    def test_clear_line_never_contradicts_digest_rows(self):
+        # Seed digest leads with Tom's overdue invoice chase, yet the
+        # clear line claimed "Every won deal is invoiced or paid";
+        # snoozing the three overdue deals added "Nothing is
+        # overdue" beside the Snoozed row. Engine suppresses both
+        # all-clears; mockup must match.
+        for needle in ['secCount["invoices overdue, chase payment"]',
+                       'secCount["snoozed"]',
+                       'c !== "won, not invoiced yet"']:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",

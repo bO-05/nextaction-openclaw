@@ -1657,3 +1657,18 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   test_search_partial_alias_company_and_miss. Tests 303/303 root
   and repo discovery, six engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 14:18 WIB: mockup clear line never contradicts its rows
+- Owner bark on mockup (14:06 lane owned engine, so mockup-only):
+  seed digest leads with Tom Becker's overdue invoice chase, yet
+  the clear line claimed "Every won deal is invoiced or paid";
+  snoozing the three overdue deals added "Nothing is overdue"
+  beside the Snoozed row. Reproduced in node harness before fix.
+  Engine already suppresses both all-clears (11:28 + snooze rule);
+  mockup had neither.
+- Fixed: renderDigest filters clear claims when an overdue-invoice
+  section exists (drops invoiced-or-paid + waiting all-clears) and
+  while anything is snoozed (drops every needs-you all-clear).
+  Node harness verified seed and snoozed states. Mockup tests
+  10/10 root and repo. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

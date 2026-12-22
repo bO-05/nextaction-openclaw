@@ -949,6 +949,25 @@ function renderDigest(){
     "stuck in stage":"No deal is stuck in its stage",
     "negotiation, nobody named to sign":"Every negotiation names who signs"
   };
+  /* Clear claims must not contradict rows in the same digest
+     (engine parity): an overdue invoice chase suppresses the
+     invoiced-or-paid all-clear, and a snoozed deal is parked out
+     of every needs-you section, so an empty section beside a
+     Snoozed row does not mean nothing is overdue. */
+  var secCount = {};
+  digestSections().forEach(function(sec){ secCount[sec[0].toLowerCase()] = sec[1].length; });
+  if (secCount["invoices overdue, chase payment"])
+    clear = clear.filter(function(c){
+      return c !== "won, not invoiced yet" &&
+             c !== "invoices waiting on them"; });
+  if (secCount["snoozed"])
+    clear = clear.filter(function(c){
+      return ["overdue","due today","stale, no touch in 14+ days",
+        "no due date","close date slipped, still open",
+        "closing in the next 14 days",
+        "invoices overdue, chase payment","won, not invoiced yet",
+        "invoices waiting on them","stuck in stage",
+        "negotiation, nobody named to sign"].indexOf(c) === -1; });
   $("clearLine").textContent = clear.length
     ? clear.map(function(c){ return clearWords[c] || c; }).join(". ") + "."
     : "";

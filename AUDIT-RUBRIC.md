@@ -480,3 +480,9 @@ and deal ids (p005/d005) for disambiguation, but search and
 timeline rejected those exact ids as no match; exact id now
 resolves (partial id still misses). Q7 trust / Q8 daily usefulness
 strengthened, grades unchanged. Tests 303/303 root+repo.
+
+Fixed 14:18 loop run 2026-12-22: mockup clear line claimed every
+won deal invoiced or paid beside Tom's overdue invoice chase, and
+"Nothing is overdue" beside snoozed overdue deals; both all-clears
+now suppressed, engine parity. Q7 trust strengthened, grades
+unchanged. Mockup tests 10/10 root+repo. Spend $0.

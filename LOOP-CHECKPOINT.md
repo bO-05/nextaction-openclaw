@@ -327,3 +327,8 @@ Pushed 5a2bbd45dc4e34f0cf314ff0df52c3609931daba, live head read back. Spend $0/$
 Run start 2026-12-22 14:06 WIB. Last: search days_overdue pushed 5a2bbd4, tests 303, last claim 11:38 done (>30m, no duplicate). Claimed: bark as owner fresh surfaces for next lowest bounded gap (nextaction.py + test_nextaction.py + copies + BUILD-LOG/AUDIT/LOOP if fix lands). Cap $0.05 planned $0. Timeouts: 0.
 Run 14:06 WIB done locally: search/timeline accept exact printed person/deal ids (was dead-end p005/d005), tests 303/303 root+repo, six copies identical. Live head before push 5a2bbd4 verified list_commits. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed ea36c67429a671f23a5bb88f5ff5322020d3941d, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 14:18 WIB. Parallel 14:06 lane claimed engine files (<30m, done/pushed ea36c67), so this run claims mockup-only snoozed clear-line bark (mockup/index.html + test_mockup.py + copies + logs), no engine files. Bark: snoozing an overdue deal leaves digest clear line claiming nothing overdue beside the Snoozed row; engine suppresses clear claims while anything snoozed. Cap $0.05 planned $0. Timeouts: 0.
+Run 14:18 WIB done locally: mockup clear line no longer contradicts invoice-chase/Snoozed rows, mockup tests 10/10 root+repo, node harness verified seed+snoozed. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
