@@ -3305,6 +3305,55 @@ class AnswerTests(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertEqual(s.data["deals"][0]["amount"], 9000)
 
+    def test_numeric_part_payment_not_collected_in_full(self):
+        # Pro bark 2026-12-23: $2,000 transferred on a $6,000
+        # invoiced deal, no deposit wording. The amount queued
+        # for the owner, but paid applied at once, so collected
+        # read the full $6,000 before the question was answered.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1", "person": "Maya Chen",
+                       "company": "Northwind",
+                       "deal_title": "Website", "amount": 6000,
+                       "stage": "won",
+                       "payment_status": "invoiced"},
+                      today="2026-12-21")
+        text = "Transferred $2,000 today for the website"
+        r = s.apply_event(
+            {"source_msg_id": "p2", "person": "Maya Chen",
+             "deal_title": "Website", "amount": 2000,
+             "payment_status": "paid",
+             "evidence": text, "source_text": text},
+            today="2026-12-21")
+        self.assertTrue(r["queued"], r)
+        q = r["queued_question"]
+        self.assertIn("part payment", q)
+        self.assertIn("$4,000 still owed", q)
+        self.assertIn("Nothing is marked paid yet", q)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"],
+                          deal["payment_status"]),
+                         (6000, "invoiced"))
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (0, 6000))
+        # Yes means the price dropped and $2,000 settles it.
+        r = s.answer(yes=True, today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"],
+                          deal["payment_status"]),
+                         (2000, "paid"))
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"]), (2000, 2000, 0))
+        # Undo restores the question and the unpaid record.
+        s.undo()
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"],
+                          deal["payment_status"]),
+                         (6000, "invoiced"))
+        self.assertEqual(len(s.data["questions"]), 1)
+
 
 class HumanSurfaceTests(unittest.TestCase):
     def test_digest_question_plain_words_one_money_format(self):

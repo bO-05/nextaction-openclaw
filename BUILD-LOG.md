@@ -2529,3 +2529,28 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   still unproven live. Next bark noted: numeric part-payment
   ($2,000 paid on $6,000 invoiced, no deposit wording) still
   reads collected in full before its question is answered.
+
+## 2026-12-23 03:18 WIB numeric part payment not collected in full (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey. Bark reproduced via fresh CLI store:
+  Website $6,000 won/invoiced, "$2,000 transferred" forward queued
+  the amount for the owner but applied paid at once, so collected
+  read the full $6,000 and outstanding $0 before the question was
+  answered.
+- Fix: paid waits behind the same question whenever the amount on
+  a won, unpaid deal is held as a terminal change; the question
+  names both readings ($2,000 part payment with $4,000 still owed,
+  or price dropped to $2,000 settling it), states nothing is
+  marked paid yet, and gives exact replies. Yes lands $2,000 paid
+  in full; part payment maps in SKILL.md to dismiss plus the
+  balance chase as next action, never paid, so the balance stays
+  chased. Honest limit: no amount-paid field yet, so outstanding
+  still reads the full $6,000 after a part payment; collected
+  never overclaims.
+- Dogfooded exact CLI path: pre-answer collected $0 outstanding
+  $6,000; dismiss + collect-balance chase lands, digest shows the
+  $4,000 chase. Tests 370/370 root, six engine copies identical.
+  Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live. Next bark noted: amount-paid field so
+  outstanding drops by a confirmed part payment.

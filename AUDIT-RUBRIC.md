@@ -752,3 +752,9 @@ exactly covering two invoices now offers both and lands each
 paid at its own amount; naming one smaller deal refuses instead
 of inflating it to the transfer total. Tests 369/369 root,
 spend $0.
+2026-12-23 03:18 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Numeric part
+payment ($2,000 on $6,000 invoiced) no longer reads collected in
+full before its question is answered; paid waits with the held
+amount and the question names part payment vs price drop with
+exact replies. Tests 370/370 root, spend $0.

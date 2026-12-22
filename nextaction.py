@@ -3711,6 +3711,19 @@ class Store:
                   < PAYMENT_STATUSES.index(deal["payment_status"])
                   and not owner_correction):
                 queued.append("payment_backward")
+            elif (ps == "paid" and not owner_correction
+                  and "terminal_deal_change" in queued
+                  and deal.get("payment_status") != "paid"
+                  and ev.get("amount") is not None
+                  and deal.get("amount") is not None
+                  and float(ev["amount"]) != float(deal["amount"])):
+                # Numeric part payment: $2,000 transferred on a
+                # $6,000 invoiced deal queued the amount, but
+                # paid applied at once, so collected read the
+                # full $6,000 before the owner answered. What
+                # paid means depends on which amount is real,
+                # so it waits behind the same question.
+                queued.append("terminal_deal_change")
             else:
                 confirmed.add("payment_status")
                 if deal.get("payment_status") != ps:
@@ -4181,6 +4194,44 @@ class Store:
                     f"would drop collected to {new_amt}, so reply "
                     f"yes only if that is a refund or a price "
                     f"correction.")
+        if (not paid_note and "terminal_deal_change" in fields
+                and deal and deal.get("stage") == "won"
+                and deal.get("payment_status") != "paid"
+                and ev and ev.get("payment_status") == "paid"
+                and ev.get("amount") is not None
+                and deal.get("amount") is not None
+                and float(ev["amount"]) != float(deal["amount"])):
+            cur = _fmt_money(deal["amount"],
+                             deal.get("currency"))
+            new_amt = _fmt_money(
+                ev["amount"],
+                ev.get("currency") or deal.get("currency"))
+            if float(ev["amount"]) < float(deal["amount"]):
+                balance = _fmt_money(
+                    float(deal["amount"]) - float(ev["amount"]),
+                    deal.get("currency"))
+                paid_note = (
+                    f" The {deal.get('title') or 'existing'} "
+                    f"deal is won at {cur} and not paid yet. "
+                    f"{new_amt} paid could be a part payment "
+                    f"with {balance} still owed, or the price "
+                    f"dropped to {new_amt} and that settles "
+                    f"it. Nothing is marked paid yet, so "
+                    f"collected does not claim {cur}. Reply "
+                    f"yes only if {new_amt} settles the deal "
+                    f"in full. If it is a part payment, "
+                    f"reply part payment: the question is "
+                    f"dismissed and the balance chase is "
+                    f"recorded instead, so {balance} stays "
+                    f"on the chase list.")
+            else:
+                paid_note = (
+                    f" The {deal.get('title') or 'existing'} "
+                    f"deal is won at {cur} and not paid yet. "
+                    f"Reply yes only if the total really "
+                    f"rose to {new_amt} and the whole "
+                    f"{new_amt} has been paid; nothing is "
+                    f"marked paid until you answer.")
         q = self._queue_question(
             f"I am not sure about {phrases} for {person['name']}, "
             f"so that part is not stored yet.{stale_note}"
