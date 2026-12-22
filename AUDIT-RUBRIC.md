@@ -812,3 +812,9 @@ imported deals the weekly review relay was 579KB, search markdown
 609KB, ambiguous timeline 108KB; all three now cap like digest and
 queue markdown (2.1KB, 2.4KB, 320 bytes) with true counts kept in
 headers and overflow lines. Tests 379/379 root, engine 335, spend $0.
+2026-12-23 06:48 WIB: Q10/Q8 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Mixed-currency
+ranking no longer compares raw amounts: IDR 9,000,000 no longer
+outranks $6,000 at Start here/queue or any amount tiebreak;
+lateness and dates rank, amount only inside one currency, no
+invented FX. Tests 380/380 root, engine 336, spend $0.

@@ -2752,3 +2752,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   README count claim updated. Spend $0/$0.05. Q10/Q8 strengthened,
   grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live.
+
+## 2026-12-23 06:48 WIB loop: mixed-currency ranking never compares raw amounts
+- Big lane (grades unchanged three+ units), pro seller with USD and
+  IDR deals in one book. Totals, target coverage, export, and the
+  currency-switch/payment questions already split or queue safely.
+- Bark reproduced via CLI fresh store: $6,000 and IDR 9,000,000
+  invoices both 3d overdue, Start here and queue ranked the IDR
+  deal first by raw number, as if 9,000,000 > 6,000 across
+  currencies. Every amount tiebreak did the same (stale, closing,
+  slipped, overdue/waiting invoices, uninvoiced, stuck, no-buyer,
+  no-champion), plus the Start-here invoice-vs-promise compare.
+- Fix at the root: one _amount_order helper; amount breaks ties
+  only inside a single currency, mixed lists rank by lateness/date
+  then oldest recorded deal. No invented FX rate. Single-currency
+  order unchanged.
+- Dogfooded fresh CLI store: Start here now Maya Chen ($6,000),
+  overdue line still splits IDR 9,000,000 / $6,000. Regression test
+  covers mixed order, lateness still winning, single-currency
+  amount order. Tests 380/380 root, engine 336/336 repo, six engine
+  copies identical, README count claim updated. Spend $0/$0.05.
+  Q10/Q8 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.

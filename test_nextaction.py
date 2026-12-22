@@ -6666,6 +6666,50 @@ class TestPaidChaseClears20261223(unittest.TestCase):
         self.assertNotIn("Chase invoice payment", md)
         self.assertIn("Nothing needs you today", md)
 
+    def test_mixed_currency_ranking_never_compares_raw_amounts(self):
+        # IDR 9,000,000 is not bigger than $6,000. Same days overdue,
+        # the raw-number tiebreak sent Start here to the smaller
+        # debt; mixed lists rank by lateness then oldest recorded,
+        # while one currency keeps amount order.
+        s = Store()
+        s.apply_event(ev(source_msg_id="mx1", amount=6000,
+                         currency="USD", stage="won",
+                         payment_status="invoiced",
+                         next_action="Chase invoice payment",
+                         due_date="2026-12-20"),
+                      today="2026-12-23")
+        s.apply_event(ev(source_msg_id="mx2", person="Budi Santoso",
+                         deal_title="Branding", amount=9000000,
+                         currency="IDR", stage="won",
+                         payment_status="invoiced",
+                         next_action="Chase invoice payment",
+                         due_date="2026-12-20"),
+                      today="2026-12-23")
+        q = s.queue("2026-12-23")
+        self.assertEqual([r["person"] for r in q],
+                         ["Maya Chen", "Budi Santoso"])
+        md = s.digest_markdown("2026-12-23")
+        self.assertIn("Start here: Chase invoice payment — Maya Chen",
+                      md)
+        # Lateness still outranks: make the IDR deal later and it
+        # leads on days, not on its raw number.
+        s.data["deals"][1]["due_date"] = "2026-12-18"
+        q = s.queue("2026-12-23")
+        self.assertEqual(q[0]["person"], "Budi Santoso")
+        # One currency keeps the amount tiebreak.
+        s2 = Store()
+        s2.apply_event(ev(source_msg_id="mx3", amount=1000,
+                          stage="proposal",
+                          next_action="Send quote",
+                          due_date="2026-12-20"), today="2026-12-23")
+        s2.apply_event(ev(source_msg_id="mx4", person="Budi Santoso",
+                          deal_title="Branding", amount=9000,
+                          stage="proposal",
+                          next_action="Send quote",
+                          due_date="2026-12-20"), today="2026-12-23")
+        self.assertEqual(s2.queue("2026-12-23")[0]["person"],
+                         "Budi Santoso")
+
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):
         # The README test count went stale twice (305 claimed, 328

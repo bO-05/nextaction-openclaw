@@ -6275,6 +6275,21 @@ class Store:
                 + ((self._coverage_line(today) + "\n")
                    if self._coverage_line(today) else ""))
 
+    @staticmethod
+    def _amount_order(rows):
+        """Amount tiebreak for ranked rows, as a key fragment.
+
+        Amounts only compare inside one currency: IDR 9,000,000 is
+        not bigger than $6,000, and ranking it first by raw number
+        sends the owner to the smaller debt. A mixed-currency list
+        drops the amount tiebreak and falls back to the oldest
+        recorded deal, so lateness and dates still rank and money
+        never pretends to convert itself."""
+        mixed = len({r.get("currency", "USD") for r in rows}) > 1
+        if mixed:
+            return lambda r: (0,)
+        return lambda r: (-(r["amount"] or 0),)
+
     def queue(self, today):
         """Ranked follow-ups: overdue first (most days, then amount),
         then due today, then upcoming by date. Lost deals excluded.
@@ -6334,10 +6349,11 @@ class Store:
         # Overdue: most days late first, amount breaks ties. Upcoming:
         # soonest promise first, amount only breaks same-date ties, so
         # a big deal due next week never jumps a promise due tomorrow.
+        amt = self._amount_order(rows)
         rows.sort(key=lambda r: (0 if r["days_overdue"] > 0 else 1 if r["days_overdue"] == 0 else 2,
                                  -r["days_overdue"] if r["days_overdue"] > 0 else 0,
                                  r["due_date"] if r["days_overdue"] < 0 else "",
-                                 -(r["amount"] or 0)))
+                                 *amt(r), r["deal_id"]))
         return rows
 
     def unscheduled(self, today=None):
@@ -6613,9 +6629,13 @@ class Store:
             elif row["days_since_touch"] is None \
                     or row["days_since_touch"] >= stale_days:
                 stale.append(row)
-        stale.sort(key=lambda r: (-(r["amount"] or 0), r["person"]))
+        stale_amt = self._amount_order(stale)
+        stale.sort(key=lambda r: (*stale_amt(r), r["person"],
+                                  r["deal_id"]))
+        imported_amt = self._amount_order(recently_imported)
         recently_imported.sort(
-            key=lambda r: (-(r["amount"] or 0), r["person"]))
+            key=lambda r: (*imported_amt(r), r["person"],
+                           r["deal_id"]))
         # Sections partition the open deals: each deal appears once,
         # under its date when it has one coming, else under stale or
         # unscheduled.
@@ -6640,10 +6660,14 @@ class Store:
                 slipped_close.append(row)
             elif row["days_to_close"] <= 14:
                 closing_soon.append(row)
+        closing_amt = self._amount_order(closing_soon)
         closing_soon.sort(key=lambda r: (r["close_date"],
-                                         -(r["amount"] or 0)))
+                                         *closing_amt(r),
+                                         r["deal_id"]))
+        slipped_amt = self._amount_order(slipped_close)
         slipped_close.sort(key=lambda r: (r["days_to_close"],
-                                          -(r["amount"] or 0)))
+                                          *slipped_amt(r),
+                                          r["deal_id"]))
         # Money lens: won is signed, collected is paid. An overdue
         # invoice is the owner's chase; an invoice not yet due is
         # waiting on them; a signed deal never invoiced is the
@@ -6666,11 +6690,17 @@ class Store:
                     invoices_waiting.append(row)
             elif d["stage"] == "won":
                 uninvoiced_won.append(row)
+        overdue_inv_amt = self._amount_order(overdue_invoices)
         overdue_invoices.sort(key=lambda r: (
-            -r["invoice_days_overdue"], -(r["amount"] or 0)))
+            -r["invoice_days_overdue"], *overdue_inv_amt(r),
+            r["deal_id"]))
+        waiting_amt = self._amount_order(invoices_waiting)
         invoices_waiting.sort(key=lambda r: (
-            r.get("invoice_due_date") or "9999", -(r["amount"] or 0)))
-        uninvoiced_won.sort(key=lambda r: -(r["amount"] or 0))
+            r.get("invoice_due_date") or "9999", *waiting_amt(r),
+            r["deal_id"]))
+        uninvoiced_amt = self._amount_order(uninvoiced_won)
+        uninvoiced_won.sort(
+            key=lambda r: (*uninvoiced_amt(r), r["deal_id"]))
         # Age and threading lens: touched but not moving is stuck;
         # late stage with nobody named to sign or champion is
         # single-threaded. Snoozed stays parked, terminal excluded.
@@ -6690,10 +6720,15 @@ class Store:
             if d["stage"] in ("proposal", "negotiation") \
                     and not d.get("champion"):
                 no_champion.append(row)
-        stuck_in_stage.sort(key=lambda r: (-(r["amount"] or 0),
-                                           -r["days_in_stage"]))
-        no_buyer.sort(key=lambda r: -(r["amount"] or 0))
-        no_champion.sort(key=lambda r: -(r["amount"] or 0))
+        stuck_amt = self._amount_order(stuck_in_stage)
+        stuck_in_stage.sort(key=lambda r: (*stuck_amt(r),
+                                           -r["days_in_stage"],
+                                           r["deal_id"]))
+        buyer_amt = self._amount_order(no_buyer)
+        no_buyer.sort(key=lambda r: (*buyer_amt(r), r["deal_id"]))
+        champion_amt = self._amount_order(no_champion)
+        no_champion.sort(
+            key=lambda r: (*champion_amt(r), r["deal_id"]))
         return {"date": today.isoformat(), "stale_days": stale_days,
                 "stuck_in_stage": stuck_in_stage,
                 "no_economic_buyer": no_buyer,
@@ -6829,11 +6864,20 @@ class Store:
         first = (mine or d["stale"] or d["unscheduled"]
                  or undated_imported
                  or d.get("waiting_overdue"))
-        invoice_first = bool(d.get("overdue_invoices")) and (
+        inv0 = d["overdue_invoices"][0] \
+            if d.get("overdue_invoices") else None
+        # Amount breaks the lateness tie only in one currency;
+        # across currencies lateness alone decides, never the raw
+        # number (IDR 9,000,000 does not outrank $6,000).
+        invoice_first = bool(inv0) and (
             not mine
-            or (d["overdue_invoices"][0]["invoice_days_overdue"],
-                d["overdue_invoices"][0]["amount"] or 0)
-            >= (mine[0]["days_overdue"], mine[0]["amount"] or 0))
+            or inv0["invoice_days_overdue"] > mine[0]["days_overdue"]
+            or (inv0["invoice_days_overdue"]
+                == mine[0]["days_overdue"]
+                and (inv0.get("currency", "USD")
+                     != mine[0].get("currency", "USD")
+                     or (inv0["amount"] or 0)
+                     >= (mine[0]["amount"] or 0))))
         if invoice_first:
             r = d["overdue_invoices"][0]
             lines.append(
