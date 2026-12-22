@@ -3410,6 +3410,50 @@ class AnswerTests(unittest.TestCase):
                           deal["payment_status"]), (4000, "invoiced"))
         self.assertEqual(len(s.data["questions"]), 1)
 
+    def test_part_paid_chase_surfaces_quote_balance_not_full(self):
+        # Pro bark 2026-12-23: after a confirmed $2,000 part
+        # payment on a $6,000 invoiced deal, digest Start here
+        # chased "$6,000", the review headline read "$0
+        # collected, $6,000 outstanding" beside totals saying
+        # $2,000/$4,000, and the draft packet carried no split,
+        # so a chase draft could ask for money already received.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1", "person": "Maya Chen",
+                       "company": "Northwind",
+                       "deal_title": "Website", "amount": 6000,
+                       "stage": "won",
+                       "payment_status": "invoiced",
+                       "invoice_due_date": "2026-12-18"},
+                      today="2026-12-21")
+        text = "Transferred $2,000 today for the website"
+        s.apply_event(
+            {"source_msg_id": "p2", "person": "Maya Chen",
+             "deal_title": "Website", "amount": 2000,
+             "payment_status": "paid",
+             "evidence": text, "source_text": text},
+            today="2026-12-21")
+        r = s.answer(part_payment=True, today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        owed = "$4,000 still owed ($2,000 of $6,000 paid)"
+        digest = s.digest_markdown("2026-12-23")
+        self.assertIn(f"Start here: chase payment — Maya Chen "
+                      f"({owed})", digest)
+        self.assertNotIn("Maya Chen ($6,000)", digest)
+        review = s.review_markdown("2026-12-23")
+        self.assertIn("$2,000 collected, $4,000 outstanding",
+                      review)
+        self.assertNotIn("$0 collected, $6,000 outstanding",
+                         review)
+        self.assertIn(owed, s.queue_markdown("2026-12-23"))
+        self.assertIn(owed, s.export_markdown("2026-12-23"))
+        packet = s.draft_packet("d001", "2026-12-23")
+        self.assertEqual((packet["amount_paid"],
+                          packet["outstanding_amount"]),
+                         (2000, 4000))
+        self.assertIn("may only ask for the $4,000 balance, "
+                      "never the full amount", packet["relay"])
+        self.assertIn("amount paid $2,000", packet["relay"])
+
 
 class HumanSurfaceTests(unittest.TestCase):
     def test_digest_question_plain_words_one_money_format(self):

@@ -370,6 +370,21 @@ def _outstanding_amount(deal):
                - _amount_paid(deal))
 
 
+def _money_display(row):
+    """The money figure a chase surface may quote. A part-paid
+    deal quoted at its full amount asks the customer for money
+    already received, so the balance leads and the split rides
+    with it; every other deal quotes its amount plain."""
+    cur = row.get("currency", "USD")
+    amt = row.get("amount")
+    paid = _amount_paid(row)
+    if amt is not None and 0 < paid < amt:
+        return (f"{_fmt_money(amt - paid, cur)} still owed "
+                f"({_fmt_money(paid, cur)} of "
+                f"{_fmt_money(amt, cur)} paid)")
+    return _fmt_money(amt, cur)
+
+
 def _deal_label(deal):
     """How a deal is named to the owner when they must pick one.
     Every candidate carries the facts that tell it apart (stage,
@@ -2338,7 +2353,7 @@ class Store:
         esc = _esc_md
         r = self.review(today, days)
         def money(x):
-            return _fmt_money(x["amount"], x["currency"])
+            return _money_display(x)
         def line(x, note=""):
             return (f"- **{esc(x['person'])}**"
                     + (f" ({esc(x['company'])})" if x.get("company") else "")
@@ -4505,6 +4520,15 @@ class Store:
         if deal["amount"] is None:
             guards.append("No amount is on record for this deal, "
                           "so the draft must not name a number.")
+        if 0 < _amount_paid(deal) < (deal["amount"] or 0):
+            cur = deal.get("currency", "USD")
+            guards.append(
+                f"Part payment on record: "
+                f"{_fmt_money(_amount_paid(deal), cur)} of "
+                f"{_fmt_money(deal['amount'], cur)} is already "
+                f"paid, so the draft may only ask for the "
+                f"{_fmt_money(_outstanding_amount(deal), cur)} "
+                f"balance, never the full amount.")
         if row["waiting_on_them"]:
             guards.append("This deal is already waiting on them, "
                           "so the draft is a chase, not a first "
@@ -4537,6 +4561,8 @@ class Store:
             "days_overdue": row.get("days_overdue"),
             "waiting_on_them": row["waiting_on_them"],
             "payment_status": deal.get("payment_status"),
+            "amount_paid": _amount_paid(deal) or None,
+            "outstanding_amount": _outstanding_amount(deal),
             "invoice_due_date": deal.get("invoice_due_date"),
             "champion": deal.get("champion"),
             "economic_buyer": deal.get("economic_buyer"),
@@ -4571,7 +4597,11 @@ class Store:
             lines.append(f"- Next action owed: "
                          f"{esc(p['next_action'])}{due}")
         if p["payment_status"]:
-            lines.append(f"- Payment: {p['payment_status']}"
+            split = ""
+            if p.get("amount_paid") and p["amount"] is not None \
+                    and p["amount_paid"] < p["amount"]:
+                split = (f", {_money_display(p)}")
+            lines.append(f"- Payment: {p['payment_status']}{split}"
                          + (f", invoice due "
                             f"{_fmt_date(p['invoice_due_date'])}"
                             if p["invoice_due_date"] else ""))
@@ -4588,8 +4618,8 @@ class Store:
                     else "date not recorded")
             def _shown(f):
                 v = f["value"]
-                if f["field"] == "amount" and isinstance(
-                        v, (int, float)):
+                if f["field"] in ("amount", "amount_paid") \
+                        and isinstance(v, (int, float)):
                     v = _fmt_money(v, p["currency"])
                 elif f["field"] in ("due_date", "close_date",
                                     "invoice_due_date") \
@@ -6327,9 +6357,9 @@ class Store:
                "next_action": d["next_action"], "due_date": d["due_date"],
                "close_date": d.get("close_date"),
                "payment_status": d.get("payment_status"),
+               "amount_paid": _amount_paid(d) or None,
+               "outstanding_amount": _outstanding_amount(d),
                "invoice_due_date": d.get("invoice_due_date"),
-                         "payment_status": d.get("payment_status"),
-                         "invoice_due_date": d.get("invoice_due_date"),
                "lost_reason": d.get("lost_reason"),
                "snoozed_until": d.get("snoozed_until"),
                "waiting_on_them": _waiting_on_them(d.get("next_action")),
@@ -6561,7 +6591,7 @@ class Store:
         SECTION_CAP = 8
         esc = _esc_md
         def money(r):
-            return _fmt_money(r["amount"], r["currency"])
+            return _money_display(r)
         short_date = _fmt_date
         d = self.digest(today, stale_days)
         t = d["totals"]
@@ -6969,7 +6999,7 @@ class Store:
             when = (f"{late}d overdue" if late > 0 else
                     "due today" if late == 0 else
                     f"due {parse_date(r['due_date']).strftime('%d %b')}")
-            amt = _fmt_money(r["amount"], r["currency"])
+            amt = _money_display(r)
             lines.append(
                 f"{i}. **{esc(r['person'])}**"
                 + (f" ({esc(r['company'])})" if r.get("company") else "")
@@ -8185,7 +8215,7 @@ class Store:
         lines.append(restore_line)
 
         def amount(r):
-            return _fmt_money(r["amount"], r["currency"])
+            return _money_display(r)
 
         def sources(deal_id):
             deal = next(d for d in self.data["deals"]

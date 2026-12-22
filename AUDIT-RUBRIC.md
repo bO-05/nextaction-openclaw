@@ -769,3 +769,10 @@ commands rerun verbatim found two false claims (engine 305 claimed
 vs 328 actual, scorer 10/10 claimed vs 9/10 actual); scorer fixture
 fixed for the evidence gate, counts corrected to 329 and claim-gated
 by test. Tests 372/372 root+repo, scorer 10/10, spend $0.
+
+2026-12-23 05:50 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Part-paid
+chase surfaces quote the balance still owed with the split, the
+review headline collected/outstanding matches totals, and the
+draft packet guards against asking for the full amount. Tests
+373/373 root+repo, spend $0.

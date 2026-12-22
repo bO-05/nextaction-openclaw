@@ -2597,3 +2597,27 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   $0/$0.05. Q3/Q13/Q6 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send still
   unproven live.
+
+## 2026-12-23 05:50 WIB part-paid chase surfaces quote the balance (big lane Q10/Q7)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey: confirmed $2,000 part payment on a
+  $6,000 invoiced deal, then every surface that asks for money.
+  Bark reproduced: digest Start here chased "$6,000", the weekly
+  review headline read "$0 collected, $6,000 outstanding" beside
+  totals saying $2,000/$4,000, and the draft packet carried no
+  split, so a chase draft could ask for money already received.
+  Root: _deal_row never carried amount_paid/outstanding (queue
+  rows did), and chase surfaces quoted the full amount.
+- Fix: _deal_row carries the split; one _money_display helper
+  quotes "$4,000 still owed ($2,000 of $6,000 paid)" on digest,
+  review, queue, and markdown export; draft packet gains
+  amount_paid/outstanding_amount fields, the split on its payment
+  line, money-formatted amount-paid fact, and a guard that the
+  draft may only ask for the balance. README engine count 330
+  claim-gated by the existing test.
+- Dogfooded fresh CLI store end to end: apply, question,
+  answer --part-payment, digest Start here and draft packet both
+  quote the $4,000 balance. Tests 373/373 root and repo, engine
+  330, six copies identical. Spend $0/$0.05. Q10/Q7 strengthened,
+  grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live.
