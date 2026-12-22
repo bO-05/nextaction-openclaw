@@ -3354,6 +3354,62 @@ class AnswerTests(unittest.TestCase):
                          (6000, "invoiced"))
         self.assertEqual(len(s.data["questions"]), 1)
 
+    def test_part_payment_records_amount_paid_and_settles(self):
+        # Amount-paid field: a confirmed part payment must split
+        # won money, not leave outstanding at the whole total.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1", "person": "Maya Chen",
+                       "company": "Northwind",
+                       "deal_title": "Website", "amount": 6000,
+                       "stage": "won",
+                       "payment_status": "invoiced"},
+                      today="2026-12-21")
+        for src, day in (("p2", "Monday"), ("p3", "Tuesday")):
+            text = f"Transferred $2,000 on {day} for the website"
+            r = s.apply_event(
+                {"source_msg_id": src, "person": "Maya Chen",
+                 "deal_title": "Website", "amount": 2000,
+                 "payment_status": "paid",
+                 "evidence": text, "source_text": text},
+                today="2026-12-21")
+            self.assertTrue(r["queued"], r)
+            r = s.answer(part_payment=True, today="2026-12-21")
+            self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["amount_paid"], 4000)
+        self.assertEqual(deal["next_action"],
+                         "Collect $2,000 balance")
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"],
+                          t["invoiced_outstanding"]),
+                         (4000, 2000, 2000))
+        # CSV round-trip keeps the split.
+        s2 = Store()
+        s2.import_csv(s.export_csv(), today="2026-12-21")
+        t2 = s2.totals()
+        self.assertEqual((t2["collected"], t2["outstanding"]),
+                         (4000, 2000))
+        # Final part payment settles in full; undo restores it.
+        text = "Transferred $2,000 on Wednesday for the website"
+        s.apply_event({"source_msg_id": "p4",
+                       "person": "Maya Chen",
+                       "deal_title": "Website", "amount": 2000,
+                       "payment_status": "paid",
+                       "evidence": text, "source_text": text},
+                      today="2026-12-21")
+        r = s.answer(part_payment=True, today="2026-12-21")
+        self.assertTrue(r["ok"], r)
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount_paid"],
+                          deal["payment_status"],
+                          deal["next_action"]),
+                         (6000, "paid", None))
+        s.undo()
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount_paid"],
+                          deal["payment_status"]), (4000, "invoiced"))
+        self.assertEqual(len(s.data["questions"]), 1)
+
 
 class HumanSurfaceTests(unittest.TestCase):
     def test_digest_question_plain_words_one_money_format(self):

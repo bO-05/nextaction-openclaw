@@ -758,3 +758,8 @@ payment ($2,000 on $6,000 invoiced) no longer reads collected in
 full before its question is answered; paid waits with the held
 amount and the question names part payment vs price drop with
 exact replies. Tests 370/370 root, spend $0.
+2026-12-23 03:28 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Confirmed
+part payments record amount_paid: collected/outstanding split
+the won total, accumulate, settle at full, CSV round-trip and
+undo keep the split. Tests 371/371 root, spend $0.

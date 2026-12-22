@@ -353,6 +353,23 @@ def _fmt_date(iso, year=False):
     return d.strftime("%d %b %Y" if year else "%d %b")
 
 
+def _amount_paid(deal):
+    """Money actually collected on a deal. Paid in full means the
+    whole amount; a confirmed part payment records amount_paid
+    below the total, so collected and outstanding split the won
+    money instead of either claiming all of it."""
+    amt = deal.get("amount") or 0.0
+    if deal.get("payment_status") == "paid":
+        return float(amt)
+    paid = deal.get("amount_paid") or 0.0
+    return max(0.0, min(float(paid), float(amt)))
+
+
+def _outstanding_amount(deal):
+    return max(0.0, float(deal.get("amount") or 0.0)
+               - _amount_paid(deal))
+
+
 def _deal_label(deal):
     """How a deal is named to the owner when they must pick one.
     Every candidate carries the facts that tell it apart (stage,
@@ -367,7 +384,12 @@ def _deal_label(deal):
     bits.append(deal["stage"].title())
     bits.append(_fmt_money(deal["amount"],
                            deal.get("currency", "USD")))
-    if deal.get("payment_status"):
+    if 0 < _amount_paid(deal) < (deal.get("amount") or 0):
+        bits.append(
+            f"{_fmt_money(_amount_paid(deal), deal.get('currency', 'USD'))}"
+            f" of {_fmt_money(deal['amount'], deal.get('currency', 'USD'))}"
+            " paid")
+    elif deal.get("payment_status"):
         bits.append(deal["payment_status"])
     if deal.get("next_action"):
         bits.append(deal["next_action"])
@@ -425,12 +447,11 @@ def _payment_covers_all(deals, ev):
     cur = ev.get("currency") or "USD"
     unpaid = [d for d in deals
               if d.get("payment_status") != "paid"
-              and d.get("amount") is not None
-              and float(d["amount"]) > 0
+              and _outstanding_amount(d) > 0
               and (d.get("currency") or "USD") == cur]
     if len(unpaid) < 2:
         return None
-    if abs(sum(float(d["amount"]) for d in unpaid)
+    if abs(sum(_outstanding_amount(d) for d in unpaid)
            - float(ev["amount"])) > 0.005:
         return None
     return unpaid
@@ -960,6 +981,8 @@ IMPORT_HEADERS = {
     "contact email": "email",
     "sources": "sources", "source": "sources",
     "payment status": "payment_status", "payment": "payment_status",
+    "amount paid": "amount_paid", "paid amount": "amount_paid",
+    "amount_paid": "amount_paid",
     "invoice status": "payment_status",
     "invoice due date": "invoice_due_date",
     "invoice due": "invoice_due_date",
@@ -1032,9 +1055,20 @@ def _import_stage(word):
 EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
                   "email", "title", "stage", "amount", "currency",
                   "next_action", "due_date", "close_date",
-                  "payment_status", "invoice_due_date",
+                  "payment_status", "amount_paid",
+                  "invoice_due_date",
                   "champion", "economic_buyer", "lost_reason",
                   "sources", "snoozed_until", "last_touched"]
+# Exports written before the amount_paid column still restore;
+# their part payments were not recorded, so outstanding reads
+# whole again exactly as that export said.
+PREV3_EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
+                       "email", "title", "stage", "amount",
+                       "currency", "next_action", "due_date",
+                       "close_date", "payment_status",
+                       "invoice_due_date", "champion",
+                       "economic_buyer", "lost_reason", "sources",
+                       "snoozed_until", "last_touched"]
 # Exports written before the snooze/last-touched columns still
 # restore; their snoozed deals resurface, as the export then said.
 PREV2_EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
@@ -1277,6 +1311,14 @@ def _validate_store(data):
             raise _store_error(f"deal {did} has an amount that is "
                                f"not a finite number of zero or more")
         deal.setdefault("amount", None)
+        paid_amt = deal.get("amount_paid")
+        if paid_amt is not None and (isinstance(paid_amt, bool)
+                or not isinstance(paid_amt, (int, float))
+                or not math.isfinite(paid_amt) or paid_amt < 0):
+            raise _store_error(f"deal {did} has an amount paid that "
+                               f"is not a finite number of zero "
+                               f"or more")
+        deal.setdefault("amount_paid", None)
         for key in ("amount_history", "facts"):
             if key in deal and not isinstance(deal[key], list):
                 raise _store_error(f"deal {did} has a broken {key} list")
@@ -2424,9 +2466,8 @@ class Store:
                     slot = by_cur.setdefault(
                         cur, {"won": 0, "lost": 0, "collected": 0})
                     slot[x["stage"]] += x["amount"]
-                    if x["stage"] == "won" and \
-                            x.get("payment_status") == "paid":
-                        slot["collected"] += x["amount"]
+                    if x["stage"] == "won":
+                        slot["collected"] += _amount_paid(x)
                 parts = []
                 for cur in sorted(by_cur):
                     slot = by_cur[cur]
@@ -2540,6 +2581,11 @@ class Store:
                     bits.append(f"closes {_fmt_date(x['close_date'])}")
                 if x.get("payment_status") == "paid":
                     bits.append("paid, collected")
+                elif x.get("amount_paid"):
+                    bits.append(
+                        f"{_fmt_money(x['amount_paid'], x.get('currency', 'USD'))}"
+                        f" of {_fmt_money(x['amount'], x.get('currency', 'USD'))}"
+                        " paid")
                 elif x.get("payment_status") == "invoiced":
                     bits.append("invoiced" + (
                         f", due {_fmt_date(x['invoice_due_date'])}"
@@ -3730,6 +3776,8 @@ class Store:
                     deal["payment_status"] = ps
                     fact("payment_status", ps)
                 if ps == "paid":
+                    if deal.get("amount") is not None:
+                        deal["amount_paid"] = deal["amount"]
                     if deal.get("invoice_due_date"):
                         deal["invoice_due_date"] = None
                     if deal["stage"] != "won":
@@ -4207,23 +4255,45 @@ class Store:
                 ev["amount"],
                 ev.get("currency") or deal.get("currency"))
             if float(ev["amount"]) < float(deal["amount"]):
-                balance = _fmt_money(
-                    float(deal["amount"]) - float(ev["amount"]),
-                    deal.get("currency"))
-                paid_note = (
-                    f" The {deal.get('title') or 'existing'} "
-                    f"deal is won at {cur} and not paid yet. "
-                    f"{new_amt} paid could be a part payment "
-                    f"with {balance} still owed, or the price "
-                    f"dropped to {new_amt} and that settles "
-                    f"it. Nothing is marked paid yet, so "
-                    f"collected does not claim {cur}. Reply "
-                    f"yes only if {new_amt} settles the deal "
-                    f"in full. If it is a part payment, "
-                    f"reply part payment: the question is "
-                    f"dismissed and the balance chase is "
-                    f"recorded instead, so {balance} stays "
-                    f"on the chase list.")
+                already = _amount_paid(deal)
+                balance_n = (float(deal["amount"]) - already
+                             - float(ev["amount"]))
+                balance = _fmt_money(max(balance_n, 0.0),
+                                     deal.get("currency"))
+                already_note = (
+                    f". {_fmt_money(already, deal.get('currency'))}"
+                    " is already paid on it."
+                    if already else " and not paid yet.")
+                if balance_n < -0.005:
+                    paid_note = (
+                        f" The {deal.get('title') or 'existing'} "
+                        f"deal is won at {cur}.{already_note} "
+                        f"{new_amt} paid is more than the "
+                        f"{_fmt_money(float(deal['amount']) - already, deal.get('currency'))} "
+                        "still owed, so nothing is marked paid "
+                        "yet. Reply yes only if the price "
+                        f"changed to {new_amt} and that settles "
+                        "it, or dismiss and forward the right "
+                        "amount.")
+                else:
+                    paid_note = (
+                        f" The {deal.get('title') or 'existing'} "
+                        f"deal is won at {cur}{already_note} "
+                        f"{new_amt} paid could be a part payment "
+                        f"with {balance} still owed, or the price "
+                        f"dropped to {new_amt} and that settles "
+                        f"it. Nothing is marked paid yet, so "
+                        f"collected does not claim {cur}. Reply "
+                        f"yes only if {new_amt} settles the deal "
+                        f"in full at that price. If it is a part "
+                        f"payment, reply part payment: "
+                        f"{new_amt} is recorded as paid and "
+                        + (f"the deal is paid in full, nothing "
+                           "still owed."
+                           if balance_n <= 0.005 else
+                           f"collected rises by that much, and "
+                           f"{balance} stays owed and on the "
+                           "chase list."))
             else:
                 paid_note = (
                     f" The {deal.get('title') or 'existing'} "
@@ -4828,7 +4898,7 @@ class Store:
                economic_buyer=None,
                stage=None, next_action=None, today=None,
                person_id=None, new_person=False, new_deal=False,
-               all_deals=False):
+               all_deals=False, part_payment=False):
         """Owner answers a waiting question in plain words, no
         hand-crafted apply JSON with a remembered source id.
         --yes confirms the held values exactly as the question
@@ -4841,14 +4911,15 @@ class Store:
             question, yes, dismiss, name, company, email, deal_id,
             deal_title, amount, due_date, stage, next_action, today,
             close_date, champion, economic_buyer,
-            person_id, new_person, new_deal, all_deals))
+            person_id, new_person, new_deal, all_deals,
+            part_payment))
 
     def _answer(self, question, yes, dismiss, name, company, email,
                 deal_id, deal_title, amount, due_date, stage,
                 next_action, today, close_date=None,
                 champion=None, economic_buyer=None,
                 person_id=None, new_person=False, new_deal=False,
-                all_deals=False):
+                all_deals=False, part_payment=False):
         today = parse_date(today) if today else owner_today()
         questions = self.data["questions"]
         if not questions:
@@ -4956,6 +5027,15 @@ class Store:
                     "contact; it cannot combine with --yes, "
                     "--deal-id, or --new-person. Nothing was "
                     "changed"}
+        if part_payment and (yes or dismiss or overrides
+                             or person_id or new_person
+                             or deal_id or new_deal or all_deals):
+            return {"ok": False, "error":
+                    "part payment means the held payment is "
+                    "recorded against the deal total and the "
+                    "balance stays owed; it cannot combine "
+                    "with --yes, --dismiss, or a corrected "
+                    "value. Nothing was changed"}
         if dismiss and (yes or overrides or person_id
                         or new_person or deal_id or new_deal):
             return {"ok": False, "error":
@@ -4969,7 +5049,8 @@ class Store:
         undo_before = len(self.data.get("undo_stack") or [])
         result = self._answer_inner(
             q, number, yes, dismiss, overrides, today,
-            person_id, new_person, deal_id, new_deal, all_deals)
+            person_id, new_person, deal_id, new_deal, all_deals,
+            part_payment)
         if not result.get("ok"):
             self.data = backup
             if self.path:
@@ -4987,7 +5068,7 @@ class Store:
     def _answer_inner(self, q, number, yes, dismiss, overrides,
                       today, person_id=None, new_person=False,
                       deal_id=None, new_deal=False,
-                      all_deals=False):
+                      all_deals=False, part_payment=False):
         fields = list(q.get("fields") or [])
         if dismiss:
             self._snapshot("dismiss question", today)
@@ -4997,6 +5078,78 @@ class Store:
                     "note": "question dismissed and nothing held "
                             "behind it was stored; undo brings "
                             "the question back"}
+        if part_payment:
+            held = q.get("event") or q.get("held_values") or {}
+            deal, err = self._deal_or_error(q.get("deal_id"))
+            if err:
+                return err
+            if held.get("payment_status") != "paid" \
+                    or held.get("amount") is None \
+                    or deal.get("stage") != "won" \
+                    or deal.get("payment_status") == "paid" \
+                    or deal.get("amount") is None:
+                return {"ok": False, "error":
+                        "this question does not hold a part "
+                        "payment against a won, unpaid deal, "
+                        "so part payment cannot answer it; "
+                        "nothing was changed. Still waiting: "
+                        + q["question"]}
+            paid_now = float(held["amount"])
+            already = _amount_paid(deal)
+            total = float(deal["amount"])
+            if paid_now <= 0 or already + paid_now > total + 0.005:
+                return {"ok": False, "error":
+                        f"that payment is "
+                        f"{_fmt_money(paid_now, deal.get('currency'))} "
+                        f"and only "
+                        f"{_fmt_money(total - already, deal.get('currency'))} "
+                        "is still owed on this deal, so "
+                        "recording it would overclaim "
+                        "collected; nothing was changed. "
+                        "Still waiting: " + q["question"]}
+            self._snapshot("part payment", today)
+            cumulative = min(already + paid_now, total)
+            deal["amount_paid"] = (int(cumulative)
+                                   if cumulative == int(cumulative)
+                                   else cumulative)
+            balance = total - cumulative
+            deal.setdefault("facts", []).append(
+                {"field": "amount_paid", "value": deal["amount_paid"],
+                 "source_msg_id": q.get("source_msg_id"),
+                 "on": today.isoformat(),
+                 "evidence": held.get("evidence")
+                 or held.get("source_text")})
+            if balance <= 0.005:
+                deal["payment_status"] = "paid"
+                deal["invoice_due_date"] = None
+                if (deal.get("next_action") or "").lower() \
+                        .startswith("collect"):
+                    deal["next_action"] = None
+                    deal["due_date"] = None
+                note = (f"part payment recorded and the deal "
+                        f"is now paid in full: "
+                        f"{_fmt_money(cumulative, deal.get('currency'))} "
+                        "collected, nothing outstanding; one "
+                        "undo reverses the whole answer")
+            else:
+                if not deal.get("next_action") or \
+                        (deal.get("next_action") or "").lower() \
+                        .startswith("collect"):
+                    deal["next_action"] = (
+                        f"Collect {_fmt_money(balance, deal.get('currency'))} "
+                        "balance")
+                note = (f"part payment recorded: "
+                        f"{_fmt_money(cumulative, deal.get('currency'))} "
+                        f"of {_fmt_money(total, deal.get('currency'))} "
+                        f"paid, {_fmt_money(balance, deal.get('currency'))} "
+                        "still owed and on the chase list; "
+                        "one undo reverses the whole answer")
+            deal["last_touched"] = today.isoformat()
+            self.data["questions"].remove(q)
+            self.save()
+            person = self.person(deal["person_id"])
+            return {"ok": True, "person": person["name"],
+                    "applied": ["amount_paid"], "note": note}
         if all_deals:
             if yes or overrides or person_id or new_person \
                     or deal_id or new_deal:
@@ -5664,8 +5817,7 @@ class Store:
                 if start and since < start:
                     continue
                 won += amt
-                if d.get("payment_status") == "paid":
-                    collected += amt
+                collected += _amount_paid(d)
         remaining = max(target["amount"] - won, 0.0)
         today_d = parse_date(today) if today else owner_today()
         days_left = ((parse_date(by) - today_d).days if by else None)
@@ -5884,14 +6036,14 @@ class Store:
                 bucket["won"] += amt
                 # Signed is not collected: split won money by where
                 # it actually sits.
-                if d.get("payment_status") == "paid":
-                    bucket["collected"] += amt
-                else:
-                    bucket["outstanding"] += amt
+                bucket["collected"] += _amount_paid(d)
+                owed = _outstanding_amount(d)
+                bucket["outstanding"] += owed
+                if owed:
                     if d.get("payment_status") == "invoiced":
-                        bucket["invoiced_outstanding"] += amt
+                        bucket["invoiced_outstanding"] += owed
                     else:
-                        bucket["uninvoiced_won"] += amt
+                        bucket["uninvoiced_won"] += owed
             else:
                 bucket["lost"] += amt
         if len(by_currency) <= 1:
@@ -6002,6 +6154,8 @@ class Store:
                          "due_date": primary_due,
                          "close_date": d.get("close_date"),
                "payment_status": d.get("payment_status"),
+               "amount_paid": _amount_paid(d) or None,
+               "outstanding_amount": _outstanding_amount(d),
                "invoice_due_date": d.get("invoice_due_date"),
                          "payment_status": d.get("payment_status"),
                          "invoice_due_date": d.get("invoice_due_date"),
@@ -7127,6 +7281,7 @@ class Store:
                         cell(d["next_action"]), d["due_date"] or "",
                         d.get("close_date") or "",
                         d.get("payment_status") or "",
+                        _amount_paid(d) or "",
                         d.get("invoice_due_date") or "",
                         cell(d.get("champion")),
                         cell(d.get("economic_buyer")),
@@ -7243,7 +7398,8 @@ class Store:
         headers = [h.strip() for h in rows[0]]
         norm_headers = [_norm_header(h) for h in headers]
         own_export = norm_headers in (
-            [_norm_header(h) for h in EXPORT_HEADERS],
+            [ _norm_header(h) for h in EXPORT_HEADERS],
+            [_norm_header(h) for h in PREV3_EXPORT_HEADERS],
             [_norm_header(h) for h in PREV2_EXPORT_HEADERS],
             [_norm_header(h) for h in PREV_EXPORT_HEADERS],
             [_norm_header(h) for h in LEGACY_EXPORT_HEADERS])
@@ -7410,6 +7566,19 @@ class Store:
                 problems.append(
                     f"the payment status {raw['payment_status']!r} is "
                     f"not uninvoiced, invoiced, or paid")
+            amount_paid, _ap_cur, ap_error = \
+                _parse_import_amount(raw.get("amount_paid"),
+                                     own_export)
+            if ap_error:
+                problems.append(
+                    f"the amount paid {raw['amount_paid']!r} "
+                    f"{ap_error}")
+            if amount_paid is not None and amount is not None \
+                    and amount_paid > amount + 0.005:
+                problems.append(
+                    f"the amount paid {raw['amount_paid']!r} "
+                    f"is more than the deal amount, so "
+                    f"collected would overclaim")
             invoice_due_date, inv_error = _parse_import_date(
                 raw.get("invoice_due_date"), date_format)
             if inv_error:
@@ -7479,6 +7648,7 @@ class Store:
                 "next_action": raw.get("next_action") or None,
                 "due_date": due_date, "close_date": close_date,
                 "payment_status": payment_status,
+                "amount_paid": amount_paid,
                 "invoice_due_date": invoice_due_date,
                 "champion": raw.get("champion") or None,
                 "economic_buyer": raw.get("economic_buyer") or None,
@@ -7699,6 +7869,7 @@ class Store:
                 "due_date": row["due_date"],
                 "close_date": row.get("close_date"),
                 "payment_status": row.get("payment_status"),
+                "amount_paid": row.get("amount_paid"),
                 "invoice_due_date": row.get("invoice_due_date"),
                 "champion": row.get("champion"),
                 "economic_buyer": row.get("economic_buyer"),
@@ -7729,6 +7900,7 @@ class Store:
         fact("due_date", row["due_date"])
         fact("close_date", row.get("close_date"))
         fact("payment_status", row.get("payment_status"))
+        fact("amount_paid", row.get("amount_paid"))
         fact("invoice_due_date", row.get("invoice_due_date"))
         fact("champion", row.get("champion"))
         fact("economic_buyer", row.get("economic_buyer"))
@@ -7928,6 +8100,7 @@ class Store:
                              ("due_date", "due date"),
                              ("close_date", "close date"),
                              ("payment_status", "payment status"),
+                             ("amount_paid", "amount paid"),
                              ("invoice_due_date", "invoice due date"),
                              ("champion", "champion"),
                              ("economic_buyer", "economic buyer"),
@@ -8348,6 +8521,10 @@ def main(argv=None):
                          "payment exactly covers every unpaid "
                          "deal together; mark each paid at its "
                          "own amount")
+    an.add_argument("--part-payment", action="store_true",
+                    help="part-payment question: record the held "
+                         "payment against the deal total, the "
+                         "balance stays owed and chased")
     an.add_argument("--today", default=None)
     tg = sub.add_parser("target", help="set or show the sales target the open pipeline must cover")
     tg.add_argument("--amount", default=None,
@@ -8589,7 +8766,8 @@ def main(argv=None):
                 economic_buyer=a.economic_buyer, stage=a.stage,
                 next_action=a.next_action, today=a.today,
                 person_id=a.person_id, new_person=a.new_person,
-                new_deal=a.new_deal, all_deals=a.all_deals)
+                new_deal=a.new_deal, all_deals=a.all_deals,
+                part_payment=a.part_payment)
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "target":

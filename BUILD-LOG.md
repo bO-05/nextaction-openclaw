@@ -2554,3 +2554,24 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live. Next bark noted: amount-paid field so
   outstanding drops by a confirmed part payment.
+
+## 2026-12-23 03:28 WIB amount-paid field (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro money journey. Bark: confirmed part payment had no
+  field, so outstanding read the whole $6,000 and collected $0
+  after $2,000 was actually in hand.
+- Fix: amount_paid on the deal; answer --part-payment records the
+  held payment against the total, balance becomes the collect
+  chase, second part payment accumulates, final part settles paid
+  in full and clears the chase. Totals, forecast collected, weekly
+  review, deal label/row split collected vs outstanding by the
+  paid portion. CSV export/import carries amount_paid (old exports
+  still restore), import refuses amount_paid above the deal total,
+  overpay answer refused, one undo restores question and split.
+  SKILL mapping updated from dismiss-plus-chase to --part-payment.
+- Dogfooded fresh CLI store: $2,000 part on $6,000 invoiced reads
+  collected $2,000 outstanding $4,000 invoiced-outstanding $4,000.
+  Tests 371/371 root, six engine copies identical. Spend
+  $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.
