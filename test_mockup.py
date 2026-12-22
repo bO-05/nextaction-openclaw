@@ -125,6 +125,21 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        "cannot be approved for"]:
             self.assertIn(needle, self.html)
 
+    def test_surname_answer_undoable_and_logged(self):
+        # Answering "Ravi Menon" mutated the contact with no undo
+        # snapshot and no ledger entry, so one Undo fell through to
+        # "add Ravi" and deleted the whole deal, question included.
+        # The answer now snapshots first, logs to ledger + timeline,
+        # and snapshots carry the pending question so undoing any
+        # answered question brings the question back.
+        for needle in ["snapshot(\"complete \" + d.person",
+                       'src:"owner:answer"',
+                       "Owner answered the full-name question",
+                       "pendingQuestion: pendingQuestion",
+                       "pendingQuestion = s.pendingQuestion || null",
+                       "showQuestion(pendingQuestion)"]:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",

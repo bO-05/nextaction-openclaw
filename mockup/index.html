@@ -1327,8 +1327,12 @@ function parseTyped(text){
           person: person, company: company, due: due, next: next};
 }
 function snapshot(label){
+  /* Carry the pending question too: undoing an answered question
+     must bring the question back, not silently drop it. */
   undoStack.push({label:label, deals:JSON.stringify(deals),
-                  selectedId:selectedId});
+                  selectedId:selectedId,
+                  pendingQuestion: pendingQuestion
+                    ? JSON.parse(JSON.stringify(pendingQuestion)) : null});
   if (undoStack.length > 20) undoStack.shift();
   $("undoBtn").disabled = false;
   $("undoBtn").textContent = "Undo: " + label;
@@ -1338,8 +1342,13 @@ function undoLast(){
   if (!s) return;
   deals = JSON.parse(s.deals);
   selectedId = s.selectedId;
-  pendingQuestion = null;
-  $("questionBox").hidden = true;
+  pendingQuestion = s.pendingQuestion || null;
+  if (pendingQuestion){
+    showQuestion(pendingQuestion);
+    $("reopenQuestionBtn").hidden = true;
+  } else {
+    $("questionBox").hidden = true;
+  }
   $("undoBtn").disabled = !undoStack.length;
   $("undoBtn").textContent = undoStack.length
     ? "Undo: " + undoStack[undoStack.length-1].label : "Undo last change";
@@ -1499,9 +1508,23 @@ function resolveSurname(answer){
   if (!pendingQuestion || !pendingQuestion.surnameDeal) return;
   var d = dealById(pendingQuestion.surnameDeal);
   if (answer !== "Skip for now"){
+    /* Same contract as every other owner change: an undo snapshot
+       before the mutation and a ledger entry after it. Without the
+       snapshot, Undo fell through to "add Ravi" and deleted the
+       whole deal instead of reverting the name. */
+    snapshot("complete " + d.person + "'s name");
+    var srcId = pendingQuestion.srcId;
     d.alias = d.person;
     d.person = answer;
     d.lastTouch = TODAY;
+    d.history = d.history || [];
+    d.history.push({on:TODAY, src:"owner:answer",
+      text:"full name completed: " + d.alias + " is " + answer +
+        " (short form kept as alias)"});
+    logEvent(d, srcId, answer,
+      "Owner answered the full-name question: " + d.alias + " is " +
+      answer + ". Short form kept as an alias on the same record, " +
+      "so a later message cannot split them into two contacts.");
     $("intakeStatus").textContent =
       "Contact completed: " + answer + " (short form " + d.alias +
       " kept as an alias on the same record, same source " +

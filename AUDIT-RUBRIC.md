@@ -500,3 +500,11 @@ labelled Maya holding Jonah's $6,800 text; draft now bound to its
 deal, switching locks approval, approve refuses a mismatched
 owner. Q7 trust / Q11 safety strengthened, grades unchanged.
 Mockup tests 11/11, suite 306/306 root+repo. Spend $0.
+
+Fixed 15:13 loop run 2026-12-22: mockup surname answer mutated the
+contact with no undo snapshot or ledger entry; one Undo deleted
+Ravi's whole deal instead of reverting the name. Answer now
+snapshots + logs (ledger and timeline), snapshots carry the
+pending question so undo restores it. Q7 trust / Q11 safety
+strengthened, grades unchanged. Mockup tests 12/12, suite
+307/307 root+repo. Spend $0.

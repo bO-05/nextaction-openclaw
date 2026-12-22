@@ -342,3 +342,8 @@ Pushed baf8a37cbb490d8266f44faa3891b7805e1d1af2, live head read back. Spend $0/$
 Run start 2026-12-22 14:50 WIB. Last: CSV restore losses pushed baf8a37 14:38, tests 305. This firing overlaps that unit, so claims mockup-only fresh owner bark (mockup/index.html + test_mockup.py + copies + logs), no engine files. Anti-duplicate: 14:18 mockup clear-line and 14:38 engine CSV lanes done/pushed, different gap to be reproduced before edit. Cap $0.05 planned $0. Timeouts: 0.
 Run 14:50 WIB done locally: mockup draft bound to its deal (was approvable under another person, outbox mislabelled), mockup tests 11/11, suite 306/306 root+repo, copies identical, node harness verified mismatch + happy path. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces (surname answer has no undo snapshot/log, spotted); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed c4c773aad7b71d5feb86b9bdcf635cc4add6df2e, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 15:13 WIB. Last: mockup draft-deal binding pushed c4c773a, live head verified list_commits, tests 306. Claimed: surname answer undo/log bark (next-resume spotted; mockup/index.html + test_mockup.py + copies + BUILD-LOG/AUDIT/LOOP). Anti-duplicate: 14:50 lane done/pushed, no open same-files claim. Cap $0.05 planned $0. Timeouts: 0.
+Run 15:13 WIB done locally: surname answer snapshot+ledger/timeline log, undo restores pending question, mockup tests 12/12, suite 307/307 root+repo, copies identical, node harness verified answer/undo/skip/uncertain-undo. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).

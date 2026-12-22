@@ -1706,3 +1706,20 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   still lands labelled Jonah Park. Mockup tests 11/11, suite
   306/306 root and repo. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 15:13 WIB: surname answer undoable and logged
+- Owner bark on mockup: forward Ravi, extract, answer "Ravi Menon".
+  The contact completed with no undo snapshot and no ledger entry,
+  so one Undo fell through to "add Ravi" and deleted the whole
+  deal, question included, instead of reverting the name.
+  Reproduced in node harness before fix (undoDepth stayed 1,
+  folioSeq stayed 1, Ravi gone after one undo).
+- Fixed: resolveSurname snapshots before mutating ("complete
+  Ravi's name"), logs ledger + timeline history (owner:answer),
+  and snapshots now carry the pending question so undoing any
+  answered question (surname or uncertain amount) brings the
+  question back instead of dropping it. Harness verified answer,
+  undo-to-Ravi with question restored, skip path unchanged,
+  uncertain-answer undo. Mockup tests 12/12, suite 307/307 root
+  and repo. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.
