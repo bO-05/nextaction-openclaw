@@ -3599,3 +3599,25 @@ class TestChampionBuyerAndAgeInStage(unittest.TestCase):
         self.assertEqual((deal["champion"], deal["economic_buyer"]),
                          ("Sarah Lim", "Tom Reed"))
         self.assertEqual(deal["stage_since"], "2026-12-22")
+
+
+class TestWonStaleContractNextDropped(unittest.TestCase):
+    def test_won_reemitted_contract_next_is_dropped(self):
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "m1", "person": "Maya Chen",
+             "amount": 4800, "stage": "negotiation",
+             "next_action": "send contract",
+             "due_date": "2026-12-25"}, today="2026-12-22")
+        text = "We signed the contract today and paid $4,800 in full."
+        s.apply_event(
+            {"source_msg_id": "m2", "person": "Maya Chen",
+             "amount": 4800, "stage": "won",
+             "next_action": "Send contract to Maya Chen for signature",
+             "due_date": "2026-12-25",
+             "evidence": text, "source_text": text},
+            today="2026-12-27")
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "won")
+        self.assertIsNone(deal["next_action"])
+        self.assertIsNone(deal["due_date"])

@@ -528,6 +528,17 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
                               f"stored; quote the sentence that "
                               f"names them, exactly as written")
         out["evidence"] = evidence
+    if out.get("stage") == "won" and not owner_channel \
+            and re.search(r"\b(contract|agreement|sign|signature)\b",
+                          str(out.get("next_action") or ""), re.I) \
+            and re.search(r"\b(signed|countersigned|paid)\b",
+                          _fold_quote(" ".join(
+                              x for x in (evidence, source_text) if x))):
+        # Signed and paid, yet extraction re-emits the pre-close
+        # promise as the next action. That promise is done; a real
+        # follow-through (kickoff, invoice, onboarding) survives.
+        out.pop("next_action", None)
+        out.pop("due_date", None)
     if out.get("stage") == "won" and not owner_channel and _won_is_premature(
             " ".join(x for x in (evidence, source_text,
                                  out.get("next_action")) if x)):

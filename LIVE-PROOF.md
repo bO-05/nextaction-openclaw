@@ -93,3 +93,54 @@ stay local and are never published.
   local proxy was proof harness only; an owner with their own model
   key skips it, and anyone running a local proxy must keep it in a
   tracked background process or service the same way.
+
+## Lived week, 2026-12-22 (pro-level lane B)
+
+Multi-message, multi-day trajectory through real agent turns in the
+same isolated profile, mock customers only, fresh store, world-state
+assertion after every turn. Cap $0.15 stated first; proxy hard cap
+56 requests. Measured: 56 requests, 769,049 prompt and 7,623
+completion tokens, about $0.120 at list price. Gateway startup took
+about 2.5 minutes under parallel load; turns ran 17-46s after the
+first (173s, cold session plus load).
+
+Run 1, 6 of 7 assertions pass: forward Maya (negotiation, not won,
+$4,500 due 25 Dec), forward Jon ($12,000 proposal due 24 Dec),
+owner correction $4,500 to $4,800, snooze Jon to 29 Dec with digest
+as of 26 Dec (Maya overdue $4,800, Jon snoozed), signed-and-paid
+Maya won, cron digest produced in its isolated session with
+delivery not-delivered, no channel connected. The failure: a hedged
+forward, "budget might stretch to $15,000, not sure yet, checking
+with my partner", silently replaced Jon's confirmed $12,000 with no
+question. Also barked: won Maya still read Start here send contract.
+
+Fixes, each with regression tests: conditional amount wording
+(might, not sure, checking with, pending approval) no longer
+replaces a confirmed amount; it queues one owner question and
+answer --yes stores it. A first conditional budget still stores as
+a pipeline estimate. Won with no stated follow-through clears the
+stale pre-close promise; won re-emitting a contract/signing next
+action after signed-or-paid evidence drops it; a stated kickoff
+survives. Intake prompt now separates approximate amounts (store)
+from conditional amounts (uncertain).
+
+Runs 2-3 barked on routing: the agent claimed stored while writing
+a memory note, then ran the engine from the skill folder so the
+store landed there, a second wrong database. Skill now says storage
+means the engine CLI writing the workspace-root store, never claim
+stored without an ok engine result, and run commands from the
+workspace root.
+
+Run 4, fresh session and store: T1-T6 assertions all pass live,
+including the hedged $15,000 held behind a question with $12,000
+intact, owner answer storing $15,000, correction, snooze, and the
+26 Dec digest. T7 signed-and-paid applied won $4,800 to the store;
+the turn then hit the 56-request proxy cap during retries and was
+stopped, so its reply and timeline presentation are unproven in
+run 4. Timeline presentation was proven in run 1, thinly: one
+summary line, not the sourced fact list. That stays a bark.
+
+Channel boundary unchanged and honest: intake from a real
+WhatsApp or Telegram account and digest delivery into that chat
+remain unproven until the owner connects a channel. Everything
+upstream ran live, repeatedly, with failures published above.
