@@ -172,5 +172,45 @@ class DemoTest(unittest.TestCase):
         self.assertNotIn("empty until your first forwarded",
                          proc.stdout)
 
+    def test_setup_store_path_errors_are_plain_no_traceback(self):
+        # First-run bark 2026-12-23: `setup.sh --store` with no value
+        # died on an unbound variable, and a store path that was a
+        # folder or sat in a missing folder dumped a raw Python
+        # traceback. Q2's bar is plain errors a noob can act on.
+        here = os.path.dirname(os.path.abspath(__file__))
+        work = tempfile.mkdtemp()
+        shutil.copy(os.path.join(here, "setup.sh"),
+                    os.path.join(work, "setup.sh"))
+        engine_dir = os.path.join(work, "skill", "nextaction",
+                                  "scripts")
+        os.makedirs(engine_dir)
+        shutil.copy(os.path.join(here, "skill", "nextaction",
+                                 "scripts", "nextaction.py"),
+                    os.path.join(engine_dir, "nextaction.py"))
+
+        def run(*args):
+            return subprocess.run(
+                ["bash", "setup.sh", "--skip-openclaw", *args],
+                cwd=work, capture_output=True, text=True, timeout=60)
+
+        proc = run("--store")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--store needs a file path", proc.stdout)
+        self.assertNotIn("unbound variable", proc.stderr)
+        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+
+        proc = run("--store", work)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("is a folder, not a file", proc.stdout)
+        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+
+        nested = os.path.join(work, "new", "folder", "store.json")
+        proc = run("--store", nested)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("Created the folder", proc.stdout)
+        self.assertTrue(os.path.exists(nested))
+        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

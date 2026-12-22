@@ -695,3 +695,8 @@ PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. README first screen now
 names Maya Chen, the $4,500 promise, and Start here with verbatim
 demo digest lines, test-guarded against drift. Tests 347/347
 root+repo, spend $0.
+2026-12-23 01:43 WIB: Q2 PARTIAL strengthened, grades unchanged
+PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. First-run setup errors
+are plain words with the fix named; no unbound variable, no raw
+traceback for a missing --store value, folder path, or missing
+parent folder (created and named). Tests 348/348 root+repo.

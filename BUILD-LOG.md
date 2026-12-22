@@ -2324,3 +2324,20 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Tests 347/347 root+repo. Spend $0/$0.05. Q13 strengthened, grades
   unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live.
+
+## 2026-12-23 01:43 WIB Q2 first-run plain errors (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane Q2 noob first-run: fresh copy, setup/demo/wizard exactly
+  as a stranger runs them, no OpenClaw on PATH.
+- Bark reproduced: `bash setup.sh --store` died on an unbound
+  variable; `--store /tmp` (a folder) and a store in a missing
+  folder dumped raw Python tracebacks. Q2's bar is plain errors.
+- Fix in setup.sh: missing --store value names the fix with an
+  example (exit 2), a folder path is refused in plain words, a
+  missing parent folder is created and named, and a failed store
+  write prints one plain line instead of a traceback.
+- Dogfooded exact failing paths fresh: plain messages, nested
+  store created and verified. Tests 348/348 root+repo, copies
+  identical. Spend $0/$0.05. Q2 strengthened, grades unchanged;
+  lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

@@ -44,7 +44,13 @@ STORE="nextaction-store.json"
 SKIP_OPENCLAW=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --store) STORE="$2"; shift 2 ;;
+    --store)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then
+        echo "Option --store needs a file path, for example:"
+        echo "  bash setup.sh --store nextaction-store.json"
+        exit 2
+      fi
+      STORE="$2"; shift 2 ;;
     --skip-openclaw) SKIP_OPENCLAW=1; shift ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (try --help)"; exit 2 ;;
@@ -86,6 +92,23 @@ else
 fi
 
 echo "3. Store file: $STORE"
+if [ -d "$STORE" ]; then
+  echo "   That path is a folder, not a file. Nothing was changed."
+  echo "   Rerun with a file path, for example:"
+  echo "     bash setup.sh --store nextaction-store.json"
+  exit 1
+fi
+STORE_DIR="$(dirname "$STORE")"
+if [ ! -d "$STORE_DIR" ]; then
+  if mkdir -p "$STORE_DIR" 2>/dev/null; then
+    echo "   Created the folder $STORE_DIR for the store."
+  else
+    echo "   Could not create the folder $STORE_DIR."
+    echo "   Nothing was changed. Pick a folder you can write to:"
+    echo "     bash setup.sh --store nextaction-store.json"
+    exit 1
+  fi
+fi
 # Verify quietly: a noob needs one plain line, not the raw JSON
 # counts wall. A failed verify still prints its error and stops.
 verify_store() {
@@ -107,13 +130,22 @@ else
   # through a dry-run-free no-op: verify reports missing, then the
   # first real message creates it. To leave a ready file behind,
   # write the empty store shape the engine itself writes.
-  python3 - "$STORE" <<'PYEOF'
+  if ! python3 - "$STORE" <<'PYEOF'
 import json, sys
 store = {"people": [], "deals": [], "questions": [], "seq": 0,
          "seq_p": 0, "seq_d": 0, "applied_events": [], "undo_stack": []}
-with open(sys.argv[1], "w") as f:
-    json.dump(store, f, indent=1)
+try:
+    with open(sys.argv[1], "w") as f:
+        json.dump(store, f, indent=1)
+except OSError as exc:
+    print(f"   Could not write the store file: {exc.strerror or exc}.")
+    sys.exit(1)
 PYEOF
+  then
+    echo "   Nothing was changed. Pick a file path you can write to:"
+    echo "     bash setup.sh --store nextaction-store.json"
+    exit 1
+  fi
   verify_store
   echo "   Empty store created and verified."
 fi
