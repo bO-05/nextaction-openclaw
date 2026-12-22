@@ -25,6 +25,7 @@ import sys
 import tempfile
 import threading
 import time
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -44,7 +45,11 @@ pipeline, digest, timeline, snooze, or who promised what: read
 the engine CLI writing `nextaction-store.json` in this workspace
 root. After applying a message, run the engine `confirm
 --source-msg-id <id>` command; say stored only when it returns
-ok. A memory note or your summary is not storage.
+ok. A memory note or your summary is not storage. A forwarded
+or pasted customer message is itself the instruction to store it:
+never answer NO_REPLY or stay silent on one, even when it reads
+like a quote from someone else. Always reply with the engine
+relay line after confirm.
 """ + ROUTING_END
 
 
@@ -109,19 +114,39 @@ def parse_json(text):
         return None
 
 
+def valid_timezone(name):
+    """True only for a real IANA zone. A typo'd --timezone used to
+    pass the whole wizard, get baked into the rerun and cron
+    commands, and fail (or silently never fire) at cron-add time,
+    after the owner was told to expect an 08:00 digest in it."""
+    if not name or name.strip() != name:
+        return False
+    try:
+        ZoneInfo(name)
+        return True
+    except (ZoneInfoNotFoundError, ValueError, KeyError):
+        # No tzdata on this machine at all: fall back to shape so
+        # a valid zone is not rejected for a missing database.
+        return (not available_timezones()
+                and re.fullmatch(r"[A-Za-z_]+(/[A-Za-z0-9_+\-]+)+",
+                                 name) is not None)
+
+
 def detect_timezone():
     tz = os.environ.get("TZ", "").strip()
-    if "/" in tz:
+    if valid_timezone(tz):
         return tz
     try:
         link = os.readlink("/etc/localtime")
         if "zoneinfo/" in link:
-            return link.split("zoneinfo/", 1)[1]
+            name = link.split("zoneinfo/", 1)[1]
+            if valid_timezone(name):
+                return name
     except OSError:
         pass
     try:
         name = Path("/etc/timezone").read_text().strip()
-        if "/" in name:
+        if valid_timezone(name):
             return name
     except OSError:
         pass
@@ -347,11 +372,34 @@ class Wizard:
                 "no configured chat channels; live intake is not "
                 "proven until one is connected")
         if rc == 0 and out.strip():
-            names = [ln.strip("- ").strip() for ln in out.splitlines()
+            # Bark 2026-12-22: any non-empty output passed, so a
+            # disabled Telegram, an unpaired WhatsApp, and even a
+            # config warning all read "live ready" while intake
+            # was dead. Only a channel line with no dead-state
+            # marker counts; configured is not connected.
+            dead = ("disabled", "not paired", "unpaired",
+                    "disconnected", "not connected",
+                    "no configured", "logged out", "unauthorized",
+                    "pairing pending", "error", "failed")
+            lines = [ln.strip("- ").strip()
+                     for ln in out.splitlines()
                      if ln.strip().startswith("-")]
-            return self.check("Chat channel connected", True,
-                              "; ".join(names)[:200] or
-                              "a channel is configured")
+            live = [ln for ln in lines
+                    if ln and not any(m in ln.lower()
+                                      for m in dead)]
+            if live:
+                return self.check("Chat channel connected", True,
+                                  "; ".join(live)[:200])
+            state = "; ".join(lines)[:160] or out.strip()[:160]
+            self.owner_step(
+                f"Your chat channel is not live yet ({state}). "
+                f"Finish connecting it: {self.oc_cmd()} channels "
+                f"add (guided), approve pairing for your own "
+                f"account, then rerun {self.rerun_cmd()}")
+            return self.check(
+                "Chat channel connected", False,
+                f"no live channel in `channels list` output: "
+                f"{state}; live intake is not proven")
         self.owner_step(
             f"Connect the chat account you will forward from: "
             f"{self.oc_cmd()} channels add (guided), for example "
@@ -378,12 +426,27 @@ class Wizard:
                 "cannot verify or add the cron job until the "
                 "Gateway answers")
         cron_data = parse_json(getattr(self, "_cron_out", ""))
-        job_names = [j.get("name") for j in
-                     (cron_data or {}).get("jobs", [])
-                     if isinstance(j, dict)]
-        if CRON_NAME in job_names:
+        jobs = [j for j in (cron_data or {}).get("jobs", [])
+                if isinstance(j, dict)
+                and j.get("name") == CRON_NAME]
+        # Bark 2026-12-22: a present-but-disabled job passed as
+        # scheduled, so the digest silently never fired while
+        # the wizard said live ready. Missing `enabled` still
+        # counts (older CLI output); explicit false does not.
+        if any(j.get("enabled") is not False for j in jobs):
             return self.check("Morning digest cron", True,
                               f"{CRON_NAME} already scheduled")
+        if jobs:
+            self.owner_step(
+                f"The {CRON_NAME} cron job exists but is "
+                f"disabled, so no morning digest will fire. "
+                f"Re-enable it in OpenClaw, or remove it and "
+                f"rerun {self.rerun_cmd()} --add-cron. Then "
+                f"confirm the first digest actually arrives in "
+                f"your chat.")
+            return self.check(
+                "Morning digest cron", False,
+                f"{CRON_NAME} exists but is disabled")
         if self.args.add_cron:
             tz = self.args.timezone or detect_timezone()
             if not tz:
@@ -622,6 +685,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.timeout < 1:
         ap.error("--timeout must be at least 1 second")
+    if args.timezone and not valid_timezone(args.timezone):
+        ap.error(f"--timezone {args.timezone!r} is not a real IANA "
+                 "timezone; use Area/City, for example "
+                 "--timezone Asia/Jakarta")
     return Wizard(args).run_all()
 
 

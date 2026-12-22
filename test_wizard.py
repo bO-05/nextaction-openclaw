@@ -30,6 +30,10 @@ if args[:2] == ["skills", "check"]:
                       "modelVisible": ["nextaction"]}))
     raise SystemExit(0)
 if args[:2] == ["cron", "list"]:
+    if mode == "disabled":
+        print(json.dumps({"jobs": [{"name":
+              "nextaction-morning-digest", "enabled": False}]}))
+        raise SystemExit(0)
     if mode == "ready":
         print(json.dumps({"jobs": [{"name":
               "nextaction-morning-digest"}]}))
@@ -39,10 +43,12 @@ if args[:2] == ["cron", "list"]:
     raise SystemExit(1)
 if args[:2] == ["models", "status"]:
     print(json.dumps({"defaultModel":
-                      "fake/model" if mode == "ready" else None}))
+                      "fake/model" if mode in ("ready", "disabled") else None}))
     raise SystemExit(0)
 if args[:2] == ["channels", "list"]:
     print("- telegram (configured)" if mode == "ready" else
+          "- telegram (disabled)\n- whatsapp (not paired)"
+          if mode == "disabled" else
           "Chat channels:\n- no configured chat channels")
     raise SystemExit(0)
 print("unknown", args); raise SystemExit(2)
@@ -101,6 +107,20 @@ class WizardTests(unittest.TestCase):
         self.assertTrue(data["live_ready"])
         self.assertEqual(data["owner_steps"], [])
 
+    def test_disabled_channel_and_cron_not_live_ready(self):
+        # Bark 2026-12-22: disabled channel + disabled cron both
+        # passed, so live_ready was true while intake and the
+        # morning digest were dead.
+        rc, data, err = run_wizard("disabled", ["--strict"])
+        self.assertEqual(rc, 2, err)
+        self.assertFalse(data["live_ready"])
+        names = {c["name"]: c["ok"] for c in data["checks"]}
+        self.assertFalse(names["Chat channel connected"])
+        self.assertFalse(names["Morning digest cron"])
+        steps = " ".join(data["owner_steps"])
+        self.assertIn("not live yet", steps)
+        self.assertIn("exists but is disabled", steps)
+
     def test_owner_steps_carry_profile_and_exact_rerun(self):
         # Lane A live bark 2026-12-22: steps dropped --profile, so
         # literal following configured the default profile instead.
@@ -125,6 +145,22 @@ class WizardTests(unittest.TestCase):
         self.assertTrue(
             data["store"].endswith("/workspace/nextaction-store.json"),
             data["store"])
+
+    def test_typo_timezone_rejected_before_any_setup(self):
+        # First-run bark 2026-12-22: --timezone Not/AZone passed
+        # the whole wizard and was baked into rerun/cron commands.
+        with tempfile.TemporaryDirectory() as td:
+            store = Path(td) / "store.json"
+            p = subprocess.run(
+                [sys.executable, str(ROOT / "wizard.py"), "--json",
+                 "--openclaw", str(Path(td) / "missing"),
+                 "--store", str(store),
+                 "--timezone", "Asia/Jakrta"],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn("not a real IANA timezone", p.stderr)
+            self.assertIn("Asia/Jakarta", p.stderr)
+            self.assertFalse(store.exists())
 
     def test_strict_fails_when_not_live(self):
         rc, data, _ = run_wizard("unconfigured", ["--strict"])

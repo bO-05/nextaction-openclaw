@@ -661,3 +661,9 @@ grades unchanged PARTIAL Q2/Q3/Q10/Q13. Re-forward under a new
 source id after done no longer resurrects the finished next
 action; content/evidence idempotency, honest Already-stored relay.
 Tests 340/340 root+repo. WhatsApp unproven.
+
+2026-12-22 20:18 WIB channel-boundary lane: Q2/Q5 strengthened,
+grades unchanged PARTIAL Q2/Q3/Q10/Q13. Disabled/unpaired channel
+output and disabled cron job no longer read live-ready; observed
+state named with one exact owner step. Tests 341/341 root+repo.
+WhatsApp unproven.

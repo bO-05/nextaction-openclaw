@@ -2203,3 +2203,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-22 20:18 WIB channel-boundary wizard proof (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane channel-boundary wizard proof: what the wizard says
+  when the owner's channel or digest cron exists but is dead.
+- Bark reproduced: `- telegram (disabled)`, `- whatsapp (not
+  paired)`, and even a config warning all passed "Chat channel
+  connected", and a present-but-disabled morning-digest cron job
+  passed as scheduled. Together they could read live-ready while
+  intake and the digest were both dead, the exact trust lie a
+  pro catches on day one.
+- Fix: only a channel line with no dead-state marker (disabled,
+  unpaired, disconnected, logged out, pairing pending, error)
+  counts as connected; anything else fails with the observed
+  state named and one exact owner step. A cron job with explicit
+  `enabled: false` fails as disabled with a re-enable step;
+  missing `enabled` still counts for older CLI output, and one
+  enabled duplicate job still passes.
+- Dogfooded the exact failing inputs plus mixed live/disabled
+  channel and cron pairs. Tests 341/341 root+repo. Spend
+  $0/$0.05. Q2/Q5 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp intake still unproven live.
