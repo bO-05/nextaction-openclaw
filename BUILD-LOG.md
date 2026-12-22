@@ -2039,3 +2039,26 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Q10/Q5 strengthened, grades unchanged PARTIAL/PASS-Telegram;
   remaining lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live.
+
+## 2026-12-22 19:04 WIB disaster-recovery journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: backup -> truncated store -> verify/digest
+  -> restore -> digest, fresh store.
+- Bark reproduced: verify/digest refused plainly and said restore
+  from a backup, but `restore --from <backup> --confirm RESTORE`
+  itself refused with the same corrupt-store error, because the CLI
+  and the locked commit loaded the corrupt current store first.
+  The recovery command failed in the exact disaster it exists for.
+- Fix: restore never loads the current store first; inside the lock
+  it tries, and an unreadable current store is preserved untouched
+  as `<store>.corrupt-<stamp>.json` (0600) before the backup is
+  restored, with the result naming it and stating undo does not
+  bring it back. Healthy-store restore keeps one-undo semantics.
+  The corrupt-store error now names the newest backup beside the
+  store with the exact restore command tail.
+- Dogfooded: truncated store -> verify named the backup -> restore
+  ok, corrupt file preserved byte-identical, digest back with Maya
+  Chen $4,500 due today. Tests 331/331 root+repo (engine 291).
+  Spend $0/$0.05. Q10/Q12 strengthened, grades unchanged; remaining
+  lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

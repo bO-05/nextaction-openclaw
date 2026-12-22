@@ -1154,7 +1154,7 @@ def _stage_odds_note():
     return f"Weighted by stage odds ({odds})."
 
 class Store:
-    def __init__(self, path=None):
+    def __init__(self, path=None, load_existing=True):
         # Resolve symlinks so save() replaces the real file, not the link.
         self.path = os.path.realpath(path) if path else None
         self.data = {"people": [], "deals": [], "questions": [], "seq": 0,
@@ -1162,7 +1162,7 @@ class Store:
                      "applied_events": [], "undo_stack": []}
         self._existed = bool(self.path and os.path.exists(self.path))
         self._file_hash = None
-        if self._existed:
+        if self._existed and load_existing:
             self._load()
 
     def _load(self):
@@ -1173,7 +1173,7 @@ class Store:
             raise ValueError(
                 "the store file is not readable JSON, so nothing was "
                 "changed; restore it from a backup or move it aside to "
-                "start a fresh store")
+                "start a fresh store" + self._newest_backup_hint())
         data = _validate_store(data)
         data.setdefault("seq", 0)
         # Separate person/deal id sequences. Legacy stores carry one
@@ -1199,6 +1199,19 @@ class Store:
                 self._file_hash = hashlib.sha256(f.read()).hexdigest()
         except OSError:
             self._file_hash = None
+
+    def _newest_backup_hint(self):
+        # Disaster path: name the exact backup sitting beside the
+        # store instead of making the owner hunt for it.
+        if not self.path:
+            return ""
+        import glob as _glob
+        cands = _glob.glob(self.path + ".backup-*.json")
+        if not cands:
+            return ""
+        newest = max(cands, key=os.path.getmtime)
+        return (f". Newest backup beside it: {newest} "
+                f"(restore --from {newest} --confirm RESTORE)")
 
     def save(self):
         if not self.path:
@@ -1237,7 +1250,7 @@ class Store:
         except OSError:
             pass
 
-    def _locked(self, fn):
+    def _locked(self, fn, reload=True):
         """Run fn under an exclusive file lock, reloading the store first
         so concurrent CLI applies cannot silently overwrite each other."""
         if not self.path or fcntl is None:
@@ -1260,7 +1273,8 @@ class Store:
                 except OSError:
                     pass
                 if os.path.exists(self.path):
-                    self._load()
+                    if reload:
+                        self._load()
                     self._existed = True
                 elif self._existed:
                     # The store file was deleted outside the engine.
@@ -1945,20 +1959,51 @@ class Store:
         backup._load()  # raises plainly if not a valid store
         restored = _json_loads(_json_dumps(backup.data))
         def commit():
+            corrupt_aside = None
             if os.path.exists(self.path):
-                self._load()
-                self._snapshot(f"restore from "
-                               f"{os.path.basename(from_path)}", today)
-                restored["undo_stack"] = self.data.get("undo_stack") or []
+                try:
+                    self._load()
+                except ValueError:
+                    # The disaster restore exists for: the current
+                    # store itself is unreadable. Preserve it aside
+                    # untouched, then restore; undo cannot bring a
+                    # corrupt file back, and the result says so.
+                    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+                    corrupt_aside = f"{self.path}.corrupt-{stamp}.json"
+                    n = 1
+                    while os.path.exists(corrupt_aside):
+                        n += 1
+                        corrupt_aside = (f"{self.path}.corrupt-"
+                                         f"{stamp}-{n}.json")
+                    shutil.copyfile(self.path, corrupt_aside)
+                    try:
+                        os.chmod(corrupt_aside, 0o600)
+                    except OSError:
+                        pass
+                    self._file_hash = None
+                else:
+                    self._snapshot(f"restore from "
+                                   f"{os.path.basename(from_path)}",
+                                   today)
+                    restored["undo_stack"] = (self.data.get(
+                        "undo_stack") or [])
             self.data = restored
             self.save()
-            return {"ok": True, "restored_from": os.path.abspath(from_path),
-                    "store": os.path.abspath(self.path),
-                    "people": len(restored["people"]),
-                    "deals": len(restored["deals"]),
-                    "note": "one undo brings back the store from "
-                            "before the restore"}
-        return self._locked(commit)
+            result = {"ok": True,
+                      "restored_from": os.path.abspath(from_path),
+                      "store": os.path.abspath(self.path),
+                      "people": len(restored["people"]),
+                      "deals": len(restored["deals"]),
+                      "note": "one undo brings back the store from "
+                              "before the restore"}
+            if corrupt_aside:
+                result["corrupt_store_preserved"] = corrupt_aside
+                result["note"] = ("the store being replaced was not "
+                                  "readable, so it was preserved "
+                                  "untouched at corrupt_store_preserved "
+                                  "and undo does not bring it back")
+            return result
+        return self._locked(commit, reload=False)
 
     def review(self, today, days=7):
         """Weekly owner review: what closed, what is stuck, what is
@@ -7336,7 +7381,7 @@ def main(argv=None):
               f"empty pipeline. If your deals live elsewhere, pass "
               f"--store <path>.", file=sys.stderr)
     try:
-        store = Store(a.store)
+        store = Store(a.store, load_existing=(a.cmd != "restore"))
         if a.cmd == "apply":
             try:
                 ev = _json_load(sys.stdin)

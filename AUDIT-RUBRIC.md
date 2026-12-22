@@ -614,3 +614,10 @@ of whole-export drafting plus person-only apply that queued a
 which-deal question. Tests 330/330 root+repo, spend $0. Q10/Q5
 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL,
 WhatsApp and in-channel draft-approve-send unproven.
+
+2026-12-22 19:04 WIB: disaster-recovery lane. Restore over a
+truncated/wrong-shape current store now works (was refused by the
+corrupt store it exists to replace), corrupt file preserved aside
+untouched, undo limit stated, corrupt error names newest backup.
+Tests 331/331 root+repo, spend $0. Q10/Q12 strengthened, grades
+unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.

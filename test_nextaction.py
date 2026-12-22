@@ -2536,6 +2536,43 @@ class TestDailyWeekBarks(unittest.TestCase):
                 Store(path).restore(bad)
             self.assertEqual(Store(path).totals()["open_pipeline"], 1200)
 
+    def test_restore_over_corrupt_store_preserves_it_aside(self):
+        # Disaster path: restore exists for a corrupt current store,
+        # so restore itself must not refuse to load that store first.
+        import glob, subprocess, sys, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            s = Store(path)
+            s.apply_event({"source_msg_id": "m1", "person": "Ana Ruiz",
+                           "amount": 500}, today="2026-12-14")
+            b = s.backup()
+            with open(path) as f:
+                good = f.read()
+            with open(path, "w") as f:
+                f.write(good[:len(good) // 2])  # truncated mid-write
+            with self.assertRaises(ValueError) as cm:
+                Store(path)
+            self.assertIn(b["backup"], str(cm.exception))
+            r = subprocess.run(
+                [sys.executable, os.path.join(HERE, "nextaction.py"),
+                 "--store", path, "restore", "--from", b["backup"],
+                 "--confirm", "RESTORE"],
+                capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("corrupt_store_preserved", r.stdout)
+            self.assertIn("undo does not bring it back", r.stdout)
+            asides = glob.glob(path + ".corrupt-*.json")
+            self.assertEqual(len(asides), 1)
+            with open(asides[0]) as f:
+                self.assertEqual(f.read(), good[:len(good) // 2])
+            self.assertEqual(Store(path).totals()["open_pipeline"], 500)
+            # Valid JSON, wrong shape: same recovery, nothing lost.
+            with open(path, "w") as f:
+                f.write('{"people": "nope"}')
+            r = Store(path, load_existing=False).restore(b["backup"])
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(Store(path).totals()["open_pipeline"], 500)
+
     def test_weekly_review_closed_and_stuck(self):
         s = Store()
         s.apply_event({"source_msg_id": "m1", "person": "Sam Lee",
