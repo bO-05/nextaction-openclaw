@@ -78,6 +78,23 @@ class DemoTest(unittest.TestCase):
         self.assertIn("YYYY-MM-DD", out)
         self.assertFalse(os.path.exists(self.store))
 
+    def test_reset_and_remove_conflict_refused(self):
+        run(["--store", self.store])
+        code, out = run(["--store", self.store, "--reset",
+                         "--remove"])
+        self.assertEqual(code, 2)
+        self.assertIn("Pick one", out)
+        self.assertTrue(os.path.exists(self.store))
+
+    def test_build_refuses_non_demo_directly(self):
+        real = os.path.join(self.dir, "real.json")
+        with open(real, "w") as f:
+            json.dump({"people": []}, f)
+        import datetime
+        with self.assertRaises(ValueError):
+            demo.build(real, datetime.date(2026, 12, 22))
+        self.assertTrue(os.path.exists(real))
+
 
 if __name__ == "__main__":
     unittest.main()

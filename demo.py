@@ -16,6 +16,7 @@ import argparse
 import datetime
 import json
 import os
+import shlex
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -84,6 +85,10 @@ def is_demo_store(path):
 
 
 def build(path, today):
+    if os.path.exists(path) and not is_demo_store(path):
+        raise ValueError(
+            f"{path} exists and is not a NextAction sample store; "
+            "refusing to overwrite it")
     if os.path.exists(path):
         os.remove(path)
     store = Store(path)
@@ -91,7 +96,27 @@ def build(path, today):
     # recognises the sample after the owner undoes a change.
     store.data[MARKER] = True
     for event, days_ago in sample_events(today):
-        store.apply_event(event, today=_day(today, -days_ago))
+        # Sample events go through the same evidence gate as real
+        # intake: the quote must state the amount (and signed /
+        # role names), or the engine rightly refuses to store it.
+        event = dict(event)
+        bits = [f"budget is ${event['amount']:,}"]
+        if event.get("stage") == "won":
+            bits.append("contract signed")
+        for role in ("champion", "economic_buyer"):
+            if event.get(role):
+                bits.append(f"{event[role]} is named for this deal")
+        text = ", ".join(bits) + "."
+        event.setdefault("evidence", text)
+        event.setdefault("source_text", text)
+        result = store.apply_event(event,
+                                   today=_day(today, -days_ago))
+        # demo-007 is deliberately ambiguous (which Sam?) and
+        # queues the one waiting question; that is success here.
+        if not result.get("ok") and not result.get("queued_question"):
+            raise RuntimeError(
+                f"sample event {event['source_msg_id']} refused: "
+                f"{result.get('error')}")
     store.data[MARKER] = True
     # Sample target, set as sample construction (not an owner
     # action, so no undo snapshot): the digest then shows pipeline
@@ -120,6 +145,10 @@ def main(argv=None):
                         help="pretend today is YYYY-MM-DD "
                              "(for testing)")
     args = parser.parse_args(argv)
+    if args.reset and args.remove:
+        print("Pick one: --reset rebuilds the sample, --remove "
+              "deletes it. Nothing was changed.")
+        return 2
 
     try:
         today = (datetime.date.fromisoformat(args.today)
@@ -160,23 +189,26 @@ def main(argv=None):
     # Copy-paste lines must work from wherever the owner ran this.
     if os.path.abspath(os.getcwd()) == HERE:
         engine = "skill/nextaction/scripts/nextaction.py"
-        demo_cmd = "python3 demo.py"
+        demo_cmd = ["python3", "demo.py"]
         setup_cmd = "./setup.sh"
     else:
         engine = os.path.join(HERE, "skill/nextaction/scripts/nextaction.py")
-        demo_cmd = f"python3 {os.path.join(HERE, 'demo.py')}"
+        demo_cmd = ["python3", os.path.join(HERE, "demo.py")]
         setup_cmd = os.path.join(HERE, "setup.sh")
+    q_engine, q_store = shlex.quote(engine), shlex.quote(args.store)
     print("Try next, copy and paste:")
-    print(f"  python3 {engine} --store {args.store} "
+    print(f"  python3 {q_engine} --store {q_store} "
           "search --format md -- 'maya'")
-    print(f"  python3 {engine} --store {args.store} "
+    print(f"  python3 {q_engine} --store {q_store} "
           "timeline -- 'Maya Chen'")
-    print(f"  python3 {engine} --store {args.store} "
+    print(f"  python3 {q_engine} --store {q_store} "
           "target --amount 50000 --period quarter")
-    print(f"  python3 {engine} --store {args.store} undo")
-    print(f"Start over:  {demo_cmd} --reset")
-    print(f"Remove it:   {demo_cmd} --remove")
-    print(f"Real use:    {setup_cmd}  (then forward messages in "
+    print(f"  python3 {q_engine} --store {q_store} undo")
+    q_demo = " ".join(shlex.quote(x) for x in demo_cmd)
+    print(f"Start over:  {q_demo} --reset")
+    print(f"Remove it:   {q_demo} --remove")
+    print(f"Real use:    {shlex.quote(setup_cmd)}  "
+          "(then forward messages in "
           "your OpenClaw chat)")
     return 0
 

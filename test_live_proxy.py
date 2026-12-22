@@ -4,6 +4,7 @@ import json
 import unittest
 
 import live_proxy
+import threading
 
 
 class FakeHelper:
@@ -23,6 +24,7 @@ def make_proxy(max_requests=2):
     p.max_requests = max_requests
     p.log_path = None
     p.requests = 0
+    p._lock = threading.Lock()
     p.prompt_tokens = 0
     p.completion_tokens = 0
     return p
@@ -50,6 +52,60 @@ class LiveProxyTests(unittest.TestCase):
         first = json.loads(text.splitlines()[0][6:])
         self.assertEqual(first["choices"][0]["delta"]["content"],
                          "hello")
+
+    def test_cap_holds_under_parallel_calls(self):
+        p = make_proxy(5)
+        results = []
+        def hit():
+            results.append(p.chat({"messages": []})[0])
+        threads = [threading.Thread(target=hit) for _ in range(20)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(results.count(200), 5)
+        self.assertEqual(results.count(429), 15)
+
+    def test_handler_exact_path_and_content_length(self):
+        import http.client
+        from http.server import ThreadingHTTPServer
+        p = make_proxy(5)
+        server = ThreadingHTTPServer(("127.0.0.1", 0),
+                                     live_proxy.make_handler(p))
+        t = threading.Thread(target=server.serve_forever,
+                             daemon=True)
+        t.start()
+        try:
+            port = server.server_address[1]
+            def req(method, path, body=None, headers=None):
+                c = http.client.HTTPConnection("127.0.0.1", port,
+                                               timeout=5)
+                c.request(method, path, body=body,
+                          headers=headers or {})
+                r = c.getresponse()
+                data = r.read()
+                c.close()
+                return r.status, data
+            # suffix path must not spend
+            self.assertEqual(req("POST", "/evil/chat/completions",
+                                 b"{}", {"Content-Length": "2"})[0],
+                             404)
+            # query string on the real route works
+            body = json.dumps({"messages": []}).encode()
+            self.assertEqual(
+                req("POST", "/v1/chat/completions?x=1", body,
+                    {"Content-Length": str(len(body))})[0], 200)
+            # bad / huge / missing content-length refused, no hang
+            self.assertEqual(req("POST", "/v1/chat/completions",
+                                 b"{}", {"Content-Length": "abc"})[0],
+                             413)
+            self.assertEqual(
+                req("POST", "/v1/chat/completions", b"{}",
+                    {"Content-Length": str(10 ** 9)})[0], 413)
+            self.assertEqual(req("GET", "/v1/models?x=1")[0], 200)
+            self.assertEqual(req("GET", "/evil/models")[0], 404)
+        finally:
+            server.shutdown()
 
 
 if __name__ == "__main__":

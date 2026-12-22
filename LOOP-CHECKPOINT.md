@@ -160,6 +160,17 @@ Pushed 9f64e09fa53ccd1420a3339e356e60fb81061ae7, live README read back.
 Pro round3 2026-12-22: won vs collected shipped (payment_status + invoice_due_date, overdue invoice owner chase vs waiting, totals collected/outstanding), tests 218/218 root+repo, rescore 97.92/97.73/97.73, spend $0. Push next. Next pro queue: champion/economic buyer, age-in-stage, coverage vs target. Q5 PARTIAL channel owner-gated.
 Pro round3 pushed d68e57f6bcad88d5f00e79d16f229634327a9c2d, live README read back (204 tests, collected/outstanding).
 Pro round4 2026-12-22: champion/economic buyer (evidence-name gate, nobody-named-to-sign flag) + age-in-stage (stage_since, 21/21/14/14 limits, stuck distinct from stale) shipped, tests 226 root/engine 212, rescore 97.92/97.73/97.73, spend $0. Push next. Next pro queue: pipeline coverage vs target. Q5 PARTIAL channel owner-gated.
+Pro lane B lived week 2026-12-22: real turns, run4 T1-T6 pass,
+hedge guard + won stale-next + skill store-path rules shipped,
+spend $0.120/$0.15, tests 227 root engine 213, Q5 PARTIAL channel.
+Gateway/proxy stopped after; restart proxy then gateway profile
+nextaction-live to resume.
+
+Run start 2026-12-22 06:38 WIB. Last: close_date pushed 9f64e09, won-vs-collected landed parallel (tests 227 root). Picked: age-in-stage bark (pro queue; champion/coverage after). Cap $0.05 planned $0. Timeouts: 0.
+Run 06:38 WIB done: pipeline coverage vs target shipped (owner target command, coverage raw+weighted in totals/digest/JSON, other currencies excluded, undo both ways), tests 231/231 root+repo (engine 217), pushed 55d5d0b read back list_commits. Pro queue empty. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Run start 2026-12-22 07:32 WIB. Last: coverage pushed 55d5d0b, tests 231/231, pro queue empty. Picked: bark as owner fresh surfaces for lowest bounded gap; Q5 live PARTIAL channel owner-gated. Cap $0.05 planned $0. Timeouts: 0.
 
 Pro round5 completion 2026-12-22: period target (month/quarter/
 year window, wins inside only, undated excluded+named), gap to 3x
@@ -167,3 +178,11 @@ in money+deals at avg open deal, weekly pace, demo sample target,
 mockup coverage line live-computed. Tests 238 root/234 repo,
 engine 224, rescore 97.92/97.73/97.73, spend $0. Push next.
 Pro queue empty; next bark as owner. Q5 PARTIAL channel.
+
+Droid P2/P3 lane3 2026-12-22: review snoozed contradiction,
+delete orphan questions, correct terminal --confirm, stale
+fresh-full benchmark rescored 97.73, SKILL wrapper truth,
+demo evidence/quoting/conflict, wizard detect/timeout/cron-
+exact/channel-step, live_proxy exact path/thread lock/
+content-length bound. Tests 257 root OK engine 237, spend $0.
+Push next. Q5 PARTIAL channel owner-gated.

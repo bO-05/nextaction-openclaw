@@ -2,8 +2,8 @@
 """Engine tests. Fixture tests check planted ground truth integrity and
 that the engine reproduces expected totals/queue from expected events.
 They do NOT measure extraction accuracy; no model has run yet."""
-import json, os, unittest
-from nextaction import Store
+import json, os, tempfile, unittest
+from nextaction import Store as EngineStore
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -13,6 +13,34 @@ def ev(**kw):
             "deal_title": "Website redesign"}
     base.update(kw)
     return base
+
+class Store(EngineStore):
+    """Test store: a setup apply simulates a forwarded message that
+    states its amount/won/role claims, so evidence is synthesized
+    unless the test supplies it. Bypass tests use EngineStore raw,
+    because the real gate must reject those events untouched."""
+
+    def apply_event(self, ev, today=None, owner_channel=False,
+                    legacy_replay=False):
+        if isinstance(ev, dict) and not owner_channel \
+                and not legacy_replay \
+                and "evidence" not in ev and "source_text" not in ev:
+            bits = []
+            if ev.get("amount") is not None:
+                bits.append(f"budget is ${ev['amount']}")
+            if ev.get("stage") == "won":
+                bits.append("contract signed")
+            if ev.get("payment_status") == "paid":
+                bits.append("paid in full")
+            for role in ("champion", "economic_buyer"):
+                if ev.get(role):
+                    bits.append(f"{ev[role]} is named for this deal")
+            if bits:
+                ev = dict(ev)
+                ev["evidence"] = ev["source_text"] = ", ".join(bits)
+        return super().apply_event(
+            ev, today=today, owner_channel=owner_channel,
+            legacy_replay=legacy_replay)
 
 
 class TestEngine(unittest.TestCase):
@@ -236,8 +264,6 @@ class TestInjectionGuards(unittest.TestCase):
         self.assertIn("next_action_instruction", r["queued"])
         self.assertNotIn("roster", str(s.data["deals"][0]["next_action"]))
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
 
 
 class TestConfirmedAlias(unittest.TestCase):
@@ -256,7 +282,7 @@ class TestConfirmedAlias(unittest.TestCase):
 class TestUndatedMentionGuard(unittest.TestCase):
     def test_undated_mention_does_not_erase_dated_next_action(self):
         import tempfile, os
-        from nextaction import Store
+        from nextaction import Store as EngineStore
         with tempfile.TemporaryDirectory() as d:
             s = Store(os.path.join(d, "store.json"))
             s.apply_event({"source_msg_id": "x1", "person": "Jonah Park",
@@ -327,7 +353,9 @@ class TestDroidReviewFixes(unittest.TestCase):
             r = subprocess.run(
                 [sys.executable, os.path.join(HERE, "nextaction.py"),
                  "--store", path, "apply"],
-                input='{"source_msg_id":"m3","person":"Sam","amount":6000}',
+                input=('{"source_msg_id":"m3","person":"Sam","amount":6000,'
+                       '"evidence":"budget is $6000",'
+                       '"source_text":"budget is $6000"}'),
                 capture_output=True, text=True)
             self.assertEqual(r.returncode, 1)
             self.assertEqual(len(Store(path).data["questions"]), 1)
@@ -403,7 +431,9 @@ class TestDroidReviewFixes(unittest.TestCase):
             with ThreadPoolExecutor(max_workers=10) as pool:
                 list(pool.map(lambda ip: ip[1].communicate(json.dumps(
                     {"source_msg_id": f"m{ip[0]+1}",
-                     "person": f"Person {ip[0]+1}", "amount": 1000})),
+                     "person": f"Person {ip[0]+1}", "amount": 1000,
+                     "evidence": "budget is $1000",
+                     "source_text": "budget is $1000"})),
                     enumerate(procs)))
             s = Store(path)
             self.assertEqual(len(s.data["people"]), 11)
@@ -469,7 +499,12 @@ class TestDroidReviewFixes(unittest.TestCase):
                      "confidence": float("nan"), "amount": 5}):
             self.assertFalse(s.apply_event(bad)["ok"], bad)
         self.assertEqual(s.data["people"], [])
-        for amt in (float("nan"), float("inf"), True, "4,500"):
+        for amt in (float("nan"), float("inf"), "NaN", "Infinity"):
+            r = s.apply_event({"source_msg_id": f"a{amt}", "person": "Alice",
+                               "amount": amt})
+            self.assertFalse(r["ok"], amt)
+            self.assertIn("not a finite number", r["error"])
+        for amt in (True, "4,500"):
             r = s.apply_event({"source_msg_id": f"a{amt}", "person": "Alice",
                                "amount": amt})
             self.assertIn("amount_invalid", r["queued"])
@@ -1356,6 +1391,124 @@ class TestCsvImport(unittest.TestCase):
         self.assertEqual(second["skipped_duplicates"], 1)
         self.assertFalse(second["changed"])
         self.assertEqual(s.data, snapshot)
+
+    def test_export_ids_restore_duplicate_and_untitled_titles(self):
+        # Two same-name contacts merged into one person leave two
+        # deals sharing a title. Without identity columns the
+        # restore dropped the second deal and its money.
+        for title in ("Untitled deal", "Website"):
+            s = Store()
+            s.import_csv(
+                "person,company,email,title,stage,amount\n"
+                f"Maya Chen,Northwind,maya@northwind.example,"
+                f"{title},proposal,1000\n"
+                f"Maya Chen,Other Co,maya@other.example,"
+                f"{title},qualified,3000\n", "switch.csv")
+            self.assertTrue(
+                s.merge("p002", "p001", today="2026-12-22")["ok"])
+            self.assertEqual(s.totals()["open_pipeline"], 4000)
+            exported = s.export_csv()
+            self.assertTrue(exported.startswith("deal_id,person_id,"))
+            fresh = Store()
+            r = fresh.import_csv(exported, "export.csv")
+            self.assertEqual(r["created_deals"], 2, r)
+            self.assertEqual(r["created_people"], 1, r)
+            self.assertEqual(fresh.totals(), s.totals())
+            self.assertEqual(
+                [(d["id"], d["person_id"], d["title"], d["amount"])
+                 for d in fresh.data["deals"]],
+                [(d["id"], d["person_id"], d["title"], d["amount"])
+                 for d in s.data["deals"]])
+            snapshot = json.loads(json.dumps(fresh.data))
+            again = fresh.import_csv(exported, "export.csv")
+            self.assertEqual(again["created_deals"], 0)
+            self.assertEqual(again["merged"], 0)
+            self.assertEqual(again["skipped_duplicates"], 2)
+            self.assertFalse(again["changed"])
+            self.assertEqual(fresh.data, snapshot)
+
+    def test_export_person_ids_keep_same_name_contacts_apart(self):
+        s = Store()
+        s.import_csv(
+            "person,company,email,title,amount\n"
+            "Maya Chen,Northwind,maya@northwind.example,Website,100\n"
+            "Maya Chen,Other Co,maya@other.example,Website,200\n",
+            "switch.csv")
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "export.csv")
+        self.assertEqual(r["created_people"], 2, r)
+        self.assertEqual(r["created_deals"], 2, r)
+        self.assertEqual(fresh.totals()["open_pipeline"], 300)
+        self.assertEqual([p["id"] for p in fresh.data["people"]],
+                         ["p001", "p002"])
+
+    def test_import_deal_id_collision_never_mixes_records(self):
+        s = Store()
+        s.import_csv(
+            "person,company,email,title,amount\n"
+            "Maya Chen,Northwind,maya@northwind.example,Website,100\n"
+            "Maya Chen,Other Co,maya@other.example,Website,200\n",
+            "switch.csv")
+        other = Store()
+        text = "Logo is $500"
+        other.apply_event(
+            {"source_msg_id": "m1", "person": "Sam Okafor",
+             "deal_title": "Logo", "amount": 500,
+             "evidence": text, "source_text": text},
+            today="2026-12-22")
+        r = other.import_csv(s.export_csv(), "export.csv")
+        # d001 already belongs to Sam / Logo: skipped and reported,
+        # no orphan Maya p001 created. d002 is new and imports.
+        self.assertEqual(r["created_deals"], 1, r)
+        self.assertEqual(r["skipped_bad"], 1, r)
+        self.assertIn("already belongs to Sam Okafor / Logo",
+                      r["skipped"][0]["reason"])
+        self.assertEqual(other.totals()["open_pipeline"], 700)
+        self.assertEqual(
+            [(p["id"], p["name"]) for p in other.data["people"]],
+            [("p001", "Sam Okafor"), ("p002", "Maya Chen")])
+
+    def test_imported_ids_move_sequence_and_bad_ids_refused(self):
+        s = Store()
+        r = s.import_csv(
+            "deal_id,person_id,person,title,amount\n"
+            "d050,p040,Maya Chen,Website,100\n", "ids.csv")
+        self.assertEqual(r["created_deals"], 1, r)
+        self.assertEqual((s._id("d"), s._id("p")), ("d051", "p041"))
+        bad = Store()
+        r2 = bad.import_csv(
+            "deal_id,person,title,amount\n"
+            "=evil,Maya Chen,Website,100\n", "bad.csv")
+        self.assertEqual(r2["created_deals"], 0)
+        self.assertIn("does not read as an id",
+                      r2["bad_rows"][0]["reason"])
+        # Exports from before identity columns still restore.
+        legacy = (
+            "person,company,title,stage,amount,currency,next_action,"
+            "due_date,close_date,payment_status,invoice_due_date,"
+            "champion,economic_buyer,sources\n"
+            "Maya Chen,Northwind,Website,proposal,1200.50,USD,,,,,,"
+            ",,m1\n")
+        restored = Store()
+        r3 = restored.import_csv(legacy, "export.csv")
+        self.assertEqual(r3["created_deals"], 1, r3)
+        self.assertEqual(restored.totals()["open_pipeline"], 1200.50)
+
+    def test_idless_row_against_duplicate_titles_is_skipped(self):
+        s = Store()
+        s.import_csv(
+            "deal_id,person_id,person,title,amount\n"
+            "d001,p001,Maya Chen,Website,1000\n"
+            "d002,p001,Maya Chen,Website,3000\n", "ids.csv")
+        r = s.import_csv(
+            "person,title,amount\nMaya Chen,Website,999\n",
+            "noid.csv")
+        self.assertEqual(r["created_deals"], 0, r)
+        self.assertEqual(r["merged"], 0, r)
+        self.assertEqual(r["skipped_bad"], 1, r)
+        self.assertIn("more than one deal titled 'Website'",
+                      r["skipped"][0]["reason"])
+        self.assertEqual(s.totals()["open_pipeline"], 4000)
 
     def test_dry_run_writes_nothing(self):
         import tempfile
@@ -2949,6 +3102,101 @@ class EvidenceGateTests(unittest.TestCase):
     MSG = ("Maya C. just said budget is now $12k, up from $9.5k, "
            "proposal Friday pls")
 
+    def test_no_evidence_claims_store_nothing(self):
+        # Droid P1: the gate was opt-in. Omitting evidence and
+        # source_text stored the amount, won stage, and role names
+        # unchecked. Each claim alone must now store nothing.
+        claims = ({"amount": 12000}, {"stage": "won"},
+                  {"payment_status": "paid"},
+                  {"champion": "Sarah Lim"},
+                  {"economic_buyer": "Tom Reed"},
+                  {"amount": 15000, "stage": "won",
+                   "champion": "Sarah Lim"})
+        for claim in claims:
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "b1", "person": "Maya Chen",
+                 **claim}, today="2026-12-22")
+            self.assertFalse(r["ok"], (claim, r))
+            self.assertIn("without evidence", r["error"])
+            self.assertEqual(s.data["people"], [])
+            self.assertEqual(s.data["deals"], [])
+            self.assertEqual(s.data["questions"], [])
+
+    def test_owner_channel_is_the_only_bypass(self):
+        s = EngineStore()
+        r = s.apply_event(
+            {"source_msg_id": "b2", "person": "Maya Chen",
+             "amount": 12000, "stage": "won",
+             "champion": "Sarah Lim", "economic_buyer": "Tom Reed",
+             "owner_confirmed": True},
+            today="2026-12-22", owner_channel=True)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.totals()["won"], 12000)
+        # The flag inside forwarded JSON is not the bypass.
+        s2 = EngineStore()
+        r = s2.apply_event(
+            {"source_msg_id": "b3", "person": "Maya Chen",
+             "amount": 12000, "owner_confirmed": True},
+            today="2026-12-22")
+        self.assertFalse(r["ok"], r)
+        self.assertEqual(s2.data["deals"], [])
+
+    def test_conditional_hedge_left_out_of_quote_stores_nothing(self):
+        s = EngineStore()
+        text = "budget might stretch to $15,000, checking with partner"
+        r = s.apply_event(
+            {"source_msg_id": "b4", "person": "Maya Chen",
+             "amount": 15000, "evidence": "$15,000",
+             "source_text": text}, today="2026-12-22")
+        self.assertFalse(r["ok"], r)
+        self.assertIn("left the hedge out", r["error"])
+        self.assertEqual(s.data["deals"], [])
+
+    def test_extension_number_states_no_amount(self):
+        for quote in ("call me on ext 4500 about the quote",
+                      "call me on extension 4500 about the quote",
+                      "call me on extension number 4500",
+                      "call 555-0100 x4500 about the quote"):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "b5", "person": "Maya Chen",
+                 "amount": 4500, "evidence": quote,
+                 "source_text": quote}, today="2026-12-22")
+            self.assertFalse(r["ok"], (quote, r))
+            self.assertEqual(s.data["deals"], [])
+        s = EngineStore()
+        quote = "budget is $4,500, call me on ext 4500"
+        r = s.apply_event(
+            {"source_msg_id": "b6", "person": "Maya Chen",
+             "amount": 4500, "evidence": quote,
+             "source_text": quote}, today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+
+    def test_strict_json_rejects_nan_and_infinity(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s.json")
+            for raw in ('{"source_msg_id":"j1","person":"Maya Chen",'
+                        '"amount":NaN}',
+                        '{"source_msg_id":"j1","person":"Maya Chen",'
+                        '"amount":Infinity}',
+                        '{"source_msg_id":"j1","person":"Maya Chen",'
+                        '"amount":1e999}'):
+                r = subprocess.run(
+                    [sys.executable, os.path.join(HERE, "nextaction.py"),
+                     "--store", path, "apply"], input=raw,
+                    capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, (raw, r.stdout))
+                self.assertIn("not readable JSON", r.stdout)
+            self.assertFalse(os.path.exists(path))
+            with open(path, "w") as f:
+                f.write('{"people":[],"deals":[],"questions":[],'
+                        '"seq":0,"applied_events":[],"undo_stack":[],'
+                        '"target":{"amount":NaN}}')
+            with self.assertRaises(ValueError):
+                EngineStore(path)
+
     def test_real_quote_stores_and_timeline_shows_their_words(self):
         s = Store()
         r = s.apply_event(
@@ -3728,3 +3976,136 @@ class TestPipelineCoverageTarget(unittest.TestCase):
         self.assertIsNone(r["coverage"]["deals_needed_for_3x"])
         self.assertIn("no open deals yet to size that in deals",
                       r["note"])
+
+
+class TestLiveEfficiencyRelayAndTimeline(unittest.TestCase):
+    """2026-12-22 lived-week efficiency barks: relay line verbatim,
+    placeholder "None" never stored, timeline same-day order and
+    cleared wording, already-won re-confirm drops pre-close next."""
+
+    def _maya(self, s):
+        text = ("The revised quote at $4,500 works for us. "
+                "Please send the contract by 2026-12-25.")
+        return s.apply_event(
+            {"source_msg_id": "wa-001", "person": "Maya Chen",
+             "company": "Northwind Bakery", "amount": 4500,
+             "stage": "negotiation", "next_action": "send contract",
+             "due_date": "2026-12-25", "evidence": text,
+             "source_text": text}, today="2026-12-22")
+
+    def test_relay_line_one_line_from_stored_state(self):
+        s = Store()
+        r = self._maya(s)
+        self.assertEqual(
+            r["relay"],
+            "Stored: Maya Chen (Northwind Bakery), negotiation, "
+            "$4,500. Next: send contract by 25 Dec. Source wa-001.")
+        self.assertNotIn("\n", r["relay"])
+
+    def test_placeholder_none_next_action_means_absent(self):
+        s = Store()
+        self._maya(s)
+        text = "We signed the contract today and paid $4,500 in full."
+        r = s.apply_event(
+            {"source_msg_id": "wa-002", "person": "Maya Chen",
+             "stage": "won", "payment_status": "paid",
+             "next_action": "None", "evidence": text,
+             "source_text": text}, today="2026-12-27")
+        self.assertTrue(r["ok"])
+        deal = s.data["deals"][0]
+        self.assertIsNone(deal["next_action"])
+        self.assertNotIn("None", s.timeline_markdown("Maya Chen"))
+        self.assertNotIn("Next:", r["relay"])
+
+    def test_timeline_same_day_keeps_recorded_order(self):
+        s = Store()
+        self._maya(s)
+        s.correct(s.data["deals"][0]["id"], 4800,
+                         today="2026-12-22")
+        md = s.timeline_markdown("Maya Chen")
+        self.assertLess(md.index("wa-001"), md.index("owner:correct"))
+
+    def test_already_won_reconfirm_clears_preclose_next(self):
+        s = Store()
+        self._maya(s)
+        deal = s.data["deals"][0]
+        deal["stage"] = "won"  # legacy store: won, stale next kept
+        text = "Paid $4,500 in full, thank you."
+        r = s.apply_event(
+            {"source_msg_id": "wa-003", "person": "Maya Chen",
+             "stage": "won", "payment_status": "paid",
+             "evidence": text, "source_text": text},
+            today="2026-12-27")
+        self.assertTrue(r["ok"])
+        self.assertIsNone(deal["next_action"])
+        self.assertIsNone(deal["due_date"])
+
+class TestDroidP2P3Lane3(unittest.TestCase):
+    """2026-12-22 Droid P2/P3: review snoozed contradiction,
+    delete orphan questions, correct terminal protection."""
+
+    def _store(self):
+        return Store()
+
+    def test_review_snoozed_overdue_not_claimed_clear(self):
+        s = self._store()
+        s.apply_event(ev(source_msg_id="m1", person="Ana Ruiz",
+                         company="Casa Verde", amount=5000,
+                         stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-20"), today="2026-12-22")
+        s.snooze("d001", until="2026-12-29", today="2026-12-22")
+        md = s.review_markdown("2026-12-22")
+        self.assertIn("Parked: 1 snoozed, first back 29 Dec", md)
+        self.assertIn("## Snoozed (1)", md)
+        self.assertNotIn("nothing overdue on you", md)
+        self.assertNotIn("nothing due today", md)
+        self.assertNotIn("\n\n\n", md)
+
+    def test_delete_sweeps_orphan_questions(self):
+        s = self._store()
+        s.apply_event(ev(source_msg_id="m1", person="Ana Ruiz",
+                         company="Casa Verde", amount=5000,
+                         stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-20"), today="2026-12-22")
+        s.data["questions"] = [
+            {"question": "deal?", "source_msg_id": "a",
+             "deal_id": "d001"},
+            {"question": "ghost person?", "source_msg_id": "b",
+             "person_id": "p999"},
+            {"question": "merge ghost?", "source_msg_id": "c",
+             "merge_candidate_id": "p998"},
+            {"question": "still valid?", "source_msg_id": "d",
+             "person_id": "p001"}]
+        r = s.delete(deal_id="d001")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["questions_removed"], 3)
+        self.assertEqual([q["question"] for q in s.data["questions"]],
+                         ["still valid?"])
+        r = s.delete(person_id="p001")
+        self.assertEqual(r["questions_removed"], 1)
+        self.assertEqual(s.data["questions"], [])
+
+    def test_correct_terminal_needs_confirm_id(self):
+        s = self._store()
+        text = "Signed for $6,000 today."
+        s.apply_event({"source_msg_id": "m1", "person": "Sam Lee",
+                       "amount": 6000, "stage": "won",
+                       "evidence": text, "source_text": text},
+                      today="2026-12-22")
+        deal_id = s.data["deals"][0]["id"]
+        r = s.correct(deal_id, amount=1, today="2026-12-22")
+        self.assertFalse(r["ok"])
+        self.assertIn("--confirm " + deal_id, r["error"])
+        self.assertEqual(s.totals()["won"], 6000)
+        r = s.correct(deal_id, amount=6500, today="2026-12-22",
+                      confirm=deal_id)
+        self.assertTrue(r["ok"])
+        self.assertEqual(s.totals()["won"], 6500)
+
+
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

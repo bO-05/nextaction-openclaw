@@ -112,6 +112,26 @@ class WizardTests(unittest.TestCase):
             self.assertTrue(data["engine_ready"])
             self.assertFalse(data["live_ready"])
 
+    def test_missing_openclaw_path_not_claimed_found(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = subprocess.run(
+                [sys.executable, str(ROOT / "wizard.py"), "--json",
+                 "--openclaw", str(Path(td) / "missing"),
+                 "--store", str(Path(td) / "store.json")],
+                capture_output=True, text=True, timeout=120)
+            data = json.loads(p.stdout)
+            names = {c["name"]: c["ok"] for c in data["checks"]}
+            self.assertFalse(names["OpenClaw found"])
+            self.assertTrue(data["engine_ready"])
+
+    def test_bad_timeout_refused_plainly(self):
+        p = subprocess.run(
+            [sys.executable, str(ROOT / "wizard.py"),
+             "--timeout", "0"],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("--timeout must be at least 1", p.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

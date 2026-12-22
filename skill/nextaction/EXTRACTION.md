@@ -125,7 +125,12 @@ Optional, include only when stated:
   copied from the message, the sentence that states the amount, date,
   or stage. Never paraphrase. The engine checks the quote is really
   in `source_text` and that a claimed amount is stated inside the
-  quote; an invented quote or amount stores nothing. The quote rides
+  quote; an invented quote or amount stores nothing. Omitting both
+  fields is not a bypass: an amount, won stage, paid status, or named
+  champion/economic buyer without evidence and source_text stores
+  nothing. Only the owner's own words applied with `--owner-channel`
+  bypass the gate. A conditional amount's quote must keep the hedge
+  words, or the event is refused. The quote rides
   on the stored facts and shows on the timeline in their words.
 - `source_text` (string, required at intake): the full forwarded
   message exactly as received. Transient proof for the evidence gate;

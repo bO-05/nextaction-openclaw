@@ -1117,6 +1117,36 @@ Pushed 9f64e09fa53ccd1420a3339e356e60fb81061ae7, live README read back verified.
 - Dogfood bark found and fixed: stuck/no-buyer counts in the needs line while the only row sat under due-soon with no visible flag; flags now stamp the row itself. Invented economic buyer refused by evidence gate; real champion stored, timeline shows her name and in-negotiation-since.
 - Tests 226/226 root (engine 212, 8 new), scorer 4/4, six engine copies identical, mockup JS node --check clean (no Playwright in this shell, interactive click not re-verified). Rescore unchanged 97.92/97.73/97.73 gate pass duplicates 0. Spend $0/$0.05. Push next. Next pro queue: pipeline coverage vs target. Q5 PARTIAL channel owner-gated.
 
+## 2026-12-22 pro-level lane B, real OpenClaw lived week
+Gateway/proxy restarted tracked, mock only, cap $0.15, measured
+about $0.120 (56 requests, 769,049 prompt, 7,623 completion).
+Run 1: 6/7 world-state assertions, cron digest produced,
+not-delivered channel boundary. Barks fixed: conditional amount
+silently replacing confirmed amount (now queues question, answer
+stores), won stale send-contract Start here (clears unless stated
+follow-through; re-emitted contract next dropped), agent claiming
+stored via memory note and store landing in skill folder (skill
+hard rule: engine CLI, workspace-root store, no stored claim
+without ok). Run 4 T1-T6 all pass live incl hedge held; T7 won
+applied then proxy cap hit on retries, reply unproven that run.
+Tests 227 root, engine 213. LIVE-PROOF updated. Push next.
+
+## Pro round5 2026-12-22 06:38 loop: pipeline coverage vs target
+Last pro-queue item. Bark: totals answered open/weighted/won but not
+"is the pipeline enough to hit my number", and no target surface
+existed. Shipped owner `target` command (set amount/currency/by,
+bare reports, --clear, one undo each way, plain errors): coverage =
+open pipeline in target currency over still-to-win (target minus
+signed won), raw and weighted by stage odds, attainment and
+collected stated, under-3x cover and past target date said plainly,
+other currencies never count, no target means no coverage claim.
+Line rides totals markdown so digest and totals agree; totals JSON
+carries coverage object. Dogfood demo: $50,000 by 31 Jan, won $6,000
+(12%, collected $0), still to win $44,000, cover 0.73x raw 0.31x
+weighted, under 3x warning. Tests 231/231 root+repo (engine 217,
+4 new), six engine copies identical. Spend $0/$0.05. Q5 PARTIAL
+channel owner-gated.
+
 ## Pro round5 completion 2026-12-22: period, gap, deals needed
 - Core coverage landed in the 06:38 loop run (target command, raw
   and weighted coverage in digest/review/totals). This lane closed
@@ -1143,3 +1173,38 @@ Pushed 9f64e09fa53ccd1420a3339e356e60fb81061ae7, live README read back verified.
   engine copies identical, mockup JS node --check clean.
   Rescore published events unchanged 97.92/97.73/97.73.
   Spend $0/$0.05. Q5 PARTIAL channel owner-gated.
+
+## 2026-12-22 Droid P2/P3 fix lane3
+
+Review snoozed contradiction: a snoozed overdue deal made the
+weekly review claim "nothing overdue on you" beside its own
+snoozed row, with a blank summary. Review now prints
+"Parked: N snoozed, first back <date>" and suppresses the
+needs-you clear claims while anything is snoozed. Delete now
+sweeps orphan questions (deal_id, person_id, or
+merge_candidate_id pointing at a deleted record) and reports
+questions_removed. Correct on a won/lost deal now requires
+--confirm <deal-id>, same confirmation as delete, so closed
+money cannot be restated by a relayed correction; open deals
+unchanged. Stale benchmark: fresh-fixture full-contract saved
+events rescored under the current engine at core 97.73%,
+all-field 98.18%, 0 questions (first published 90.91% before
+the January-roll and stale-next fixes); BENCHMARK and README
+corrected with the old number named, fresh-full-score.json
+regenerated, no model spend. SKILL wrapper truth:
+scripts/nextaction.py is a full engine copy, not a thin
+wrapper; SKILL, README, and score.py now say so. Demo nits:
+sample events carry evidence so the evidence gate stores them
+(demo was silently empty), --reset with --remove refused,
+build() refuses a non-demo file directly, copy-paste paths
+shell-quoted. Wizard nits: missing/non-executable --openclaw
+not claimed found, --timeout below 1 refused, cron presence
+parsed by exact job name not substring, channel-unreadable
+gives the owner step, cron command shell-quoted.
+live_proxy: exact routes only (suffix paths cannot spend,
+query strings work), Content-Length missing/non-numeric/
+negative/huge refused 413 with an 8 MB bound, non-object JSON
+refused, cap counter and token totals lock-guarded under
+ThreadingHTTPServer, non-integer max_tokens capped. Tests:
+257 root discovery OK (engine 237), new regression tests for
+each item. Spend $0. Q5 live PARTIAL, channel owner-gated.

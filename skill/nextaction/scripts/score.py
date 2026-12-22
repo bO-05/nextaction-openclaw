@@ -18,6 +18,13 @@ deals count against the score:
 
 Feeding expected events back in must score 100 percent. That checks the
 scorer, not any model. No model accuracy is claimed by this script.
+
+Evidence honesty: published benchmark events were extracted before
+the evidence gate existed and carry no evidence/source_text. Those
+replay through the engine's internal legacy_replay path and are
+counted in the result; a legacy rescore measures extraction and
+engine state handling, and does not prove current forwarded intake
+passes the gate. Events that do carry evidence go through the gate.
 """
 import argparse, importlib.util, json, os, sys
 
@@ -25,8 +32,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _load_engine():
-    # Explicit path load: scripts/nextaction.py is the CLI wrapper, so a
-    # plain `import nextaction` from this folder would run the wrapper.
+    # Explicit path load: scripts/nextaction.py is a full engine copy
+    # (not a thin wrapper), and a plain `import nextaction` from this
+    # folder could pick up a stray module instead of the bundled one.
     # Bundled engine only: never the cwd or an env-supplied path, so a
     # stray nextaction.py cannot be executed by pointing the scorer at it.
     for cand in (os.path.join(HERE, "..", "nextaction.py"),
@@ -98,11 +106,23 @@ def _next_action_match(got, want):
     return len(a & b) / max(1, len(a | b)) >= 0.5
 
 
+def _needs_evidence(ev):
+    return isinstance(ev, dict) and (
+        ev.get("amount") is not None or ev.get("stage") == "won"
+        or ev.get("payment_status") == "paid"
+        or ev.get("champion") or ev.get("economic_buyer"))
+
+
 def score(events, expected):
     store = Store()
     rejected = 0
+    legacy_replay_events = 0
     for ev in events:
-        if not store.apply_event(ev).get("ok"):
+        legacy = _needs_evidence(ev) and not (
+            ev.get("evidence") and ev.get("source_text"))
+        if legacy:
+            legacy_replay_events += 1
+        if not store.apply_event(ev, legacy_replay=legacy).get("ok"):
             rejected += 1
     people = {p["id"]: p for p in store.data["people"]}
     deals = store.data["deals"]
@@ -171,6 +191,14 @@ def score(events, expected):
             sum(1 for f in facts if f.get("source_msg_id")) / len(facts), 4) if facts else 0.0,
         "facts": len(facts),
         "totals": store.totals(),
+        "legacy_replay_events": legacy_replay_events,
+        "evidence_gate_note": (
+            f"{legacy_replay_events} event(s) predated the evidence "
+            "gate and replayed without it; this score does not "
+            "prove current forwarded intake passes the gate"
+            if legacy_replay_events else
+            "every amount/won/role claim carried evidence and "
+            "passed the gate"),
         "misses": misses,
     }
     return result
@@ -185,14 +213,15 @@ def main(argv=None):
                     help="score ground-truth events (scorer sanity, not a model)")
     a = ap.parse_args(argv)
     with open(a.expected) as f:
-        expected = json.load(f)
+        expected = _engine._json_load(f)
     if a.perfect:
         events = expected_events(expected)
     else:
         with open(a.events) as f:
-            data = json.load(f)
+            data = _engine._json_load(f)
         events = data["events"] if isinstance(data, dict) else data
-    print(json.dumps(score(events, expected), indent=1))
+    print(json.dumps(score(events, expected), indent=1,
+                     allow_nan=False))
     return 0
 
 

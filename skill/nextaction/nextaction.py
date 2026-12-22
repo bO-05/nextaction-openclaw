@@ -22,6 +22,35 @@ try:
 except ImportError:  # non-POSIX fallback: locking becomes a no-op
     fcntl = None
 
+
+def _strict_constant(value):
+    # Python's json accepts NaN/Infinity, which are not JSON. A
+    # forwarded event or store carrying them is unreadable input,
+    # never a number that can poison totals or sorting.
+    raise ValueError(f"{value} is not valid JSON")
+
+
+def _strict_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"{value} is not a finite JSON number")
+    return number
+
+
+def _json_load(fileobj):
+    return json.load(fileobj, parse_constant=_strict_constant,
+                     parse_float=_strict_float)
+
+
+def _json_loads(text):
+    return json.loads(text, parse_constant=_strict_constant,
+                      parse_float=_strict_float)
+
+
+def _json_dumps(value, **kwargs):
+    kwargs.setdefault("allow_nan", False)
+    return json.dumps(value, **kwargs)
+
 STAGES = ["discovery", "qualified", "proposal", "negotiation", "won", "lost"]
 TERMINAL = {"won", "lost"}
 # Won is signed; collected is paid. Conflating them is how a seller
@@ -273,17 +302,23 @@ def _evidence_amounts(text):
 
     Date and time numbers state no amount: "by 24 Dec" must not
     evidence a $24 deal, "Dec 24, 2026" neither 24 nor 2026, a
-    3pm call not $3. A year-shaped number counts only with a
-    currency marker ($2026, 2026 dollars, 2,026)."""
+    3pm call not $3. A phone extension states no amount either:
+    "call me on ext 4500" is not a $4,500 budget. A year-shaped
+    number counts only with a currency marker ($2026, 2026
+    dollars, 2,026)."""
     values = []
     lowered = text.casefold()
     for match in re.finditer(
             r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
             r"\s*(k|m|juta|jt|ribu|rb)?\b", lowered):
         raw, suffix = match.group(1), match.group(2)
+        before = lowered[max(0, match.start(1) - 24):match.start(1)]
+        after = lowered[match.end(1):match.end(1) + 16]
+        if re.search(
+                r"\b(?:ext\.?|extension|x)\s*(?:no\.?|number|#)?\s*$",
+                before):
+            continue
         if not suffix:
-            before = lowered[max(0, match.start(1) - 14):match.start(1)]
-            after = lowered[match.end(1):match.end(1) + 16]
             if re.match(r"(?:st|nd|rd|th)\b", after) \
                     or re.match(r"\s*(?:am|pm)\b", after) \
                     or re.match(r":\d{2}\b", after) \
@@ -357,7 +392,8 @@ def _amount_is_conditional(text):
         r"if approved|subject to|hopefully|stretch to)\b", t))
 
 
-def validate_event(ev, evidence_checked=False, owner_channel=False):
+def validate_event(ev, evidence_checked=False, owner_channel=False,
+                   legacy_replay=False):
     """Type-check before any mutation. Returns (cleaned, error).
 
     Evidence gate: intake passes the forwarded text transiently as
@@ -365,9 +401,17 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
     it. Code checks the quote is really in the message and, when an
     amount is claimed, that the amount is stated in the quote. The
     full text is never stored; only the short quote rides on the
-    facts. evidence_checked is internal, for the owner answer path
+    facts. The gate is not opt-in: a forwarded event claiming an
+    amount, a won stage, a paid status, or a named champion or
+    economic buyer without both evidence and source_text stores
+    nothing. Only an apply explicitly marked owner_channel (the
+    owner's own words, CLI --owner-channel) bypasses it.
+    evidence_checked is internal, for the owner answer path
     re-applying a held event whose quote was checked at intake;
-    event JSON cannot set it."""
+    legacy_replay is internal, for rescoring published benchmark
+    events extracted before the gate existed, and the scorer must
+    label that replay as not proving current intake. Event JSON
+    can set neither."""
 
     if not isinstance(ev, dict):
         return None, "that update was not readable as one event; nothing was stored"
@@ -474,6 +518,15 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
         out["invoice_due_date"] = ev["invoice_due_date"]
     if ev.get("amount") is not None:
         out["amount"] = ev["amount"]  # parsed in apply, queued if bad
+        if not isinstance(ev["amount"], bool):
+            try:
+                parsed_amount = float(ev["amount"])
+            except (TypeError, ValueError):
+                parsed_amount = None
+            if parsed_amount is not None \
+                    and not math.isfinite(parsed_amount):
+                return None, ("the amount was not a finite number, "
+                              "so nothing was stored")
     if ev.get("currency") is not None:
         cur = _clean_str(ev["currency"])
         out["currency"] = cur.upper() if cur else ev["currency"]
@@ -492,6 +545,26 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
     if source_text is not None and len(source_text) > 8000:
         return None, ("the source text is longer than 8000 characters, "
                       "so nothing was stored")
+    claims = []
+    if out.get("amount") is not None:
+        claims.append("an amount")
+    if out.get("stage") == "won":
+        claims.append("a won stage")
+    if out.get("payment_status") == "paid":
+        claims.append("a paid status")
+    if out.get("champion"):
+        claims.append("a champion")
+    if out.get("economic_buyer"):
+        claims.append("an economic buyer")
+    if claims and not owner_channel and not legacy_replay \
+            and evidence is None and source_text is None:
+        named = claims[0] if len(claims) == 1 else \
+            ", ".join(claims[:-1]) + f" and {claims[-1]}"
+        return None, (f"the update claimed {named} without evidence, "
+                      f"so nothing was stored; pass evidence with "
+                      f"the exact supporting words and source_text "
+                      f"with the full forwarded message, or apply "
+                      f"the owner's own words with --owner-channel")
     if evidence is not None and source_text is None \
             and not evidence_checked:
         return None, ("the evidence quote arrived without the message "
@@ -520,6 +593,21 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
                               "quote, so nothing was stored; quote the "
                               "sentence that states the amount, exactly "
                               "as written")
+            if amt is not None and math.isfinite(amt) and amt > 0 \
+                    and not _amount_is_conditional(evidence) \
+                    and any(_amount_is_conditional(sentence)
+                            and any(abs(v - amt) < 0.01
+                                    for v in _evidence_amounts(sentence))
+                            for sentence in re.split(
+                                r"[.!?;\n]+", source_text)):
+                # Quoting only "$15,000" out of "might stretch to
+                # $15,000" launders a conditional amount into a
+                # confirmed one. The hedge is part of the evidence.
+                return None, ("the amount was stated as conditional "
+                              "in the message but the evidence quote "
+                              "left the hedge out, so nothing was "
+                              "stored; quote the whole conditional "
+                              "sentence, exactly as written")
     if evidence is not None:
         # A named champion or buyer must be named in the quote, the
         # same gate the amount passes: an invented name in a role
@@ -556,8 +644,11 @@ def validate_event(ev, evidence_checked=False, owner_channel=False):
 
 
 def _event_hash(ev):
-    return hashlib.sha256(json.dumps(
-        ev, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+    # Internal identity only, never emitted: a non-finite amount
+    # still needs a stable hash on its way to rejection.
+    return hashlib.sha256(_json_dumps(
+        ev, sort_keys=True, ensure_ascii=False, default=str,
+        allow_nan=True).encode()).hexdigest()
 
 
 # --- CSV import ---------------------------------------------------------
@@ -612,6 +703,11 @@ IMPORT_HEADERS = {
     "budget owner": "economic_buyer",
     "lost reason": "lost_reason", "reason lost": "lost_reason",
     "closed lost reason": "lost_reason",
+    # Identity columns from NextAction's own export. They are what
+    # let two deals with the same title (or two contacts with the
+    # same name) restore as two records instead of one.
+    "deal id": "deal_id", "person id": "person_id",
+    "contact id": "person_id",
 }
 # Incumbent stage words, mapped once and documented in README/SKILL.
 # Anything outside this table and STAGES is a bad row, reported with the
@@ -637,10 +733,18 @@ IMPORT_STAGES = {
     "won": "won", "closed won": "won",
     "lost": "lost", "closed lost": "lost",
 }
-EXPORT_HEADERS = ["person", "company", "title", "stage", "amount",
-                  "currency", "next_action", "due_date", "close_date",
+EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
+                  "title", "stage", "amount", "currency",
+                  "next_action", "due_date", "close_date",
                   "payment_status", "invoice_due_date",
                   "champion", "economic_buyer", "sources"]
+# Exports written before identity columns existed still restore;
+# their amounts parse as plain numbers exactly like new exports.
+LEGACY_EXPORT_HEADERS = ["person", "company", "title", "stage",
+                         "amount", "currency", "next_action",
+                         "due_date", "close_date", "payment_status",
+                         "invoice_due_date", "champion",
+                         "economic_buyer", "sources"]
 _CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 _CURRENCY_CODES = {"USD", "EUR", "GBP", "JPY", "IDR", "SGD", "AUD",
                    "CAD", "CHF", "CNY", "INR", "MYR", "THB", "PHP",
@@ -956,8 +1060,8 @@ class Store:
     def _load(self):
         try:
             with open(self.path) as f:
-                data = json.load(f)
-        except json.JSONDecodeError:
+                data = _json_load(f)
+        except ValueError:
             raise ValueError(
                 "the store file is not readable JSON, so nothing was "
                 "changed; restore it from a backup or move it aside to "
@@ -1004,7 +1108,8 @@ class Store:
         fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
         try:
             with os.fdopen(fd, "w") as f:
-                json.dump(self.data, f, indent=1, ensure_ascii=False)
+                json.dump(self.data, f, indent=1, ensure_ascii=False,
+                          allow_nan=False)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, self.path)
@@ -1071,6 +1176,18 @@ class Store:
         self.data["seq"] = max(self.data.get("seq", 0),
                                self.data[counter])
         return f"{prefix}{self.data[counter]:03d}"
+
+    def _bump_seq_past(self, prefix, rid):
+        """An imported record keeps its exported id, so the id
+        sequence must move past it or a later new record would be
+        issued the same id."""
+        m = re.fullmatch(prefix + r"(\d+)", rid or "")
+        if m:
+            counter = "seq_" + prefix
+            self.data[counter] = max(self.data.get(counter, 0),
+                                     int(m.group(1)))
+            self.data["seq"] = max(self.data.get("seq", 0),
+                                   self.data[counter])
 
     # --- identity -------------------------------------------------------
     def find_person(self, name=None, email=None, company=None):
@@ -1513,7 +1630,7 @@ class Store:
         at large store sizes the oldest entries drop first and undo
         depth shrinks instead of the file growing."""
         stack = self.data.setdefault("undo_stack", [])
-        raw = json.dumps({k: v for k, v in self.data.items()
+        raw = _json_dumps({k: v for k, v in self.data.items()
                           if k != "undo_stack"},
                          ensure_ascii=False).encode()
         stack.append({"label": label,
@@ -1521,7 +1638,7 @@ class Store:
                       "data_z": base64.b64encode(
                           zlib.compress(raw, 6)).decode()})
         del stack[:-self.UNDO_LIMIT]
-        while len(stack) > 1 and len(json.dumps(stack).encode()) \
+        while len(stack) > 1 and len(_json_dumps(stack).encode()) \
                 > self.UNDO_BYTE_LIMIT:
             stack.pop(0)
 
@@ -1553,7 +1670,7 @@ class Store:
     def _undo_state(self, entry):
         try:
             if "data_z" in entry:
-                state = json.loads(zlib.decompress(
+                state = _json_loads(zlib.decompress(
                     base64.b64decode(entry["data_z"])))
             else:  # pre-compression store files
                 state = copy.deepcopy(entry["data"])
@@ -1639,7 +1756,7 @@ class Store:
             return {"ok": False, "error": "that is the store itself, "
                     "so nothing was restored; pick a backup file"}
         with open(from_path, encoding="utf-8") as f:
-            raw = json.load(f)
+            raw = _json_load(f)
         if not isinstance(raw, dict) or not isinstance(
                 raw.get("people"), list) or not isinstance(
                 raw.get("deals"), list):
@@ -1648,7 +1765,7 @@ class Store:
                 f"(no people/deals lists), so nothing was restored")
         backup = Store(from_path)
         backup._load()  # raises plainly if not a valid store
-        restored = json.loads(json.dumps(backup.data))
+        restored = _json_loads(_json_dumps(backup.data))
         def commit():
             if os.path.exists(self.path):
                 self._load()
@@ -1833,6 +1950,11 @@ class Store:
                 summary.append(rate + ".")
             if needs:
                 summary.append("Needs you: " + ", ".join(needs) + ".")
+            if r.get("snoozed"):
+                back = min(x["snoozed_until"] for x in r["snoozed"])
+                summary.append(
+                    f"Parked: {len(r['snoozed'])} snoozed, "
+                    f"first back {_fmt_date(back)}.")
             lines.append(" ".join(summary))
         # A won deal with a dated kickoff sits in Won and in a due
         # section below. The Won row then points down instead of
@@ -1869,6 +1991,26 @@ class Store:
                     continue
                 if title == "Negotiation, nobody named to sign" \
                         and r.get("no_economic_buyer"):
+                    continue
+                # A snoozed deal is parked out of every needs-you
+                # section, so an empty section does not mean the
+                # promise is not overdue or undated; it means the
+                # owner parked it. Claiming "nothing overdue"
+                # beside a snoozed row due last week contradicts
+                # the row itself, so those clear claims stay out
+                # while anything is snoozed.
+                if r.get("snoozed") and title in (
+                        "Overdue on you",
+                        "Waiting on them, past their date",
+                        "Due today", "Due in the next 7 days",
+                        "Close date slipped, still open",
+                        "Closing in the next 14 days",
+                        "Invoices overdue, chase payment",
+                        "Won, not invoiced yet",
+                        "Invoices waiting on them",
+                        "Stuck in stage",
+                        "Negotiation, nobody named to sign",
+                        "Stale", "No due date"):
                     continue
                 clear.append(clear_label)
                 continue
@@ -1932,9 +2074,11 @@ class Store:
         lines.extend(["", self.totals_markdown().strip()])
         return "\n".join(lines) + "\n"
 
-    def apply_event(self, ev, today=None, owner_channel=False):
+    def apply_event(self, ev, today=None, owner_channel=False,
+                    legacy_replay=False):
         return self._locked(lambda: self._apply_event(
-            ev, today, owner_channel=owner_channel))
+            ev, today, owner_channel=owner_channel,
+            legacy_replay=legacy_replay))
 
     def _queue_question(self, question, src, fields=None, person_id=None,
                         deal_id=None, event=None, held_values=None,
@@ -2080,7 +2224,7 @@ class Store:
 
     def _apply_event(self, ev, today=None, owner_channel=False,
                      forced_person_id=None, new_person=False,
-                     forced_deal_id=None):
+                     forced_deal_id=None, legacy_replay=False):
         """Apply one extracted event. Required: source_msg_id, person.
         Optional: email, company, aliases (confirmed alternate names),
         deal_title, amount, stage, next_action, due_date, close_date
@@ -2090,7 +2234,8 @@ class Store:
         currency. Uncertain identity fields and low-confidence events are
         held behind a question with their payload, never stored as fact."""
         ev, error = validate_event(ev, evidence_checked=owner_channel,
-                               owner_channel=owner_channel)
+                               owner_channel=owner_channel,
+                               legacy_replay=legacy_replay)
         if error:
             return {"ok": False, "error": error}
         # Trust boundary: owner_confirmed and a correction that
@@ -2413,6 +2558,14 @@ class Store:
                     deal["lost_reason"] = None
             else:
                 confirmed.add("stage")
+                if stage == "won" and not ev.get("next_action") \
+                        and deal.get("next_action") and re.search(
+                            r"\b(contract|sign|quote|proposal)\b",
+                            deal["next_action"], re.I):
+                    # Already-won deal re-confirmed signed/paid: a
+                    # leftover pre-close promise is done, not next.
+                    deal["next_action"] = None
+                    deal["due_date"] = None
 
         if ev.get("lost_reason"):
             if "lost_reason" in uncertain:
@@ -3079,16 +3232,17 @@ class Store:
                 "due_date": new_due.isoformat(),
                 "was_due": old_due, "note": note}
 
-    def correct(self, deal_id, amount=None, today=None):
+    def correct(self, deal_id, amount=None, today=None,
+                confirm=None):
         """Owner fixes a wrong amount in plain words (typo in the
         forwarded message, budget changed on a call). No apply
         JSON to hand-craft. Records a sourced owner fact and the
         amount history, one undo reverses, plain errors change
         nothing."""
         return self._locked(lambda: self._correct(
-            deal_id, amount, today))
+            deal_id, amount, today, confirm))
 
-    def _correct(self, deal_id, amount, today):
+    def _correct(self, deal_id, amount, today, confirm=None):
         today = parse_date(today) if today else date.today()
         deal, err = self._deal_or_error(deal_id)
         if err:
@@ -3111,6 +3265,19 @@ class Store:
                     "changed"}
         if new_amount == int(new_amount):
             new_amount = int(new_amount)
+        # Terminal protection: correcting a won or lost deal
+        # rewrites closed money, the number win rate and
+        # collected totals stand on. The owner may still fix a
+        # typo, but only by repeating the deal id, the same
+        # confirmation delete uses, so an agent relaying a
+        # forwarded "correction" cannot quietly restate history.
+        if deal["stage"] in TERMINAL and confirm != deal_id:
+            return {"ok": False, "error":
+                    f"that deal is already {deal['stage']}, so "
+                    f"correcting it rewrites closed money; "
+                    f"nothing was changed. If the amount is "
+                    f"really wrong, rerun with "
+                    f"--confirm {deal_id}"}
         old_amount = deal.get("amount")
         if old_amount == new_amount:
             return {"ok": False, "error":
@@ -3788,31 +3955,37 @@ class Store:
             if not any(d["id"] == deal_id for d in self.data["deals"]):
                 return {"ok": False, "error": f"no deal with id {deal_id} in this store; nothing was deleted"}
             self._snapshot(f"delete deal {deal_id}")
-            before = len(self.data["deals"])
             self.data["deals"] = [d for d in self.data["deals"]
                                   if d["id"] != deal_id]
-            self.data["questions"] = [q for q in self.data["questions"]
-                                      if q.get("deal_id") != deal_id]
-            if len(self.data["deals"]) == before:
-                return {"ok": False, "error": f"no deal with id {deal_id} in this store; nothing was deleted"}
         elif person_id:
             if not any(p["id"] == person_id for p in self.data["people"]):
                 return {"ok": False, "error": f"no person with id {person_id} in this store; nothing was deleted"}
             self._snapshot(f"delete person {person_id}")
-            deal_ids = {d["id"] for d in self.data["deals"]
-                        if d["person_id"] == person_id}
             self.data["people"] = [p for p in self.data["people"]
                                    if p["id"] != person_id]
             self.data["deals"] = [d for d in self.data["deals"]
                                   if d["person_id"] != person_id]
-            self.data["questions"] = [
-                q for q in self.data["questions"]
-                if q.get("person_id") != person_id
-                and q.get("deal_id") not in deal_ids]
         else:
             return {"ok": False, "error": "say what to delete: --person-id or --deal-id"}
+        # No orphan questions: a waiting question that points at a
+        # deleted deal or person (directly, or as the merge
+        # candidate) can never be answered truthfully, and asking
+        # it in every digest is a lie by persistence. Sweep any
+        # question whose referenced id no longer exists.
+        people_ids = {p["id"] for p in self.data["people"]}
+        deal_ids = {d["id"] for d in self.data["deals"]}
+        before_q = len(self.data["questions"])
+        self.data["questions"] = [
+            q for q in self.data["questions"]
+            if (not q.get("deal_id") or q["deal_id"] in deal_ids)
+            and (not q.get("person_id")
+                 or q["person_id"] in people_ids)
+            and (not q.get("merge_candidate_id")
+                 or q["merge_candidate_id"] in people_ids)]
+        removed = before_q - len(self.data["questions"])
         self.save()
-        return {"ok": True, "deleted": deal_id or person_id}
+        return {"ok": True, "deleted": deal_id or person_id,
+                "questions_removed": removed}
 
     # --- views ----------------------------------------------------------
     def person(self, pid):
@@ -5053,7 +5226,7 @@ class Store:
                 entry["deals"] = context[:self.ROSTER_DEALS_MAX]
             people.append(entry)
         truncated = eligible > len(people)
-        while people and len(json.dumps(
+        while people and len(_json_dumps(
                 {"people": people}, ensure_ascii=False)) \
                 > self.ROSTER_PAYLOAD_MAX:
             people.pop()
@@ -5079,7 +5252,9 @@ class Store:
         people = self._people_by_id()
         for d in self.data["deals"]:
             p = people[d["person_id"]]
-            w.writerow([cell(p["name"]), cell(p.get("company")), cell(d["title"]),
+            w.writerow([d["id"], d["person_id"],
+                        cell(p["name"]), cell(p.get("company")),
+                        cell(d["title"]),
                         d["stage"],
                         d["amount"] if d["amount"] is not None else "",
                         d.get("currency", "USD"),
@@ -5102,8 +5277,14 @@ class Store:
         and a real run takes one snapshot before swapping the result
         in: one undo restores the pre-import store. Bad rows are
         reported by spreadsheet row number and skipped; good rows
-        still import. A row whose person and deal title already exist
-        merges by filling empty fields only. It never overwrites a
+        still import. A row carrying a deal_id is that deal: the id
+        restores as-is, re-importing it fills empty fields only, and
+        an id that already belongs to a different person or title is
+        skipped and reported, never merged into the wrong record.
+        That is what lets duplicate titles and merged untitled deals
+        survive a restore with totals intact. A row without ids
+        whose person and deal title already exist merges by filling
+        empty fields only. It never overwrites a
         stored value; differences are reported as conflicts and the
         stored value stays. Re-running the same file therefore
         creates nothing new. Every imported fact carries a source id
@@ -5185,8 +5366,10 @@ class Store:
                 f"{base} has no header row, so nothing was imported"))
             return report
         headers = [h.strip() for h in rows[0]]
-        own_export = [_norm_header(h) for h in headers] == \
-            [_norm_header(h) for h in EXPORT_HEADERS]
+        norm_headers = [_norm_header(h) for h in headers]
+        own_export = norm_headers in (
+            [_norm_header(h) for h in EXPORT_HEADERS],
+            [_norm_header(h) for h in LEGACY_EXPORT_HEADERS])
         col_field = {}
         for idx, header in enumerate(headers):
             field = IMPORT_HEADERS.get(_norm_header(header))
@@ -5252,9 +5435,15 @@ class Store:
                      date_format, report, today=None):
         # Index existing deals once; per-row scans made import
         # quadratic at a few thousand deals.
-        self._import_deal_index = {
-            (d["person_id"], norm(d["title"])): d
-            for d in self.data["deals"]}
+        self._import_deal_index = {}
+        for d in self.data["deals"]:
+            key = (d["person_id"], norm(d["title"]))
+            # Two deals can share a person and title. The title
+            # slot then holds None: a row without a deal_id cannot
+            # say which one it means, so it is skipped and
+            # reported instead of merging into an arbitrary one.
+            self._import_deal_index[key] = (
+                d if key not in self._import_deal_index else None)
         self._import_today = (parse_date(today).isoformat() if today
                               else date.today().isoformat())
         for offset, cells in enumerate(rows[1:]):
@@ -5349,6 +5538,15 @@ class Store:
                                f"column says {currency}; the column "
                                f"wins"})
             currency = currency or amount_currency or "USD"
+            deal_id = raw.get("deal_id") or None
+            person_id = raw.get("person_id") or None
+            for label, rid in (("deal id", deal_id),
+                               ("person id", person_id)):
+                if rid and not re.fullmatch(
+                        r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", rid):
+                    problems.append(
+                        f"the {label} {rid!r} does not read as an "
+                        f"id (letters, digits, - and _ only)")
             if problems:
                 report["bad_rows"].append({
                     "row": row_no,
@@ -5368,13 +5566,33 @@ class Store:
                 "champion": raw.get("champion") or None,
                 "economic_buyer": raw.get("economic_buyer") or None,
                 "lost_reason": raw.get("lost_reason") or None,
-                "sources": raw.get("sources") or None}
+                "sources": raw.get("sources") or None,
+                "deal_id": deal_id, "person_id": person_id}
             self._import_one(row_no, row_data, base, report)
 
     def _import_one(self, row_no, row, base, report):
         src = f"import:{base}:row{row_no}"
-        person, ambiguous, _ = self._resolve_person(
-            row["person"], row["email"], row["company"])
+        deal_id = row.get("deal_id")
+        person_id = row.get("person_id")
+        if person_id:
+            # The id is the identity. Same-name contacts stay
+            # distinct, and a renamed contact is still themselves.
+            person = next((p for p in self.data["people"]
+                           if p["id"] == person_id), None)
+            ambiguous = False
+            if person is not None and norm(row["person"]) not in (
+                    [norm(person["name"])]
+                    + [norm(a) for a in person.get("aliases", [])]):
+                report["warnings"].append({
+                    "row": row_no,
+                    "message": f"row {row_no}: person id "
+                               f"{person_id} is {person['name']} on "
+                               f"file, the file says "
+                               f"{row['person']!r}; the name on file "
+                               f"stays"})
+        else:
+            person, ambiguous, _ = self._resolve_person(
+                row["person"], row["email"], row["company"])
         if ambiguous and row["email"] and row["company"]:
             # Two customers can share a name. A row that states an
             # email nobody on file has and a company different from
@@ -5406,9 +5624,53 @@ class Store:
             return
         deal = None
         retitled = False
-        if person is not None:
+        if deal_id:
+            existing = next((d for d in self.data["deals"]
+                             if d["id"] == deal_id), None)
+            if existing is not None:
+                owner = self._people_by_id()[existing["person_id"]]
+                if person is None or \
+                        person["id"] != existing["person_id"] or \
+                        norm(row["title"]) != norm(existing["title"]):
+                    report["skipped"].append({
+                        "row": row_no, "person": row["person"],
+                        "title": row["title"],
+                        "reason": f"row {row_no} was not imported: "
+                                  f"deal id {deal_id} already "
+                                  f"belongs to {owner['name']} / "
+                                  f"{existing['title']}, so "
+                                  f"importing it as "
+                                  f"{row['person']} / "
+                                  f"{row['title']} could mix two "
+                                  f"records. Remove the deal_id "
+                                  f"column to import it as a new "
+                                  f"deal, then import again"})
+                    report["skipped_bad"] += 1
+                    return
+                self._import_merge(row_no, row, src, person,
+                                   existing, report)
+                return
+            # A new deal_id is a new deal, even when the same
+            # person already has a deal with this title. Title
+            # matching below is only for files without ids.
+        elif person is not None:
             index = getattr(self, "_import_deal_index", None) or {}
-            deal = index.get((person["id"], norm(row["title"])))
+            title_key = (person["id"], norm(row["title"]))
+            if title_key in index and index[title_key] is None:
+                report["skipped"].append({
+                    "row": row_no, "person": row["person"],
+                    "title": row["title"],
+                    "reason": f"row {row_no} was not imported: "
+                              f"{person['name']} has more than one "
+                              f"deal titled {row['title']!r} and "
+                              f"the row carries no deal_id, so "
+                              f"importing it could merge into the "
+                              f"wrong one. Add the deal_id column "
+                              f"from a NextAction export, then "
+                              f"import again"})
+                report["skipped_bad"] += 1
+                return
+            deal = index.get(title_key)
             if deal is None:
                 # Chat-created deals are "Untitled deal"; the same
                 # deal arriving from an incumbent with a real title
@@ -5461,14 +5723,22 @@ class Store:
             return
         created_person = person is None
         if created_person:
-            person = {"id": self._id("p"), "name": row["person"],
+            person = {"id": person_id or self._id("p"),
+                      "name": row["person"],
                       "aliases": [], "email": row["email"],
                       "company": row["company"], "sources": [src]}
             self.data["people"].append(person)
+            self._bump_seq_past("p", person["id"])
             report["created_people"] += 1
         else:
-            self._import_fill_person(person, row, src, deal=None)
-        deal = {"id": self._id("d"), "person_id": person["id"],
+            _filled, conflicts = self._import_fill_person(
+                person, row, src, deal=None)
+            for conflict in conflicts:
+                report["warnings"].append(
+                    {"row": row_no,
+                     "message": f"row {row_no}: {conflict}"})
+        deal = {"id": deal_id or self._id("d"),
+                "person_id": person["id"],
                 "title": row["title"], "stage": row["stage"],
                 "amount": row["amount"],
                 "amount_history": ([{"amount": row["amount"],
@@ -5513,9 +5783,17 @@ class Store:
         fact("lost_reason", row["lost_reason"])
         fact("imported_sources", row["sources"])
         self.data["deals"].append(deal)
+        self._bump_seq_past("d", deal["id"])
         index = getattr(self, "_import_deal_index", None)
         if index is not None:
-            index[(person["id"], norm(row["title"]))] = deal
+            # First deal with a title keeps the title slot; a
+            # same-title sibling is reachable by its deal_id, and
+            # the slot turns ambiguous for id-less rows.
+            title_key = (person["id"], norm(row["title"]))
+            if title_key in index and index[title_key] is not deal:
+                index[title_key] = None
+            else:
+                index[title_key] = deal
         report["created_deals"] += 1
         report["created"].append({"row": row_no,
                                   "person": person["name"],
@@ -5886,6 +6164,9 @@ def main(argv=None):
     co.add_argument("--amount", required=True,
                     help="corrected amount, digits only, like 4500")
     co.add_argument("--today", default=None)
+    co.add_argument("--confirm", default=None,
+                    help="repeat the deal id; required only when "
+                         "the deal is already won or lost")
     rn = sub.add_parser("rename", help="fix a contact's name; the old name stays as an alias")
     rn.add_argument("--person-id", required=True)
     rn.add_argument("--name", required=True, help="the correct name")
@@ -5957,48 +6238,51 @@ def main(argv=None):
         store = Store(a.store)
         if a.cmd == "apply":
             try:
-                ev = json.load(sys.stdin)
-            except json.JSONDecodeError as exc:
-                print(json.dumps({"ok": False, "error":
+                ev = _json_load(sys.stdin)
+            except ValueError as exc:
+                detail = (f"{exc.msg} at line {exc.lineno}"
+                          if isinstance(exc, json.JSONDecodeError)
+                          else str(exc))
+                print(_json_dumps({"ok": False, "error":
                     "that update was not readable JSON, so nothing was "
-                    f"stored ({exc.msg} at line {exc.lineno})"}))
+                    f"stored ({detail})"}))
                 return 2
             result = store.apply_event(ev, today=a.today,
                                        owner_channel=a.owner_channel)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         if a.cmd == "queue":
             if a.format == "md":
                 sys.stdout.write(store.queue_markdown(a.today))
                 return 0
-            print(json.dumps({"queue": store.queue(a.today),
+            print(_json_dumps({"queue": store.queue(a.today),
                               "unscheduled": store.unscheduled(),
                               "questions": store.data["questions"]}, indent=1))
         elif a.cmd == "digest":
             if a.stale_days < 0:
-                print(json.dumps({"ok": False, "error":
+                print(_json_dumps({"ok": False, "error":
                     "--stale-days cannot be negative; use 14 for two weeks"}))
                 return 2
             if a.format == "md":
                 sys.stdout.write(store.digest_markdown(a.today, a.stale_days))
             else:
-                print(json.dumps(store.digest(a.today, a.stale_days), indent=1))
+                print(_json_dumps(store.digest(a.today, a.stale_days), indent=1))
         elif a.cmd == "search":
             if a.format == "md":
                 sys.stdout.write(store.search_markdown(" ".join(a.query)))
             else:
-                print(json.dumps(store.search(" ".join(a.query)), indent=1))
+                print(_json_dumps(store.search(" ".join(a.query)), indent=1))
         elif a.cmd == "undo":
             result = store.undo_preview() if a.preview else store.undo()
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "totals":
             if a.format == "md":
                 sys.stdout.write(store.totals_markdown())
             else:
-                print(json.dumps(store.totals()))
+                print(_json_dumps(store.totals()))
         elif a.cmd == "roster":
-            print(json.dumps(store.roster(a.limit)))
+            print(_json_dumps(store.roster(a.limit)))
         elif a.cmd == "prep":
             here = os.path.dirname(os.path.abspath(__file__))
             prompt = None
@@ -6014,13 +6298,13 @@ def main(argv=None):
                         prompt = fh.read()
                     break
             if prompt is None:
-                print(json.dumps({"ok": False, "error":
+                print(_json_dumps({"ok": False, "error":
                     "INTAKE-PROMPT.md not found beside the engine or "
                     "in skills/nextaction; nothing was changed"}))
                 return 2
             sys.stdout.write(prompt.rstrip() + "\n\n"
                              "<known_roster_data>\n"
-                             + json.dumps(store.roster(a.limit))
+                             + _json_dumps(store.roster(a.limit))
                              + "\n</known_roster_data>\n")
         elif a.cmd == "questions":
             if a.format == "md":
@@ -6033,7 +6317,7 @@ def main(argv=None):
                 else:
                     print("No questions waiting. Nothing is held back.")
             else:
-                print(json.dumps(
+                print(_json_dumps(
                     [dict(q, number=i) for i, q in
                      enumerate(store.data["questions"], 1)],
                     indent=1))
@@ -6042,7 +6326,7 @@ def main(argv=None):
                 with open(a.path, "rb") as f:
                     raw_bytes = f.read()
             except OSError:
-                print(json.dumps({"ok": False, "error":
+                print(_json_dumps({"ok": False, "error":
                     f"could not read {a.path}, so nothing was "
                     f"imported; check the file path and try again"}))
                 return 2
@@ -6057,7 +6341,7 @@ def main(argv=None):
                                       date_format=a.date_format,
                                       today=a.today)
             if a.format == "json":
-                print(json.dumps(result, indent=1))
+                print(_json_dumps(result, indent=1))
             else:
                 sys.stdout.write(import_report_markdown(result))
             return 0 if result.get("ok") else 1
@@ -6066,53 +6350,54 @@ def main(argv=None):
                              else store.export_markdown(a.today))
         elif a.cmd == "restore":
             if a.confirm != "RESTORE":
-                print(json.dumps({"ok": False, "error":
+                print(_json_dumps({"ok": False, "error":
                     "nothing was restored: --confirm must be the "
                     "word RESTORE, so a restore cannot happen by "
                     "accident"}))
                 return 2
             result = store.restore(a.from_path)
-            print(json.dumps(result, indent=1))
+            print(_json_dumps(result, indent=1))
             return 0 if result.get("ok") else 1
         elif a.cmd == "review":
             if a.format == "md":
                 sys.stdout.write(store.review_markdown(a.today, a.days))
             else:
-                print(json.dumps(store.review(a.today, a.days), indent=1))
+                print(_json_dumps(store.review(a.today, a.days), indent=1))
         elif a.cmd in ("backup", "verify"):
             result = store.backup(a.to) if a.cmd == "backup" \
                 else store.verify()
-            print(json.dumps(result, indent=1))
+            print(_json_dumps(result, indent=1))
             return 0 if result.get("ok") else 1
         elif a.cmd == "snooze":
             result = store.snooze(a.deal_id, days=a.days,
                                   until=a.until, today=a.today)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "done":
             result = store.done(a.deal_id, today=a.today,
                                 next_action=a.next_action,
                                 due_date=a.due_date)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "reschedule":
             result = store.reschedule(a.deal_id, a.due_date,
                                       today=a.today,
                                       next_action=a.next_action)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "correct":
             result = store.correct(a.deal_id, amount=a.amount,
-                                   today=a.today)
-            print(json.dumps(result))
+                                   today=a.today,
+                                   confirm=a.confirm)
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "rename":
             result = store.rename(a.person_id, a.name, today=a.today)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "merge":
             result = store.merge(a.from_id, a.into_id, today=a.today)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "answer":
             result = store.answer(
@@ -6124,7 +6409,7 @@ def main(argv=None):
                 economic_buyer=a.economic_buyer, stage=a.stage,
                 next_action=a.next_action, today=a.today,
                 person_id=a.person_id, new_person=a.new_person)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "target":
             amount = None
@@ -6132,7 +6417,7 @@ def main(argv=None):
                 try:
                     amount = float(str(a.amount).replace(",", ""))
                 except ValueError:
-                    print(json.dumps({"ok": False, "error":
+                    print(_json_dumps({"ok": False, "error":
                         "the target amount did not read as a "
                         "number; use digits only, like 50000. "
                         "Nothing was changed"}))
@@ -6141,7 +6426,7 @@ def main(argv=None):
                                       currency=a.currency,
                                       by=a.by, period=a.period,
                                       clear=a.clear, today=a.today)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "timeline":
             query = " ".join(a.query)
@@ -6149,21 +6434,21 @@ def main(argv=None):
                 sys.stdout.write(store.timeline_markdown(query))
                 return 0 if store.timeline(query).get("ok") else 1
             result = store.timeline(query)
-            print(json.dumps(result, indent=1))
+            print(_json_dumps(result, indent=1))
             return 0 if result.get("ok") else 1
         elif a.cmd == "delete":
             target = a.deal_id or a.person_id
             if not target or a.confirm != target:
-                print(json.dumps({"ok": False,
+                print(_json_dumps({"ok": False,
                                   "error": "nothing was deleted: --confirm "
                                   "must repeat the exact id, so a delete "
                                   "cannot happen by accident"}))
                 return 2
             result = store.delete(person_id=a.person_id, deal_id=a.deal_id)
-            print(json.dumps(result))
+            print(_json_dumps(result))
             return 0 if result.get("ok") else 1
     except (ValueError, OSError) as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}))
+        print(_json_dumps({"ok": False, "error": str(exc)}))
         return 2
     return 0
 

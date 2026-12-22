@@ -20,12 +20,14 @@ import argparse
 import importlib.util
 import json
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HELPER = (Path.home() / "workspace/custom-connectors/custom.mistral"
           / "bin/mistral.py")
+MAX_BODY_BYTES = 8 * 1024 * 1024  # generous for agent context, bounded
 
 
 def load_helper():
@@ -42,6 +44,7 @@ class Proxy:
         self.max_requests = max_requests
         self.log_path = Path(log_path) if log_path else None
         self.requests = 0
+        self._lock = threading.Lock()
         self.prompt_tokens = 0
         self.completion_tokens = 0
 
@@ -54,12 +57,18 @@ class Proxy:
                 f.write(line + "\n")
 
     def chat(self, body):
-        if self.requests >= self.max_requests:
-            return 429, {"error": {"message":
-                         f"live proof cap reached: {self.max_requests} "
-                         "requests; refusing more model spend",
-                         "type": "cap_reached"}}
-        self.requests += 1
+        # ThreadingHTTPServer serves each connection on its own
+        # thread; the cap check and counter must be atomic or
+        # parallel calls can all pass the check and overspend.
+        with self._lock:
+            if self.requests >= self.max_requests:
+                return 429, {"error": {"message":
+                             f"live proof cap reached: "
+                             f"{self.max_requests} requests; "
+                             "refusing more model spend",
+                             "type": "cap_reached"}}
+            self.requests += 1
+            n = self.requests
         upstream = dict(body)
         upstream["model"] = self.model
         want_stream = bool(upstream.pop("stream", False))
@@ -68,7 +77,10 @@ class Proxy:
         cap = 3000
         for key in ("max_tokens", "max_completion_tokens"):
             if key in upstream:
-                upstream[key] = min(int(upstream[key]), cap)
+                try:
+                    upstream[key] = min(int(upstream[key]), cap)
+                except (TypeError, ValueError):
+                    upstream[key] = cap
         if "max_tokens" not in upstream and \
                 "max_completion_tokens" not in upstream:
             upstream["max_tokens"] = cap
@@ -76,14 +88,17 @@ class Proxy:
         status, payload = self.helper.call(
             "POST", "/v1/chat/completions", upstream)
         usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
-        self.prompt_tokens += usage.get("prompt_tokens", 0)
-        self.completion_tokens += usage.get("completion_tokens", 0)
-        self.log({"n": self.requests, "status": status,
+        with self._lock:
+            self.prompt_tokens += usage.get("prompt_tokens", 0) or 0
+            self.completion_tokens += \
+                usage.get("completion_tokens", 0) or 0
+            totals = (self.prompt_tokens, self.completion_tokens)
+        self.log({"n": n, "status": status,
                   "model": self.model,
                   "prompt_tokens": usage.get("prompt_tokens"),
                   "completion_tokens": usage.get("completion_tokens"),
-                  "total_prompt_tokens": self.prompt_tokens,
-                  "total_completion_tokens": self.completion_tokens,
+                  "total_prompt_tokens": totals[0],
+                  "total_completion_tokens": totals[1],
                   "seconds": round(time.monotonic() - started, 2),
                   "stream_requested": want_stream})
         return status, payload, want_stream
@@ -126,13 +141,20 @@ def make_handler(proxy):
             self.end_headers()
             self.wfile.write(data)
 
+        def _route(self):
+            # Exact routes only, query string ignored: a suffix
+            # match would let /anything/chat/completions spend
+            # against the cap, and a query string would break
+            # the real route.
+            return self.path.split("?", 1)[0].rstrip("/") or "/"
+
         def do_GET(self):
-            if self.path.rstrip("/").endswith("/models"):
+            if self._route() in ("/models", "/v1/models"):
                 data = json.dumps({"object": "list", "data": [{
                     "id": proxy.model, "object": "model",
                     "owned_by": "mistral-via-connector"}]}).encode()
                 self._send(200, data)
-            elif self.path == "/health":
+            elif self._route() == "/health":
                 self._send(200, json.dumps({
                     "ok": True, "requests": proxy.requests,
                     "max_requests": proxy.max_requests,
@@ -142,14 +164,30 @@ def make_handler(proxy):
                 self._send(404, b'{"error":{"message":"not found"}}')
 
         def do_POST(self):
-            if not self.path.rstrip("/").endswith("/chat/completions"):
+            if self._route() not in ("/chat/completions",
+                                      "/v1/chat/completions"):
                 self._send(404, b'{"error":{"message":"not found"}}')
                 return
-            length = int(self.headers.get("Content-Length", 0))
+            # Content-Length is attacker-shaped even on loopback:
+            # missing, non-numeric, negative, or huge values must
+            # refuse plainly, never hang reading or balloon memory.
+            raw = self.headers.get("Content-Length")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
-            except json.JSONDecodeError:
+                length = int(raw)
+            except (TypeError, ValueError):
+                length = -1
+            if length <= 0 or length > MAX_BODY_BYTES:
+                self._send(413, b'{"error":{"message":'
+                           b'"content-length missing or too large"}}')
+                return
+            try:
+                body = json.loads(self.rfile.read(length))
+            except (json.JSONDecodeError, UnicodeDecodeError):
                 self._send(400, b'{"error":{"message":"bad json"}}')
+                return
+            if not isinstance(body, dict):
+                self._send(400, b'{"error":{"message":'
+                           b'"body must be a JSON object"}}')
                 return
             result = proxy.chat(body)
             if len(result) == 2:

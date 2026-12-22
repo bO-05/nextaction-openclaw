@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -114,6 +115,17 @@ class Wizard:
 
     def step_detect_openclaw(self):
         candidate = self.args.openclaw or shutil.which("openclaw")
+        if candidate and not (os.path.isfile(candidate)
+                              and os.access(candidate, os.X_OK)):
+            # A path that does not exist or cannot run is not
+            # "found"; claiming it was sends every later probe
+            # into confusing failures.
+            self.check("OpenClaw found", False,
+                       f"{candidate} does not exist or is not "
+                       "executable")
+            self.owner_step(
+                "Install OpenClaw, then rerun: python3 wizard.py")
+            return False
         if not candidate:
             self.check("OpenClaw found", False,
                        "openclaw CLI is not on PATH")
@@ -238,16 +250,21 @@ class Wizard:
             return self.check("Chat channel connected", True,
                               "; ".join(names)[:200] or
                               "a channel is configured")
+        self.owner_step(
+            "Connect the chat account you will forward from: "
+            "openclaw channels add (guided), for example "
+            "Telegram or WhatsApp, then rerun python3 wizard.py")
         return self.check("Chat channel connected", False,
                           "could not read `openclaw channels list`")
 
     def cron_command(self):
         tz = self.args.timezone or detect_timezone() or "<your-iana-timezone>"
-        profile = (f"--profile {self.args.profile} "
+        profile = (f"--profile {shlex.quote(self.args.profile)} "
                    if self.args.profile else "")
         return (f"openclaw {profile}cron add --name {CRON_NAME} "
-                f"--cron \"0 8 * * *\" --tz {tz} --session isolated "
-                f"--message \"{CRON_MESSAGE}\"")
+                f"--cron \"0 8 * * *\" --tz {shlex.quote(tz)} "
+                f"--session isolated "
+                f"--message {shlex.quote(CRON_MESSAGE)}")
 
     def step_cron(self, gateway_ok):
         if not gateway_ok:
@@ -260,7 +277,11 @@ class Wizard:
                 "Morning digest cron", False,
                 "cannot verify or add the cron job until the "
                 "Gateway answers")
-        if CRON_NAME in getattr(self, "_cron_out", ""):
+        cron_data = parse_json(getattr(self, "_cron_out", ""))
+        job_names = [j.get("name") for j in
+                     (cron_data or {}).get("jobs", [])
+                     if isinstance(j, dict)]
+        if CRON_NAME in job_names:
             return self.check("Morning digest cron", True,
                               f"{CRON_NAME} already scheduled")
         if self.args.add_cron:
@@ -347,6 +368,9 @@ class Wizard:
                 "%Y-%m-%d",
                 time.localtime(time.time() + 86400))),
             "confidence": 0.95,
+            "evidence": "budget is $1,000 for the self-test quote",
+            "source_text": "Wizard Test said budget is $1,000 "
+                           "for the self-test quote",
         }
         with tempfile.TemporaryDirectory() as td:
             store = str(Path(td) / "self-test-store.json")
@@ -487,6 +511,8 @@ def main(argv=None):
     ap.add_argument("--strict", action="store_true",
                     help="exit 2 unless fully live-ready")
     args = ap.parse_args(argv)
+    if args.timeout < 1:
+        ap.error("--timeout must be at least 1 second")
     return Wizard(args).run_all()
 
 
