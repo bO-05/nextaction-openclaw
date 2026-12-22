@@ -90,6 +90,17 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        '(finished || "the dated promise")']:
             self.assertIn(needle, self.html)
 
+    def test_paid_preset_is_collected_not_uninvoiced(self):
+        # Nina preset: "paid the $4,000 invoice" set Won but never
+        # payment=paid, so digest said "Won, not invoiced yet /
+        # Send invoice" and totals counted $4,000 outstanding,
+        # $0 collected. Paid in her words means collected, and her
+        # undated kickoff must still surface in the digest.
+        for needle in ['d.payment = "paid"; d.invoiceDue = null;',
+                       "no invoice is sent to someone who already paid",
+                       '"paid, no due date"']:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",
