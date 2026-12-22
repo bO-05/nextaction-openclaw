@@ -2575,3 +2575,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 03:57 WIB README claims rerun as judge (big lane Q3/Q13/Q6)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane show/trust surface: reran the README documented test
+  commands verbatim as a judge would. Bark reproduced: README claimed
+  engine tests 305 of 305 (actual 328) and scorer tests 10 of 10
+  passing (actual 9/10). The scorer degraded-input test predated the
+  mandatory evidence gate: its extra-person amount carried no
+  evidence, so the gate rejected it and the counter it asserted on
+  never moved; a near-name variant now queues a same-person question
+  instead of landing.
+- Fix: degraded fixture carries exact-quoted evidence and an unrelated
+  extra person, so the extra-people counter is genuinely exercised;
+  scorer back to a true 10 of 10. README counts corrected to 329 of
+  329 and gated mechanically by a new engine test that counts the
+  suite and fails if the README claim drifts again.
+- Dogfooded: demo.py fresh copy prints the hero lines verbatim,
+  documented scorer command reproduces core 97.92% claim gate pass.
+  Tests 372/372 root and repo, engine 329, scorer 10/10. Spend
+  $0/$0.05. Q3/Q13/Q6 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send still
+  unproven live.

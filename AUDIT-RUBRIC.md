@@ -763,3 +763,9 @@ unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Confirmed
 part payments record amount_paid: collected/outstanding split
 the won total, accumulate, settle at full, CSV round-trip and
 undo keep the split. Tests 371/371 root, spend $0.
+2026-12-23 03:57 WIB: Q3/Q13/Q6 strengthened, grades unchanged
+PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. README documented test
+commands rerun verbatim found two false claims (engine 305 claimed
+vs 328 actual, scorer 10/10 claimed vs 9/10 actual); scorer fixture
+fixed for the evidence gate, counts corrected to 329 and claim-gated
+by test. Tests 372/372 root+repo, scorer 10/10, spend $0.

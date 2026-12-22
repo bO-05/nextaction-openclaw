@@ -41,10 +41,18 @@ class TestScorer(unittest.TestCase):
                 e["next_action"] = "Send invoice"  # wrong next action
             if e["source_msg_id"] == "exp-D03-final":
                 e.pop("source_msg_id")            # unsourced, rejected
-        # A duplicate person under an unconfirmed near-name, extra deal.
-        events.append({"source_msg_id": "bad-1", "person": "Leo Martens",
-                       "company": "Martins Coffee", "deal_title": "Loyalty program",
-                       "amount": 5400, "stage": "qualified"})
+        # An extra person with an extra deal. Evidence included and
+        # quoted exactly: without it the mandatory gate rejects the
+        # amount and the extra person never lands to be counted. (A
+        # near-name like Leo Martens now queues a same-person question
+        # instead of landing, so it cannot test this counter.)
+        events.append({"source_msg_id": "bad-1", "person": "Ruth Alvarez",
+                       "company": "Alvarez Dental", "deal_title": "Loyalty program",
+                       "amount": 5400, "stage": "qualified",
+                       "evidence": "loyalty program, $5,400",
+                       "source_text": "Ruth Alvarez from Alvarez Dental wants "
+                                      "the loyalty program, $5,400.",
+                       "confidence": 0.9})
         r = scorer.score(events, EXPECTED)
         self.assertLess(r["core_accuracy"], 1.0)
         self.assertLess(r["entity_accuracy"], 1.0)
