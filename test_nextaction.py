@@ -4123,6 +4123,54 @@ class WonVsCollectedTests(unittest.TestCase):
         self.assertEqual((t["collected"], t["outstanding"]), (4000, 0))
         self.assertEqual(s.digest("2026-12-24")["overdue_invoices"], [])
 
+    def test_deposit_paid_is_not_paid_in_full(self):
+        # Pro bark 2026-12-22: deposit extracted as paid made totals
+        # claim the whole $6,000 collected, balance chase gone.
+        s = self.signed()
+        text = "Paid the 50% deposit today, balance $3,000 on delivery"
+        r = s.apply_event(
+            {"source_msg_id": "p2", "person": "Maya Chen",
+             "payment_status": "paid",
+             "next_action": "Collect balance on delivery",
+             "due_date": "2027-01-10",
+             "evidence": text, "source_text": text},
+            today="2026-12-23")
+        self.assertFalse(r["ok"], r)
+        self.assertIn("deposit or partial", r["error"])
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["payment_status"], "uninvoiced")
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]), (0, 6000))
+        # Re-apply as the error instructs: the balance chase lands
+        # on the won deal even though stage is omitted.
+        r = s.apply_event(
+            {"source_msg_id": "p2", "person": "Maya Chen",
+             "next_action": "Collect balance on delivery",
+             "due_date": "2027-01-10",
+             "evidence": text, "source_text": text},
+            today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["queued"], [])
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["next_action"],
+                         "Collect balance on delivery")
+        self.assertEqual(deal["due_date"], "2027-01-10")
+
+    def test_balance_paid_in_full_still_collects(self):
+        s = self.signed()
+        text = ("Deposit was paid in November. Balance paid in full "
+                "today, thank you")
+        r = s.apply_event(
+            {"source_msg_id": "p2", "person": "Maya Chen",
+             "payment_status": "paid",
+             "evidence": "Balance paid in full today",
+             "source_text": text},
+            today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["payment_status"], "paid")
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]), (6000, 0))
+
     def test_payment_never_moves_backward_on_stale_forward(self):
         s = self.signed()
         s.apply_event({"source_msg_id": "p2", "person": "Maya Chen",

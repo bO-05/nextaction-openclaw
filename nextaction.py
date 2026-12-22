@@ -423,6 +423,34 @@ def _amount_is_conditional(text):
         r"partner|budget)\b", t))
 
 
+def _paid_is_partial(text):
+    """Pro bark 2026-12-22: 'Paid the 50% deposit today, balance
+    $3,000 on delivery' extracted as payment_status paid, so totals
+    read collected $6,000, outstanding $0, and the balance chase
+    vanished. The intake contract already says a deposit is not
+    paid; the engine now enforces it. Full-payment wording in the
+    same text ('balance paid in full', 'final payment') wins, so a
+    closing payment after an earlier deposit still collects."""
+    t = " " + _fold_quote(text or "") + " "
+    if re.search(
+            r"\b(paid|settled|cleared) in full\b|\bin full\b|"
+            r"\bfully paid\b|\bpaid off\b|"
+            r"\b(final|last|remaining) (payment|balance|instal?lment)\b"
+            r"[^.]{0,24}\b(paid|received|cleared|settled)\b|"
+            r"\bbalance (payment )?(paid|received|cleared|settled)\b|"
+            r"\b(paid|received|cleared) (the )?"
+            r"(final|last|remaining|balance)\b", t):
+        return False
+    return bool(re.search(
+        r"\b(deposit|down ?payment|partial(ly)?|part payment|"
+        r"instal?lment|first payment|half now)\b|"
+        r"\bbalance\b[^.]{0,32}\b(due|owed|owing|on delivery|"
+        r"remaining|outstanding|to pay|payable)\b|"
+        r"\b\d{1,3}\s?%\b[^.]{0,24}\b(now|today|upfront|deposit)\b|"
+        r"\b(rest|remainder|remaining)\b[^.]{0,24}"
+        r"\b(due|owed|on delivery|later|after)\b", t))
+
+
 def validate_event(ev, evidence_checked=False, owner_channel=False,
                    legacy_replay=False):
     """Type-check before any mutation. Returns (cleaned, error).
@@ -687,6 +715,20 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
         # Accepted quote, contract still to send or sign: negotiation
         # until signed or paid is stated. Owner's own words bypass.
         out["stage"] = "negotiation"
+    if out.get("payment_status") == "paid" and not owner_channel \
+            and not evidence_checked and not legacy_replay \
+            and _paid_is_partial(
+                " ".join(x for x in (evidence, source_text) if x)):
+        # A deposit collected is not a deal collected. Storing paid
+        # here makes totals claim the whole amount and drops the
+        # balance from every chase list, so nothing stores and the
+        # agent re-applies without the paid claim.
+        return None, ("the message states a deposit or partial "
+                      "payment with a balance still owed, so "
+                      "nothing was stored as paid in full; "
+                      "re-apply without payment_status paid, "
+                      "keeping the balance as the next action "
+                      "with its due date")
     # source_text is transient proof for the gate, never stored.
     return out, None
 
@@ -3027,8 +3069,11 @@ class Store:
         # A later event confirming the same terminal stage (signed,
         # kickoff after won) is post-close progression, not a stale
         # forward: its next action and due date may move. Amount and
-        # stage stay frozen. A stale forward carries an earlier stage.
-        frozen_next = frozen and stage_in != deal["stage"]
+        # stage stay frozen. A stale forward carries an earlier
+        # stage; an omitted stage (collect the balance after a
+        # deposit) is progression too, not a reopen attempt.
+        frozen_next = frozen and stage_in is not None \
+            and stage_in != deal["stage"]
 
         if "currency" in uncertain:
             queued.append("currency")

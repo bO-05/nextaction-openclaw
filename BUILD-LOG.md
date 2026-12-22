@@ -2062,3 +2062,31 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q12 strengthened, grades unchanged; remaining
   lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-22 19:20 WIB partial-payment journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three units, so
+  big-lane pro journey: signed deal, deposit paid, balance owed,
+  digest/totals behaviour, fresh store.
+- Bark reproduced: "Paid the 50% deposit today, balance $3,000 on
+  delivery" extracted as payment_status paid stored cleanly, so
+  totals read collected $6,000, outstanding $0, and the balance
+  chase vanished. The intake contract said a deposit is not paid;
+  the deterministic engine did not enforce it. Second bark on the
+  recovery path: re-applying the balance next action with stage
+  omitted queued terminal_deal_change on the won deal, so the
+  chase still did not land.
+- Fix: `_paid_is_partial` gate in validate_event refuses a paid
+  claim whose evidence/source states a deposit, down payment,
+  partial, installment, or balance still owed, with plain
+  re-apply instructions; full-payment wording (balance paid in
+  full, final payment received) still collects. Owner-channel,
+  owner-answer, and legacy benchmark replay bypass, same as the
+  other evidence gates. Won-deal next action/due date now move on
+  omitted-stage post-close progression; a stated earlier stage is
+  still frozen as a stale forward.
+- Dogfooded fresh store: deposit-as-paid refused, re-apply landed
+  "Collect balance on delivery" due 10 Jan, totals collected $0,
+  outstanding $6,000. Tests 333/333 root+repo (engine 293), six
+  engine copies identical. Spend $0/$0.05. Q10/Q7 strengthened,
+  grades unchanged; remaining lowest Q2/Q3/Q10/Q13, WhatsApp and
+  in-channel draft-approve-send still unproven live.

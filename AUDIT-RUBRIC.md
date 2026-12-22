@@ -621,3 +621,10 @@ corrupt store it exists to replace), corrupt file preserved aside
 untouched, undo limit stated, corrupt error names newest backup.
 Tests 331/331 root+repo, spend $0. Q10/Q12 strengthened, grades
 unchanged; lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+
+2026-12-22 19:20 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged. Deposit-as-paid money lie closed by engine gate
+(collected $6,000/outstanding $0 on a 50% deposit reproduced, now
+refused; balance-paid-in-full still collects), balance chase lands
+on won deal with stage omitted. Tests 333/333 root+repo, spend $0.
+Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
