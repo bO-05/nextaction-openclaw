@@ -474,3 +474,9 @@ days_overdue read -1 beside an invoice 2d overdue (computed from
 due_date alone, absent for invoice-only deals); now tracks the
 earliest dated obligation like queue. Q7 trust / Q8 daily
 usefulness strengthened, grades unchanged. Tests 303/303 root.
+
+Fixed 14:06 loop run 2026-12-22: search/questions printed person
+and deal ids (p005/d005) for disambiguation, but search and
+timeline rejected those exact ids as no match; exact id now
+resolves (partial id still misses). Q7 trust / Q8 daily usefulness
+strengthened, grades unchanged. Tests 303/303 root+repo.

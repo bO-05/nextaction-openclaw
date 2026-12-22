@@ -1643,3 +1643,17 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   Tests 303/303 root discovery, engine 274/274 root+repo, six
   engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 14:06 WIB: search/timeline accept the ids they print
+- Owner bark on fresh demo store: search and the waiting question
+  name Sam Lee as p005 (deal d005) so the owner/agent can
+  disambiguate the two Sams, but `timeline p005` answered "no
+  contact matches" and `search p005`/`search d005` returned [].
+  The printed identifier was a dead end. Reproduced before fix.
+- Fixed: search matches an exact person or deal id (case-insensitive,
+  matched_on "id", ranked first); timeline rides on search, so
+  `timeline p005` opens Sam Lee. Partial ids still match nobody,
+  so "p00" cannot pull half the store. Regression assertions in
+  test_search_partial_alias_company_and_miss. Tests 303/303 root
+  and repo discovery, six engine copies identical. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

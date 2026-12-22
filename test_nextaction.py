@@ -664,6 +664,17 @@ class TestDigestSearchUndo(unittest.TestCase):
         hit = s.search("Maya Chen")[0]
         self.assertEqual(hit["deals"][0]["amount"], 4500)
         self.assertEqual(hit["deals"][0]["stage"], "proposal")
+        # 14:06 bark: search/questions print person and deal ids
+        # (p005/d005) for disambiguation, but searching or opening
+        # a timeline by that exact id found nobody. Exact id only:
+        # a partial id must not match half the store.
+        pid, did = hit["person_id"], hit["deals"][0]["deal_id"]
+        self.assertEqual(s.search(pid)[0]["person"], "Maya Chen")
+        self.assertEqual(s.search(did.upper())[0]["person"],
+                         "Maya Chen")
+        self.assertIn("id", s.search(pid)[0]["matched_on"])
+        self.assertTrue(s.timeline(pid)["ok"])
+        self.assertEqual(s.search(pid[:-1]), [])
 
     def test_undo_apply_restores_and_does_not_resurrect(self):
         s = self.s

@@ -322,3 +322,8 @@ Pushed d2e6030af1f4d79f7774fe94529d3fc97883294d, live head read back. Spend $0/$
 Run start 2026-12-22 11:38 WIB. Last: review clear line pushed d2e6030, tests 303, live head verified list_commits. Claimed: bark as owner fresh surfaces for next lowest bounded gap (nextaction.py + test_nextaction.py + copies + BUILD-LOG/AUDIT/LOOP if fix lands). Anti-duplicate: last claim 11:28 done, no open same-files claim. Cap $0.05 planned $0. Timeouts: 0.
 Run 11:38 WIB done locally: search/timeline days_overdue tracks earliest obligation (was -1 beside invoice 2d overdue), tests 303/303 root, six copies identical. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Pushed 5a2bbd45dc4e34f0cf314ff0df52c3609931daba, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 14:06 WIB. Last: search days_overdue pushed 5a2bbd4, tests 303, last claim 11:38 done (>30m, no duplicate). Claimed: bark as owner fresh surfaces for next lowest bounded gap (nextaction.py + test_nextaction.py + copies + BUILD-LOG/AUDIT/LOOP if fix lands). Cap $0.05 planned $0. Timeouts: 0.
+Run 14:06 WIB done locally: search/timeline accept exact printed person/deal ids (was dead-end p005/d005), tests 303/303 root+repo, six copies identical. Live head before push 5a2bbd4 verified list_commits. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; Q5 live PARTIAL channel owner-gated (openclaw channels add).

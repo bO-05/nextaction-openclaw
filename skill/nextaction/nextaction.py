@@ -5555,8 +5555,10 @@ class Store:
         return "\n".join(lines) + "\n"
 
     def search(self, query, today=None):
-        """Partial-name lookup over people and deals: name, alias, company,
-        email, deal title, next action. Accent-insensitive via norm().
+        """Partial-name lookup over people and deals: exact person/deal
+        id (the ids search, questions and timeline candidates print),
+        name, alias, company, email, deal title, next action.
+        Accent-insensitive via norm().
         Matching is token-prefix, never raw substring, so "sam" finds
         Sam but not "sample", and "chen" does not find "kitchen".
         Exact name or exact alias first, then name/alias prefix, then
@@ -5579,6 +5581,9 @@ class Store:
         for person in self.data["people"]:
             deals = grouped.get(person["id"], [])
             matched = []
+            if q == person["id"].lower() or any(
+                    q == d["id"].lower() for d in deals):
+                matched.append("id")
             if matches(person["name"]):
                 matched.append("name")
             if any(matches(a) for a in person["aliases"]):
@@ -5602,7 +5607,7 @@ class Store:
                 continue
             name_n = norm(person["name"])
             alias_ns = [norm(a) for a in person["aliases"]]
-            if name_n == q or q in alias_ns:
+            if "id" in matched or name_n == q or q in alias_ns:
                 rank = 0
             elif name_n.startswith(q) or any(a.startswith(q)
                                              for a in alias_ns):
