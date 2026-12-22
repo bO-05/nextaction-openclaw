@@ -58,6 +58,16 @@ class TestMockupProfessionalFloor(unittest.TestCase):
         self.assertNotIn('" due now"', self.html)
         self.assertNotIn("dueNow", self.html)
 
+    def test_draft_refuses_without_next_step(self):
+        # Done clears next/due; generating then wrote "Next step on
+        # my side: , at the $6,800 we discussed" and stayed
+        # approvable. Lost deals likewise get no invented follow-up.
+        for needle in ['d.stage === "Lost" || !d.next',
+                       "no next step is ",
+                       "nothing honest to promise",
+                       "that deal is lost, "]:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",

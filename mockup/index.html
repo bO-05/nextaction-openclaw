@@ -1475,6 +1475,28 @@ function resolveQuestion(dealId){
 function generateDraft(){
   var d = dealById(selectedId);
   if (!d) return;
+  /* No next step on record (Done cleared it) or a lost deal: a
+     draft built anyway reads "Next step on my side: , at the
+     $6,800 we discussed" and stays approvable. Refuse plainly,
+     clear any stale draft from another deal, invent nothing. */
+  if (d.stage === "Lost" || !d.next){
+    $("draftText").value = "";
+    $("approveBtn").disabled = true;
+    $("rejectBtn").disabled = true;
+    $("draftFacts").textContent = "Built from stored facts: " + d.person +
+      ", " + d.title + (d.amount !== null ? ", " + dealMoney(d) : ", amount not set") +
+      (d.stage === "Lost" ? ", lost" : ", no next step on record") +
+      " \u00b7 source " + d.src + ".";
+    $("draftState").innerHTML = d.stage === "Lost"
+      ? "No draft for <strong>" + esc(d.person) + "</strong>: that deal is lost, " +
+        "so there is no follow-up to promise. Pick an open deal."
+      : "No draft for <strong>" + esc(d.person) + "</strong> yet: no next step is " +
+        "on record, so there is nothing honest to promise. Decide the next step " +
+        "first, then generate.";
+    saveState();
+    focusStatus("draftState");
+    return;
+  }
   var first = d.person.split(" ")[0];
   var late = daysLate(d.due);
   var opener = isOpen(d) && late > 0
