@@ -33,8 +33,8 @@ class TestMockupProfessionalFloor(unittest.TestCase):
             "nobody named to sign",
             "champion",
             "coverageLine",
-            "Gap to the usual 3x cover",
-            "sample target, owner-set",
+            "gap to 3x",
+            "sample, owner-set",
         ]:
             self.assertIn(needle, self.html)
         for robot in ["stage=<b>", "amount=<b>", "Clear: \" + clear.join"]:
@@ -150,6 +150,48 @@ class TestMockupProfessionalFloor(unittest.TestCase):
         ]:
             self.assertIn(needle, self.html)
         self.assertNotIn("article.deal.closed{opacity:.72}", self.html)
+
+    def test_totals_park_snoozed_deals_like_digest(self):
+        # Snoozing all three overdue deals dropped them from the
+        # digest needs line, yet totals still claimed "$16,300,
+        # 3 on you" (headless Chromium, 2026-12-22). Parked deals
+        # leave overdue/due-today/invoice-chase counts and money,
+        # and the subline names how many are parked.
+        for needle in ["var parked = d.stage",
+                       "if (parked) nParked++;",
+                       "if (!parked && d.due && daysLate(d.due) === 0)",
+                       "if (!parked && d.due && daysLate(d.due) > 0)",
+                       'if (!parked && d.payment === "invoiced"',
+                       "snoozed, parked out of these counts"]:
+            self.assertIn(needle, self.html)
+
+    def test_incumbent_feel_batch(self):
+        # Incumbent-feel lane 2026-12-22: flat 1px surfaces (no
+        # ruled-paper costume, no offset hard shadows), sans UI
+        # type, queue rows with avatar + right money/lateness
+        # stack + heat edge, chevron stage path, one-line coverage.
+        for needle in ['class="avatar"', "q-side", "q-amt",
+                       "is-over", "is-today", "clip-path:polygon",
+                       "gap to 3x", "x weighted"]:
+            self.assertIn(needle, self.html)
+        self.assertNotIn("repeating-linear-gradient", self.html)
+        self.assertNotIn("6px 8px 0 rgba", self.html)
+        self.assertNotIn("Still to win:", self.html)
+
+    def test_opened_deal_never_hidden_by_stale_search(self):
+        # Search "Priya" left active, then tap digest rank 1 (Tom):
+        # draft switched to Tom but his card stayed filtered out and
+        # focus fell to the page body (headless Chromium, desktop
+        # and 390px, 2026-12-22). Opening or flashing a deal clears
+        # a filter that hides it, and says so in the search status.
+        for needle in ["function dealMatchesSearch(d)",
+                       "function revealDeal(id)",
+                       "deals.filter(dealMatchesSearch)",
+                       "var cleared = flashId ? revealDeal(flashId) : false",
+                       "var cleared = revealDeal(id);",
+                       "noteSearchCleared(id)",
+                       '"Search cleared so "']:
+            self.assertIn(needle, self.html)
 
 
 if __name__ == "__main__":

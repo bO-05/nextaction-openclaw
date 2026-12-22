@@ -1949,3 +1949,27 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
 - Bark: relay printed "by 25 Dec by 25 Dec"; engine relay now
   strips trailing by-date matching due date, regression test.
 - Spend about $0.036/$0.08 cap, 12 calls mistral-small-2603.
+
+## Loop 2026-12-22 17:58 WIB: opened deal hidden by stale search
+- Big-lane unit (grades unchanged three units; lowest Q5/Q2/Q13
+  PARTIAL, parallel Telegram lane active so live/engine avoided):
+  Q13 show-surface owner journey in headless Chromium, 1280x900
+  and 390x844. Bark reproduced both widths: search "Priya" left
+  active, tap digest rank 1 (Tom Becker invoice chase), draft
+  switched to Tom but his card stayed filtered out, only Priya
+  visible, focus fell to the page body. Same trap on intake:
+  extracting Maya under that filter flashed a hidden card while
+  the status claimed her card updated.
+- Fix: one search predicate (dealMatchesSearch) shared by the
+  filter; opening a deal (digest tap) or flashing one (intake)
+  clears a filter that hides it and the search status says
+  "Search cleared so Tom Becker's deal is visible." Selection
+  now also saves, so a reload keeps the opened deal.
+- Dogfooded Chromium both widths: digest tap lands focus on
+  deal-D07 with all 10 cards visible; Maya intake under the
+  Priya filter clears search and shows her card; no horizontal
+  overflow, no sub-44px targets. Regression test added.
+- Tests 326/326 root+repo (includes parallel Telegram relay
+  test), mockup copies identical. Spend $0/$0.05. Q13
+  strengthened, grade unchanged PARTIAL; parallel lane moved
+  Q5 to PASS for Telegram (WhatsApp unproven), not this unit.

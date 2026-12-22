@@ -586,3 +586,10 @@ named; --update never reopens/flips won/lost; disagreeing
 duplicate rows in one file change nothing past the first.
 Tests 324/324 root+repo. Q7/Q10/Q12 strengthened, grades
 unchanged; lowest Q2/Q3/Q5/Q13 PARTIAL owner-gated.
+
+Fixed 2026-12-22 17:58 run: digest tap / intake flash under a
+stale search filter opened a hidden card and dropped focus;
+opening now clears a hiding filter and says so. Chromium
+1280x900 + 390x844 verified. Tests 326/326 root+repo. Q13
+PARTIAL strengthened unchanged; Q5 PASS Telegram via parallel
+lane, WhatsApp unproven.

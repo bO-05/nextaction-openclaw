@@ -25,9 +25,7 @@
   html{-webkit-text-size-adjust:100%}
   body{
     margin:0; color:var(--ink); font-family:var(--sans); font-size:16px; line-height:1.5;
-    background:
-      repeating-linear-gradient(to bottom, transparent 0 31px, rgba(160,140,95,.14) 31px 32px),
-      var(--paper);
+    background:var(--paper);
   }
   .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
   .skip{position:absolute;left:16px;top:-64px;z-index:50;background:var(--ink);color:var(--paper);
@@ -82,8 +80,8 @@
   .cta.ghost{color:var(--ink);background:transparent}
   .cta.ghost:hover{background:var(--paper-2)}
   .trustline{font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:14px}
-  .phone{background:#1d1710;color:#f3ead6;border:2px solid var(--ink);border-radius:14px;
-    padding:16px;box-shadow:6px 8px 0 rgba(90,75,45,.35)}
+  .phone{background:#1d1710;color:#f3ead6;border:2px solid var(--ink);border-radius:18px;
+    padding:16px;box-shadow:0 12px 32px rgba(33,26,16,.28)}
   .phone .ph-head{display:flex;justify-content:space-between;align-items:baseline;
     font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#cbbd9d;
     border-bottom:1px solid #4a3d28;padding-bottom:10px;margin-bottom:12px}
@@ -93,7 +91,7 @@
   .bubble .when{display:block;font-family:var(--mono);font-size:11px;opacity:.8;margin-top:4px}
   .digest-card{background:var(--card);color:var(--ink);border-radius:10px;padding:14px 16px;margin-top:12px}
   .digest-card .dc-title{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--red-ink);font-weight:700}
-  .digest-card .dc-needs{font-family:var(--serif);font-size:19px;margin:6px 0 8px}
+  .digest-card .dc-needs{font-size:16px;font-weight:600;line-height:1.4;margin:6px 0 8px}
   .digest-card ol{margin:0;padding-left:22px}
   .digest-card li{margin:6px 0;font-size:15px}
   .digest-card .late{color:var(--red-ink);font-weight:700;font-family:var(--mono);font-size:13px}
@@ -152,9 +150,9 @@
   /* ---------- layout ---------- */
   .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:26px;align-items:start}
   .col{display:flex;flex-direction:column;gap:28px;min-width:0}
-  section.panel{background:var(--card);border:1px solid var(--rule);border-radius:4px;
-    box-shadow:2px 3px 0 rgba(90,75,45,.16);padding:18px}
-  .panel h2{font-size:21px;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:12px}
+  section.panel{background:var(--card);border:1px solid var(--rule);border-radius:8px;
+    box-shadow:0 1px 2px rgba(33,26,16,.06);padding:18px}
+  .panel h2{font-family:var(--sans);font-size:16px;font-weight:700;letter-spacing:-.01em;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:12px}
   .panel h2 .no{font-family:var(--mono);font-size:13px;color:var(--red-ink);vertical-align:2px;margin-right:8px}
   .hint{color:var(--muted);font-size:14px;margin:0 0 12px}
 
@@ -211,7 +209,15 @@
   .q-item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:none;
     padding:10px 6px;color:var(--ink);border-radius:4px}
   .q-item:hover{background:var(--paper-2)}
-  .rank{font-family:var(--serif);font-size:22px;width:30px;text-align:center;color:var(--muted);flex:none}
+  .rank{font-family:var(--mono);font-size:12px;width:20px;text-align:center;color:var(--muted);flex:none}
+  .avatar{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+    background:var(--paper-2);border:1px solid var(--rule);font-size:12.5px;font-weight:700;color:var(--ink)}
+  .q-side{flex:0 1 auto;max-width:42%;text-align:right}
+  .q-side .due{white-space:normal;display:block;line-height:1.35}
+  .q-amt{display:block;font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums}
+  .q-item{border-left:3px solid transparent}
+  .q-item.is-over{border-left-color:var(--red)}
+  .q-item.is-today{border-left-color:var(--amber)}
   .q-main{flex:1;min-width:0}
   .q-main .act{font-weight:600;display:block}
   .q-main .who{font-size:14px;color:var(--muted);display:block}
@@ -220,20 +226,21 @@
 
   /* ---------- deal cards ---------- */
   .deals{display:flex;flex-direction:column;gap:14px}
-  article.deal{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:16px 18px;
-    box-shadow:2px 3px 0 rgba(90,75,45,.14)}
-  article.deal.selected{border-color:var(--ink);box-shadow:3px 4px 0 rgba(90,75,45,.28)}
+  article.deal{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;
+    box-shadow:0 1px 2px rgba(33,26,16,.06)}
+  article.deal.selected{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
   article.deal.closed{background:var(--paper-2);border-style:dashed}
   .deal-top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}
-  .deal h3{font-size:19px}
+  .deal h3{font-family:var(--sans);font-size:16px;font-weight:700}
   .deal .company{color:var(--muted);font-size:14px}
   .amount{font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums}
   .amount.none{color:var(--muted);font-size:16px}
   .stage-line{display:flex;align-items:center;gap:0;margin:12px 0 4px;flex-wrap:wrap}
-  .stage-step{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
-    padding:3px 8px;border:1px solid var(--rule);background:var(--paper-2)}
-  .stage-step:first-child{border-radius:3px 0 0 3px}
-  .stage-step:last-child{border-radius:0 3px 3px 0}
+  .stage-step{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);
+    padding:4px 12px 4px 16px;margin-left:-8px;background:var(--paper-2);
+    clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%,8px 50%)}
+  .stage-step:first-child{margin-left:0;padding-left:10px;
+    clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%)}
   .stage-step.done{color:var(--ink);background:#e4d7b8}
   .stage-step.now{background:var(--ink);color:var(--paper);font-weight:700}
   .stage-step.lost-now{background:var(--red);color:#fff7ea;font-weight:700}
@@ -257,10 +264,10 @@
   .never{font-size:13.5px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--rule);padding-top:8px}
 
   .digest-sec{margin-top:14px}
-  .digest-sec h3{font-size:15px;letter-spacing:.08em;text-transform:uppercase;
+  .digest-sec h3{font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
     color:var(--muted);border-bottom:1px dashed var(--rule);padding-bottom:4px}
   .clear-line{font-size:14px;color:var(--green);margin:14px 0 0}
-  .needs{font-family:var(--serif);font-size:18px;margin:0 0 4px}
+  .needs{font-size:16px;font-weight:600;margin:0 0 4px}
   .searchrow{display:flex;gap:8px;margin-bottom:12px}
   .searchrow input{flex:1;min-width:0;font:inherit;color:var(--ink);
     background:#fffdf6;border:1px solid var(--rule);border-radius:4px;padding:10px 12px;min-height:48px}
@@ -702,14 +709,22 @@ function renderTotals(){
   var overdueMoney=0, nOverdue=0, nOverdueUnknown=0;
   var nInvOverdue=0, invOverdueMoney=0, nInvUnknown=0;
   var otherOpen = {}, otherOverdue = {}, otherWon = {}, otherLost = {}, otherInv = {};
+  var nParked = 0;
   deals.forEach(function(d){
     var a = d.amount || 0;
     var cur = d.currency || "USD";
+    /* Parked (snoozed) deals leave every needs-you count, totals
+       included: snoozing the three overdue deals dropped them from
+       the digest yet totals still claimed "$16,300, 3 on you".
+       The digest parks them; the money cell must park them too and
+       say how many are parked, never silently keep or drop them. */
+    var parked = d.stage !== "Lost" && d.snoozedUntil && d.snoozedUntil > TODAY;
+    if (parked) nParked++;
     if (isOpen(d)){
       if (cur === "USD") open += a;
       else otherOpen[cur] = (otherOpen[cur] || 0) + a;
-      nOpen++; if (d.due && daysLate(d.due) === 0) dueToday++;
-      if (d.due && daysLate(d.due) > 0){
+      nOpen++; if (!parked && d.due && daysLate(d.due) === 0) dueToday++;
+      if (!parked && d.due && daysLate(d.due) > 0){
         nOverdue++;
         if (d.amount === null || d.amount === undefined) nOverdueUnknown++;
         else if (cur === "USD") overdueMoney += a;
@@ -720,7 +735,7 @@ function renderTotals(){
       if (cur === "USD"){ won += a; if (d.payment === "paid") collected += a; else outstanding += a; }
       else otherWon[cur] = (otherWon[cur] || 0) + a;
       nWon++;
-      if (d.payment === "invoiced" && d.invoiceDue && daysLate(d.invoiceDue) > 0){
+      if (!parked && d.payment === "invoiced" && d.invoiceDue && daysLate(d.invoiceDue) > 0){
         nInvOverdue++;
         if (d.amount === null || d.amount === undefined) nInvUnknown++;
         else if (cur === "USD") invOverdueMoney += a;
@@ -759,7 +774,8 @@ function renderTotals(){
     (dueToday ? " · " + dueToday + " due today" : "") +
     (nInvOverdue ? " · plus " + nInvOverdue + (nInvOverdue===1 ? " invoice" : " invoices") +
       " overdue" + (invOverdueMoney ? ", " + money(invOverdueMoney) : "") + extraInv +
-      (nInvUnknown ? " (" + nInvUnknown + " amount unknown)" : "") + " to chase" : "");
+      (nInvUnknown ? " (" + nInvUnknown + " amount unknown)" : "") + " to chase" : "") +
+    (nParked ? " · " + nParked + " snoozed, parked out of these counts" : "");
   $("tOverdueCell").className = "total" + ((nOverdue || nInvOverdue) ? " overdue" : "");
   /* Pipeline coverage vs the owner's own target, same math as the
      engine: open over still-to-win, weighted by stage odds, gap
@@ -778,18 +794,13 @@ function renderTotals(){
   var avg = sized.length ? open / sized.length : null;
   var daysLeft = -daysLate(TARGET.by);
   $("coverageLine").textContent = remaining ?
-    "Target: " + money(TARGET.amount) + " this " + TARGET.period +
-    " by " + fmtDate(TARGET.by) + " (sample target, owner-set). Won " +
-    money(won) + " (" + Math.round(won * 1000 / TARGET.amount) / 10 +
-    "%, collected " + money(collected) + "). Still to win: " +
-    money(remaining) + ". Open pipeline covers it " +
-    Math.round(open / remaining * 100) / 100 + "x, weighted by stage odds " +
-    Math.round(weighted / remaining * 100) / 100 + "x. Gap to the usual 3x cover: " +
-    money(gap) + " more open pipeline" +
-    (avg && gap ? ", about " + Math.ceil(gap / avg) +
-      " more deals at your average open deal of " + money(Math.round(avg)) : "") +
-    (daysLeft > 0 ? ". Pace: win about " +
-      money(Math.round(remaining * 7 / daysLeft)) + " a week from here." : ".")
+    "Target " + money(TARGET.amount) + " by " + fmtDate(TARGET.by) +
+    " (sample, owner-set) · won " + money(won) + " (" +
+    Math.round(won * 1000 / TARGET.amount) / 10 + "%) · cover " +
+    Math.round(open / remaining * 100) / 100 + "x raw, " +
+    Math.round(weighted / remaining * 100) / 100 + "x weighted · gap to 3x " +
+    money(gap) + (avg && gap ? " (~" + Math.ceil(gap / avg) + " deals)" : "") +
+    (daysLeft > 0 ? " · pace " + money(Math.round(remaining * 7 / daysLeft)) + "/week" : "")
     : "Target reached on signed deals.";
 }
 
@@ -892,14 +903,18 @@ function renderDigest(){
         d.stage === "Won" ? "Decide the follow-through" : "Decide the next step");
       var li = document.createElement("li");
       var btn = document.createElement("button");
-      btn.type = "button"; btn.className = "q-item";
+      btn.type = "button";
+      btn.className = "q-item" + (d.due && daysLate(d.due) > 0 ? " is-over" :
+        (d.due && daysLate(d.due) === 0 ? " is-today" : ""));
       btn.setAttribute("aria-label", "Open deal for " + d.person + ": " + action + ", " + note(d));
       btn.innerHTML =
         '<span class="rank" aria-hidden="true">' + (actionable ? rank : "—") + '</span>' +
+        '<span class="avatar" aria-hidden="true">' + esc(d.person.split(" ").map(function(w){return w[0];}).slice(0,2).join("")) + '</span>' +
         '<span class="q-main"><span class="act">' + esc(action) + '</span>' +
         '<span class="who">' + esc(d.person) + ' · ' + esc(d.company) + ' · ' + esc(d.title) +
-        ' · <span class="mono">' + (d.amount === null ? "amount ?" : dealMoney(d)) + '</span>' + esc(riskBits(d)) + '</span></span>' +
-        '<span class="due ' + (d.due && daysLate(d.due) > 0 ? "over" : "today") + '">' + note(d) + '</span>';
+        esc(riskBits(d)) + '</span></span>' +
+        '<span class="q-side"><span class="q-amt">' + (d.amount === null ? "amount ?" : dealMoney(d)) + '</span>' +
+        '<span class="due ' + (d.due && daysLate(d.due) > 0 ? "over" : "today") + '">' + note(d) + '</span></span>';
       btn.addEventListener("click", function(){ openDeal(d.id, true, true); });
       li.appendChild(btn); ol.appendChild(li);
     });
@@ -1016,23 +1031,39 @@ function stageLine(d){
 }
 
 var expandedTimelines = {};
+function dealMatchesSearch(d){
+  if (!searchQuery) return true;
+  var hay = (d.person + " " + (d.alias || "") + " " + d.company + " " + d.title + " " +
+    d.next + " " + d.stage + " " + (d.amount === null ? "amount unknown" : d.amount) + " " +
+    (d.lostReason || "") + " " + (d.champion || "") + " " +
+    (d.economicBuyer || "") + " " + fmtDate(d.due) + " " +
+    fmtDate(d.close) + " " + d.src).toLowerCase();
+  return searchQuery.toLowerCase().split(/\s+/).every(function(w){
+    return hay.split(/[^a-z0-9]+/).some(function(tok){ return tok.indexOf(w) === 0; });
+  });
+}
+function revealDeal(id){
+  /* When the system points at a deal (digest tap, intake flash),
+     a stale search filter must not hide the very card it opens:
+     clear the filter and say so, instead of landing on nothing. */
+  var d = dealById(id);
+  if (!d || !searchQuery || dealMatchesSearch(d)) return false;
+  searchQuery = "";
+  $("searchInput").value = "";
+  return true;
+}
+function noteSearchCleared(id){
+  var d = dealById(id);
+  $("searchStatus").textContent = "Search cleared so " +
+    (d ? d.person + "'s deal" : "that deal") + " is visible.";
+}
 function renderDeals(flashId){
   var box = $("deals");
   var active = document.activeElement;
   var restoreAct = active && box.contains(active) ? active.getAttribute("data-act") : null;
   var restoreId = active && box.contains(active) ? active.getAttribute("data-id") : null;
   box.innerHTML = "";
-  var shown = deals.filter(function(d){
-    if (!searchQuery) return true;
-    var hay = (d.person + " " + (d.alias || "") + " " + d.company + " " + d.title + " " +
-      d.next + " " + d.stage + " " + (d.amount === null ? "amount unknown" : d.amount) + " " +
-      (d.lostReason || "") + " " + (d.champion || "") + " " +
-      (d.economicBuyer || "") + " " + fmtDate(d.due) + " " +
-      fmtDate(d.close) + " " + d.src).toLowerCase();
-    return searchQuery.toLowerCase().split(/\s+/).every(function(w){
-      return hay.split(/[^a-z0-9]+/).some(function(tok){ return tok.indexOf(w) === 0; });
-    });
-  });
+  var shown = deals.filter(dealMatchesSearch);
   $("searchStatus").textContent = searchQuery
     ? shown.length + (shown.length === 1 ? " matching deal" : " matching deals") +
       " “" + searchQuery + "”." + (shown.length ? "" : " Try part of a name, company, stage, amount, or reason.")
@@ -1219,7 +1250,9 @@ function renderDeals(flashId){
 }
 
 function renderAll(flashId){
+  var cleared = flashId ? revealDeal(flashId) : false;
   renderTotals(); renderDigest(); renderDeals(flashId);
+  if (cleared) noteSearchCleared(flashId);
   saveState();
 }
 
@@ -1238,7 +1271,10 @@ function openDeal(id, scroll, moveFocus){
       "</strong>. Generate a fresh draft for this deal; nothing has been sent.";
   }
   selectedId = id;
+  var cleared = revealDeal(id);
   renderDeals(null);
+  if (cleared) noteSearchCleared(id);
+  saveState();
   var el = $("deal-" + id);
   if (el){
     el.classList.add("flash");
