@@ -1850,3 +1850,16 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   dogfooded. Spend $0/$0.05. Q5/Q3 PARTIAL strengthened, grade
   unchanged: live re-dogfood of relay fidelity still owed, channel
   still owner-gated, never faked.
+
+## Loop 2026-12-22 16:30 WIB: second fresh unseen2 repeat (pass@2)
+- Big-lane unit (grades unchanged three units; lowest Q5/Q2/Q13
+  PARTIAL owner-gated): unseen2b10 fresh single-message extraction,
+  core/all-field/stage/amount 100%, gate pass, totals exact
+  $129,350/$12,600/$5,900, dup/extra 0, 4 questions, aliases 1/3,
+  mean latency 1.59s p95 1.81s, 4 evidence rejects recovered on
+  retry, spend $0.020064/$0.05. Post-guard fresh evidence now
+  pass@2 (b9+b10 both 100%); README/BENCHMARK updated, honest
+  limit kept: one self-authored mock fixture, one model, temp 0.
+- Tests 315/315 root+repo; fresh-store CLI digest relay dogfooded.
+  Q6/Q7 PASS strengthened, grades unchanged; lowest Q5/Q2/Q13
+  PARTIAL owner-gated channel/setup, never faked.

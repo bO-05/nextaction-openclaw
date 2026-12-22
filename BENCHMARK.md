@@ -361,5 +361,16 @@ mean 1.70s p95 1.94s, cost $0.019671 of a $0.05 run cap. One fresh
 repeat on one self-authored mock fixture: the live intake path now
 has fresh, not only replay, 100% core evidence on unseen2; it does
 not prove real threads extract perfectly, and pass@k variance on
-this fixture is still one fresh post-guard run. Events, summary, and
+this fixture was then one fresh post-guard run. Events, summary, and
 score in `benchmark/unseen2b9-small-unseen2-*.json`; raw stays local.
+
+Second fresh extraction repeat unseen2b10, 2026-12-22 16:30 WIB, same
+method: core 100%, all-field 100%, claim gate pass, totals exact open
+$129,350 won $12,600 lost $5,900, duplicates/extra zero, 4 queued
+questions, aliases merged 1/3, latency mean 1.59s p95 1.81s, cost
+$0.020064 of a $0.05 run cap, 4 evidence rejects all recovered on
+retry. Post-guard fresh evidence is now pass@2 on unseen2 (b9+b10,
+both core/all-field 100%, gate pass, totals exact); still one
+self-authored mock fixture, one model, temperature 0, not a
+real-thread claim. Events, summary, and score in
+`benchmark/unseen2b10-small-unseen2-*.json`; raw stays local.

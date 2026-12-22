@@ -559,3 +559,9 @@ Digest/timeline/review `--format relay` wraps exact markdown in a
 relay field (Lane A header-drop bark); SKILL + cron message copy
 that field. Tests 315/315 root+repo. Live relay re-dogfood owed;
 Q5/Q2/Q13 PARTIAL remain lowest, channel owner-gated.
+
+2026-12-22 16:30 WIB: Q6/Q7 PASS strengthened, grades unchanged.
+Second fresh unseen2 repeat b10 core/all-field 100%, gate pass,
+totals exact; post-guard fresh evidence pass@2. Spend
+$0.020064/$0.05. Tests 315/315 root+repo. Q5/Q2/Q13 PARTIAL remain
+lowest, channel owner-gated.
