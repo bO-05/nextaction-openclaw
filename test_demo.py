@@ -36,6 +36,31 @@ class DemoTest(unittest.TestCase):
         with open(self.store) as f:
             self.assertTrue(json.load(f)["nextaction_demo"])
 
+    def test_readme_first_screen_shows_verbatim_digest(self):
+        # Q13 five-second scan: person, promise, and money must sit
+        # in the first screen, and every quoted digest line must be
+        # a line the demo really prints, never marketing copy.
+        here = os.path.dirname(os.path.abspath(__file__))
+        readme = None
+        for cand in (os.path.join(here, "README.md"),
+                     os.path.join(here, "repo", "README.md")):
+            if os.path.exists(cand):
+                with open(cand) as f:
+                    readme = f.read()
+                break
+        self.assertIsNotNone(readme)
+        first_screen = readme[:1600]
+        for needle in ("Maya Chen", "$4,500", "Start here",
+                       "simulated sample"):
+            self.assertIn(needle, first_screen)
+        code, out = run(["--store", self.store,
+                         "--today", "2026-12-23"])
+        self.assertEqual(code, 0)
+        for line in readme.splitlines():
+            if line.startswith(("Start here:", "Overdue on you:",
+                                "Open: $", "Weighted pipeline:")):
+                self.assertIn(line, out)
+
     def test_rerun_keeps_state_reset_rebuilds(self):
         run(["--store", self.store, "--today", "2026-12-21"])
         code, out = run(["--store", self.store, "--today", "2026-12-21"])

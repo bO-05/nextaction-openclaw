@@ -2306,3 +2306,21 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 01:38 WIB README five-second show surface (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane five-second show surface: the README a judge opens first.
+- Bark reproduced by reading the first screen as a judge: mechanism
+  paragraphs first, no person, promise, or money until the demo
+  command several paragraphs down. Q13's bar is title and first
+  screen name person, loss, number; ours named none.
+- Fix: first screen now leads with Maya Chen's $4,500 revised quote
+  three days late, then four digest lines printed verbatim by
+  `python3 demo.py`, labelled simulated sample. A regression test
+  fails if the person/amount/Start here leave the first 1,600
+  characters or if any quoted line stops matching real demo output,
+  so the show surface cannot drift into marketing copy.
+- Dogfooded fresh demo store: quoted lines match output exactly.
+  Tests 347/347 root+repo. Spend $0/$0.05. Q13 strengthened, grades
+  unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live.

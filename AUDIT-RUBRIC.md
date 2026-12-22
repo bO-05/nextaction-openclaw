@@ -689,3 +689,9 @@ PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Imported cents are
 no longer rounded away on human surfaces; $12,500.50 reads
 $12,500.50 in the digest, whole amounts stay clean.
 Tests 346/346 root, spend $0.
+
+2026-12-23 01:38 WIB: Q13 PARTIAL strengthened, grades unchanged
+PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. README first screen now
+names Maya Chen, the $4,500 promise, and Start here with verbatim
+demo digest lines, test-guarded against drift. Tests 347/347
+root+repo, spend $0.

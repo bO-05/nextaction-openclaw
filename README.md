@@ -1,5 +1,16 @@
 # NextAction
 
+Maya Chen's $4,500 revised quote is three days late and buried in chat. You forwarded that chat when it arrived. Next morning, before you open any CRM form, OpenClaw hands you this (simulated sample; every line below is printed verbatim by `python3 demo.py`):
+
+```text
+Start here: Send revised quote — Maya Chen ($4,500).
+Overdue on you: $4,500.
+Open: $32,300 across 4 deals. Won: $6,000 (collected $0, outstanding $6,000). Lost: $3,000.
+Weighted pipeline: $13,450. Weighted by stage odds (discovery 10%, qualified 25%, proposal 50%, negotiation 75%).
+```
+
+One person, one promise, one amount, first. The full digest also names what is due today, stale, stuck, won but unpaid, and the one question it refused to guess on.
+
 A chat-first CRM that runs inside [OpenClaw](https://openclaw.ai). Forward a messy message about a person or a deal. The model extracts one event. A small deterministic Python engine stores it in one local JSON file. Every stored fact carries the id of the message it came from.
 
 Each morning, OpenClaw cron runs a digest with pipeline totals, overdue items, items due today, stale open deals, unscheduled open deals, and questions waiting. When you pick an item, the engine hands the agent a grounded draft packet for that one deal (`draft --deal-id <id>`: stage, amount, next action owed, last sourced facts with evidence quotes, and no-invention guards), the agent drafts from those facts only, and shows it to you with the facts it rests on. You approve or edit it. You send it yourself. The agent never sends a message to a customer.
