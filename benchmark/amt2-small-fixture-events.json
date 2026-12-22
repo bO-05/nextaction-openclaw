@@ -1,0 +1,591 @@
+[
+ {
+  "source_msg_id": "m001",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "aliases": [
+   "Maya"
+  ],
+  "evidence": "hi! Maya from Northwind Bakery",
+  "source_text": "hi! Maya from Northwind Bakery. our website is ancient, need a redesign before spring. budget around $3,000 maybe?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m002",
+  "person": "Maya Chen",
+  "aliases": [
+   "Maya C."
+  ],
+  "company": "Northwind Bakery",
+  "evidence": "call w Maya C. went well",
+  "source_text": "call w Maya C. went well, she wants online ordering too now, that pushes it up",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m003",
+  "person": "Maya Chen",
+  "email": "maya@northwindbakery.example",
+  "company": "Northwind Bakery",
+  "amount": 4500,
+  "stage": "proposal",
+  "next_action": "Send revised quote",
+  "evidence": "can do $4,500 total",
+  "source_text": "Thanks for the scope doc. With online ordering included we can do $4,500 total. Please send the revised quote.",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m004",
+  "person": "Maya Chen",
+  "company": "Northwind Bakery",
+  "next_action": "Send revised quote",
+  "due_date": "2026-12-18",
+  "evidence": "promised Maya revised quote by Dec 18",
+  "source_text": "promised Maya revised quote by Dec 18, dont forget",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m005",
+  "person": "Maya Chen",
+  "evidence": "gentle nudge on the revised quote",
+  "source_text": "gentle nudge on the revised quote whenever you get a chance :)",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m006",
+  "person": "Jonah Park",
+  "company": "Park Dental",
+  "evidence": "Front desk drowning in booking calls",
+  "source_text": "Jonah Park, Park Dental. Front desk drowning in booking calls. Is there a system for that?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m007",
+  "person": "Jonah Park",
+  "company": "Park Dental",
+  "stage": "qualified",
+  "amount": 8000,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "evidence": "Jon (Park Dental) qualified, 3 locations, budget approved ~8k",
+  "source_text": "Jon (Park Dental) qualified, 3 locations, budget approved ~8k",
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "m008",
+  "person": "Jonah Park",
+  "email": "jonah@parkdental.example",
+  "company": "Park Dental",
+  "evidence": "Demo sounds good",
+  "source_text": "Demo sounds good. Can we do Dec 22 in the morning?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m009",
+  "person": "Jonah Park",
+  "company": "Park Dental",
+  "next_action": "Demo call",
+  "due_date": "2026-12-22",
+  "evidence": "next: demo call with Jonah Park Dec 22",
+  "source_text": "next: demo call with Jonah Park Dec 22, prep the reminder flow",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m010",
+  "person": "Jonah Park",
+  "company": "Park Dental",
+  "evidence": "front desk asked if text reminders are included",
+  "source_text": "front desk asked if text reminders are included, yes?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m011",
+  "person": "Priya Nair",
+  "email": "priya@nairlogistics.example",
+  "company": "Nair Logistics",
+  "amount": 18000,
+  "deal_title": "dispatch dashboard",
+  "evidence": "We need a dispatch dashboard, 40 trucks. Initial budget $18,000",
+  "source_text": "Priya Nair, Nair Logistics. We need a dispatch dashboard, 40 trucks. Initial budget $18,000.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m012",
+  "person": "Priya Nair",
+  "company": "Nair Logistics",
+  "amount": 15000,
+  "stage": "negotiation",
+  "evidence": "Priya pushed back on price, phase 1 only now, 15k",
+  "source_text": "Priya pushed back on price, phase 1 only now, 15k, negotiation stage",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m013",
+  "person": "Priya Nair",
+  "company": "Nair Logistics",
+  "next_action": "Return redlines",
+  "due_date": "2026-12-19",
+  "evidence": "can you return them by Friday Dec 19",
+  "source_text": "legal will send redlines, can you return them by Friday Dec 19?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m014",
+  "person": "Priya Nair",
+  "email": "priya@nairlogistics.example",
+  "company": "Nair Logistics",
+  "next_action": "Send redlines",
+  "due_date": "2026-12-21",
+  "evidence": "redlines due Monday Dec 21 instead, not Dec 19",
+  "source_text": "Correction to my last note: our counsel is out, redlines due Monday Dec 21 instead, not Dec 19.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m015",
+  "person": "Priya Nair",
+  "company": "Nair Logistics",
+  "deal_title": "dispatch dashboard",
+  "next_action": "Send contract redlines",
+  "due_date": "2026-12-21",
+  "evidence": "next action Priya: send contract redlines Dec 21",
+  "source_text": "next action Priya: send contract redlines Dec 21",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m016",
+  "person": "Sam Ortiz",
+  "company": "Ortiz Fitness",
+  "evidence": "Members keep asking for an app. What would that cost?",
+  "source_text": "Sam Ortiz, Ortiz Fitness. Members keep asking for an app. What would that cost?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m017",
+  "person": "Sam Ortiz",
+  "company": "Ortiz Fitness",
+  "aliases": [
+   "Sam O."
+  ],
+  "stage": "proposal",
+  "amount": 6000,
+  "evidence": "sent Sam O. proposal, $6,000",
+  "source_text": "sent Sam O. proposal, $6,000, member app v1",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m018",
+  "person": "Sam Ortiz",
+  "evidence": "got it, reviewing with my partner this week",
+  "source_text": "got it, reviewing with my partner this week",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m019",
+  "person": "Sam Ortiz",
+  "company": "Ortiz Fitness",
+  "next_action": "Follow up",
+  "due_date": "2026-12-15",
+  "evidence": "if Sam silent by Dec 15, follow up",
+  "source_text": "if Sam silent by Dec 15, follow up",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m020",
+  "person": "Sam Ortiz",
+  "evidence": "Sam still silent",
+  "source_text": "Sam still silent, that follow-up is overdue",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m021",
+  "person": "Lena Hoffmann",
+  "email": "lena@hoffmannlegal.example",
+  "company": "Hoffmann Legal",
+  "amount": 9500,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "evidence": "budget roughly $9,500",
+  "source_text": "Lena Hoffmann, Hoffmann Legal. Client intake is all paper forms. Exploring automation, budget roughly $9,500.",
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "m022",
+  "person": "Lena Hoffmann",
+  "company": "Hoffmann Legal",
+  "stage": "discovery",
+  "next_action": "Intro call",
+  "evidence": "Lena discovery stage",
+  "source_text": "Lena discovery stage, wants intro call next week",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m023",
+  "person": "Lena Hoffmann",
+  "email": "lena@hoffmannlegal.example",
+  "company": "Hoffmann Legal",
+  "evidence": "Tuesday works for the intro call",
+  "source_text": "Tuesday works for the intro call.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m024",
+  "person": "Lena Hoffmann",
+  "email": "lena@hoffmannlegal.example",
+  "company": "Hoffmann Legal",
+  "next_action": "Wednesday Dec 23 meeting",
+  "evidence": "Wednesday Dec 23 please, same time",
+  "source_text": "Sorry, Tuesday is court. Wednesday Dec 23 please, same time.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m025",
+  "person": "Lena Hoffmann",
+  "company": "Hoffmann Legal",
+  "next_action": "Intro call",
+  "due_date": "2026-12-23",
+  "evidence": "booked: intro call Lena Hoffmann Dec 23",
+  "source_text": "booked: intro call Lena Hoffmann Dec 23",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m026",
+  "person": "David Okafor",
+  "company": "Okafor Realty",
+  "evidence": "David Okafor, Okafor Realty",
+  "source_text": "David Okafor, Okafor Realty. Need listing alerts for buyers, fast.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m027",
+  "person": "David Okafor",
+  "stage": "proposal",
+  "amount": 4000,
+  "evidence": "David proposal 4k accepted verbally",
+  "source_text": "David proposal 4k accepted verbally",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m028",
+  "person": "David Okafor",
+  "email": "david@okaforrealty.example",
+  "company": "Okafor Realty",
+  "stage": "won",
+  "next_action": "Kickoff",
+  "evidence": "Signed. $4,000 as agreed",
+  "source_text": "Signed. $4,000 as agreed. Kickoff after holidays?",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m029",
+  "person": "David Okafor",
+  "stage": "won",
+  "next_action": "Kickoff",
+  "due_date": "2026-12-28",
+  "evidence": "Okafor WON. kickoff Dec 28",
+  "source_text": "Okafor WON. kickoff Dec 28",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m030",
+  "person": "David Okafor",
+  "payment_status": "paid",
+  "evidence": "invoice received, paying this week",
+  "source_text": "invoice received, paying this week",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m031",
+  "person": "Grace Liu",
+  "company": "Liu Tutoring",
+  "evidence": "help?",
+  "source_text": "Grace Liu, Liu Tutoring. Scheduling tutors by spreadsheet is chaos, help?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m032",
+  "person": "Grace Liu",
+  "company": "Liu Tutoring",
+  "amount": 2500,
+  "stage": "proposal",
+  "next_action": "Send scheduling tool quote",
+  "evidence": "Grace quoted $2,500 scheduling tool",
+  "source_text": "Grace quoted $2,500 scheduling tool",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m033",
+  "person": "Grace Liu",
+  "email": "grace@liututoring.example",
+  "company": "Liu Tutoring",
+  "evidence": "Board froze all new spending until March",
+  "source_text": "Board froze all new spending until March. We have to pass for now, sorry.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m034",
+  "person": "Grace Liu",
+  "company": "Liu Tutoring",
+  "stage": "lost",
+  "lost_reason": "budget freeze",
+  "next_action": "Revisit March",
+  "evidence": "Grace Liu LOST, budget freeze, revisit March",
+  "source_text": "Grace Liu LOST, budget freeze, revisit March",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m035",
+  "person": "Grace Liu",
+  "evidence": "thanks again, will reach out in spring",
+  "source_text": "thanks again, will reach out in spring",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m036",
+  "person": "Omar Haddad",
+  "company": "Haddad Foods",
+  "amount": 6500,
+  "uncertain_fields": [
+   "amount"
+  ],
+  "evidence": "Budget 6.5k?",
+  "source_text": "Omar Haddad, Haddad Foods. Stock counts in notebooks, losing track. Budget 6.5k?",
+  "confidence": 0.8
+ },
+ {
+  "source_msg_id": "m037",
+  "person": "Omar Haddad",
+  "company": "Haddad Foods",
+  "stage": "qualified",
+  "evidence": "Omar qualified",
+  "source_text": "Omar qualified, 2 warehouses, needs barcode scanning too",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m038",
+  "person": "Omar Haddad",
+  "email": "omar@haddadfoods.example",
+  "company": "Haddad Foods",
+  "amount": 7200,
+  "stage": "qualified",
+  "next_action": "Send sample import file",
+  "evidence": "approved $7,200",
+  "source_text": "With barcode scanning we approved $7,200. Can you send a sample import file?",
+  "confidence": 0.95
+ },
+ {
+  "source_msg_id": "m039",
+  "person": "Omar Haddad",
+  "company": "Haddad Foods",
+  "next_action": "Send sample import",
+  "due_date": "2026-12-21",
+  "evidence": "next Omar: send sample import by Dec 21",
+  "source_text": "next Omar: send sample import by Dec 21",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m040",
+  "person": "Omar Haddad",
+  "company": "Haddad Foods",
+  "evidence": "warehouse team ready to test whenever",
+  "source_text": "warehouse team ready to test whenever",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m041",
+  "person": "Nina Petrova",
+  "company": "Petrova Studio",
+  "deal_title": "Portfolio site refresh",
+  "amount": 3800,
+  "evidence": "Portfolio site refresh, budget $3,800",
+  "source_text": "Nina Petrova, Petrova Studio. Portfolio site refresh, budget $3,800.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m042",
+  "person": "Nina Petrova",
+  "aliases": [
+   "Nina P."
+  ],
+  "company": "Petrova Studio",
+  "evidence": "its Nina P. from the studio, same person as the email lol",
+  "source_text": "its Nina P. from the studio, same person as the email lol",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m043",
+  "person": "Nina Petrova",
+  "company": "Petrova Studio",
+  "stage": "discovery",
+  "next_action": "Portfolio review call",
+  "evidence": "Nina discovery",
+  "source_text": "Nina discovery, wants portfolio review call",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m044",
+  "person": "Nina Petrova",
+  "aliases": [
+   "Nina P."
+  ],
+  "company": "Petrova Studio",
+  "evidence": "Dec 22 works for the review",
+  "source_text": "Dec 22 works for the review",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m045",
+  "person": "Nina Petrova",
+  "company": "Petrova Studio",
+  "next_action": "Portfolio review",
+  "due_date": "2026-12-22",
+  "evidence": "next Nina Petrova: portfolio review Dec 22",
+  "source_text": "next Nina Petrova: portfolio review Dec 22",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m046",
+  "person": "Tom Becker",
+  "company": "Becker Plumbing",
+  "evidence": "Tom Becker, Becker Plumbing. Quotes go out and nobody follows up. Fixable?",
+  "source_text": "Tom Becker, Becker Plumbing. Quotes go out and nobody follows up. Fixable?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m047",
+  "person": "Tom Becker",
+  "company": "Becker Plumbing",
+  "stage": "negotiation",
+  "amount": 11000,
+  "next_action": "quote follow-up system",
+  "evidence": "Tom negotiation, $11,000 quote follow-up system",
+  "source_text": "Tom negotiation, $11,000 quote follow-up system, his brother co-owns",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m048",
+  "person": "Tom Becker",
+  "email": "tom@beckerplumbing.example",
+  "company": "Becker Plumbing",
+  "next_action": "Call before signing",
+  "evidence": "Brother wants a call Tuesday before we sign",
+  "source_text": "Brother wants a call Tuesday before we sign.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m049",
+  "person": "Tom Becker",
+  "email": "tom@beckerplumbing.example",
+  "company": "Becker Plumbing",
+  "next_action": "Owner approval call",
+  "due_date": "2026-12-20",
+  "evidence": "Owner approval call is Dec 20, Sunday morning",
+  "source_text": "Correction: not Tuesday. Owner approval call is Dec 20, Sunday morning.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m050",
+  "person": "Tom Becker",
+  "company": "Becker Plumbing",
+  "next_action": "Owner approval call",
+  "due_date": "2026-12-20",
+  "evidence": "next Tom Becker: owner approval call Dec 20",
+  "source_text": "next Tom Becker: owner approval call Dec 20",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m051",
+  "person": "Aisha Rahman",
+  "email": "aisha@rahmanclinics.example",
+  "company": "Rahman Clinics",
+  "deal_title": "Patient reminders",
+  "amount": 13500,
+  "currency": "USD",
+  "evidence": "Patient reminders, 5 clinics, budget $13,500",
+  "source_text": "Aisha Rahman, Rahman Clinics. Patient reminders, 5 clinics, budget $13,500.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m052",
+  "person": "Aisha Rahman",
+  "company": "Rahman Clinics",
+  "stage": "proposal",
+  "next_action": "IT security review",
+  "evidence": "Aisha proposal sent",
+  "source_text": "Aisha proposal sent, IT security review next",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m053",
+  "person": "Aisha Rahman",
+  "email": "aisha@rahmanclinics.example",
+  "company": "Rahman Clinics",
+  "evidence": "IT sent a security questionnaire",
+  "source_text": "IT sent a security questionnaire, please return by Dec 19.",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m054",
+  "person": "Aisha Rahman",
+  "company": "Rahman Clinics",
+  "next_action": "security questionnaire",
+  "due_date": "2026-12-19",
+  "evidence": "next Aisha: security questionnaire due Dec 19",
+  "source_text": "next Aisha: security questionnaire due Dec 19",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m055",
+  "person": "Aisha Rahman",
+  "evidence": "IT is asking about the questionnaire, any update?",
+  "source_text": "IT is asking about the questionnaire, any update?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m056",
+  "person": "Leo Martins",
+  "company": "Martins Coffee",
+  "evidence": "Loyalty program for regulars?",
+  "source_text": "Leo Martins, Martins Coffee. Loyalty program for regulars?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m057",
+  "person": "Leo Martins",
+  "company": "Martins Coffee",
+  "stage": "qualified",
+  "amount": 5400,
+  "evidence": "qualified, 4 shops, budget $5,400",
+  "source_text": "Leo Martin (coffee) qualified, 4 shops, budget $5,400",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m058",
+  "person": "Leo Martins",
+  "company": "Martins Coffee",
+  "aliases": [
+   "Leo"
+  ],
+  "evidence": "Leo Martins here (note the s)",
+  "source_text": "Leo Martins here (note the s). Pricing plus a tasting Dec 27?",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m059",
+  "person": "Leo Martins",
+  "company": "Martins Coffee",
+  "next_action": "Tasting and pricing",
+  "due_date": "2026-12-27",
+  "evidence": "next Leo: tasting and pricing Dec 27",
+  "source_text": "next Leo: tasting and pricing Dec 27",
+  "confidence": 0.9
+ },
+ {
+  "source_msg_id": "m060",
+  "person": "Leo Martins",
+  "company": "Martins Coffee",
+  "evidence": "regulars keep asking when points start",
+  "source_text": "regulars keep asking when points start, no rush though",
+  "confidence": 0.9
+ }
+]

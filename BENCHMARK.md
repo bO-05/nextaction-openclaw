@@ -205,3 +205,28 @@ Fresh same-prompt repeats, mistral-small-2603, one message per call, roster incr
 Variance as measured: fixture one mean 93.75% core (range 91.67 to 95.83), gate 2 of 3; held-out mean 100% core, gate 2 of 3; fresh mean 97.72% core over two scored repeats, gate 0 of 2, third repeat aborted at the cap guard with a leaner roster window and no score claimed. That is recovery toward the pre-gate variance means (95.14% and 97.73%) on core accuracy, with duplicates zero in every scored repeat, but the claim gate still fails on amount accuracy: plainly stated or approved amounts marked uncertain by the model queue behind owner questions (a changed 15k, an approved $10,450 since fixed in engine, a conditional-scope $10,100 the ground truth counts as stated). Rescoring the repeat events under the final engine (approved-amount and by-date fixes landed after the repeats): fixture mean 95.14% gate 2 of 3, held-out 100% gate 3 of 3, fresh two scored repeats 95.45% and 100% gate 2 of 2, open pipeline $88,200 against $98,300 expected because the conditional-scope amount still queues. A rescore bounds the fixes; it does not prove them live. Events, summaries, and scores are in `benchmark/rec*-small-*.json`; raw responses stay local.
 
 Honest limits: three mock fixtures, one model, temperature 0, fresh variance n=2 scored. Current-intake core accuracy is now measured at 93.75% to 100% mean by fixture under the mandatory gate; amount certainty is the standing gate failure, and totals are exact only when no amount queues.
+
+## Amount certainty under the mandatory evidence gate, 2026-12-22
+
+The accuracy-recovery lane above left amount certainty as the standing gate failure: a conditional-scope budget ("budget $10,100 if it can be automated", ground truth counts it as stated) queued behind an owner question in both scored fresh repeats, so fresh open pipeline read $88,200 against $98,300 expected even after rescoring. This lane diagnosed the saved events, fixed the general class, and re-measured fresh. Lane cap $0.15 stated before the first call. Scored repeats cost $0.1068 at list price; two aborted attempts (one killed mid-run when a broader engine override failed existing trust tests and was narrowed, one completed run whose events were lost to a runner prefix bug, since fixed) wasted an estimated $0.030, for an estimated lane total of about $0.137, inside cap. Evidence plus source_text mandatory on every event; legacy replay zero in every scored run.
+
+Diagnosis: the model marked the scope-conditional budget uncertain at confidence 0.8. The engine's hedge-clear only recognised hedge/approved wording, so a budget whose condition is scope feasibility queued, while a budget whose approval is pending a decision must queue. The owner answer flow itself worked (answer --yes stored the held amount, sourced, one undo), so the fix is certainty classification, not the question path.
+
+General fix, no fixture person, amount, or date named: stated-budget certainty is engine-owned for hedge, approved, and scope-conditional constructions. Uncertainty clears only when the evidence quote states exactly the claimed amount as a budget, no other stated amount conflicts, no approval-conditional wording rides along ("if finance approves", "depending on the board", checking with a partner, pending approval), and the figure is not a per-unit rate. A plain uncertain amount with no budget construction still queues for the owner, as do conditional, conflicting, and rate amounts. The intake prompt now states the same distinction: scope-conditional is certain, conditional means the amount or its approval waits on a decision. Five regression tests cover scope-conditional storing, approval-conditional queueing then answer storing, plain uncertain queueing then answer storing, per-seat rate queueing, and conflicting amounts queueing.
+
+Rescoring the recovery lane's saved events under the fixed engine, no model spend: fresh rec1 95.45% core and rec2 100% core, both amount accuracy 100%, gate pass, zero questions, open $98,300 exact (was $88,200 with the conditional-scope amount queued). A rescore bounds the fix; the fresh repeats below prove it live.
+
+Fresh same-prompt repeats, mistral-small-2603, one message per call, roster incremental from empty, two repeats per fixture:
+
+| Run | Fixture | Core | Amount | Gate | Duplicates | Questions | Rejected | Open pipeline | Cost |
+|---|---|---:|---:|---|---:|---:|---:|---:|---:|
+| amt1 | fixture one | 100% | 100% | pass | 0 | 0 | 0 | $83,900 exact | $0.0187 |
+| amt2 | fixture one | 100% | 100% | pass | 0 | 0 | 0 | $83,900 exact | $0.0187 |
+| amt1 | held-out | 100% | 100% | pass | 0 | 0 | 0 | $108,050 exact | $0.0174 |
+| amt2 | held-out | 100% | 100% | pass | 0 | 0 | 0 | $108,050 exact | $0.0174 |
+| amt1 | fresh | 100% | 100% | pass | 0 | 0 | 1 | $98,300 exact | $0.0176 |
+| amt2 | fresh | 100% | 100% | pass | 0 | 0 | 0 | $98,300 exact | $0.0170 |
+
+Variance as measured: core and amount accuracy 100% in all six repeats, gate 6 of 6, duplicates zero, questions zero, totals exact on every fixture, won and lost exact. One event was rejected by the evidence gate in amt1 fresh and recovered on the documented retry. Events, summaries, and scores are in `benchmark/amt*-small-*.json`; raw responses stay local.
+
+Honest limits: three mock fixtures written by the contract author, one model, temperature 0, two repeats per fixture. Perfect scores on mock data prove the amount-certainty class is closed on these fixtures, not that real customer threads extract perfectly. Amount certainty is no longer the standing gate failure on this evidence; the next failure class has to come from new data, not these fixtures.

@@ -411,7 +411,16 @@ def _amount_is_conditional(text):
     return bool(re.search(
         r"\b(might|may|possibly|probably|tentative|tentatively|"
         r"not sure|unsure|check(ing)? with|pending approval|"
-        r"if approved|subject to|hopefully|stretch to)\b", t))
+        r"if approved|subject to|hopefully|stretch to)\b|"
+        # Approval-conditional: the amount itself waits on a
+        # decision ("if finance approves", "depending on the
+        # board"). A scope condition ("budget $10,100 if it can
+        # be automated") states the budget for that scope and is
+        # not conditional in this sense.
+        r"\bif\b[^.]{0,40}\b(approv\w*|agree\w*|sign\w* off|"
+        r"finance|partner|board)\b|"
+        r"\bdepending on\b[^.]{0,30}\b(approv\w*|finance|board|"
+        r"partner|budget)\b", t))
 
 
 def validate_event(ev, evidence_checked=False, owner_channel=False,
@@ -2471,6 +2480,29 @@ class Store:
                 return {"ok": True, "person_id": merged_person["id"],
                         "applied": ["person"], "queued": [],
                         "merged_person": merged_person["name"]}
+        # Next action carrying its date ("Send sample import by
+        # Dec 21") with due_date omitted: the date is when, not
+        # what. Strip it from the wording and, when no due date
+        # was extracted, resolve it against the message date
+        # with the same year rule the prompt states.
+        if isinstance(ev.get("next_action"), str):
+            m = re.search(
+                r"\s+by\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|"
+                r"oct|nov|dec)[a-z]*\s+(\d{1,2})\s*$",
+                ev["next_action"], re.I)
+            if m:
+                ev = dict(ev)
+                ev["next_action"] = ev["next_action"][:m.start()].strip()
+                if not ev.get("due_date"):
+                    month = ("jan feb mar apr may jun jul aug sep oct "
+                             "nov dec").split().index(
+                                 m.group(1).lower()[:3]) + 1
+                    year = today.year + (1 if month < today.month else 0)
+                    try:
+                        ev["due_date"] = date(
+                            year, month, int(m.group(2))).isoformat()
+                    except ValueError:
+                        pass
         uncertain = [f for f in (ev.get("uncertain_fields") or [])
                      if f in ev and f != "deal_title"]
         storable = [f for f in ("amount", "stage", "next_action", "due_date",
@@ -2478,29 +2510,50 @@ class Store:
                                 "invoice_due_date", "champion",
                                 "economic_buyer", "lost_reason")
                     if ev.get(f) is not None]
-        # Hedged stated amount: the intake contract stores "around
-        # 8k" / "budget approved ~8k" / "Budget 6.5k?" as a stated
-        # pipeline estimate; only a conditional amount (pending
-        # approval, checking with a partner, conflicting stated
-        # values) queues. Extraction sometimes marks the hedge
-        # uncertain anyway, which held the only statement of the
-        # amount behind a question forever. Evidence was checked
-        # against the message, so the engine enforces the contract:
-        # hedge-only uncertainty clears, conditional stays queued.
+        # Stated-budget certainty is engine-owned once evidence is
+        # checked: the intake contract stores a hedged, approved,
+        # or scope-conditional budget ("around 8k", "budget
+        # approved ~8k", "Budget 6.5k?", "budget $10,100 if it can
+        # be automated") as a stated pipeline estimate; only an
+        # amount whose approval or value is itself pending a
+        # decision (checking with a partner, if finance approves,
+        # conflicting stated values) queues. Extraction marking
+        # such a budget uncertain held the only statement of it
+        # behind a question and understated open pipeline, so the
+        # engine enforces the contract for those constructions:
+        # uncertainty clears when the quote states exactly this
+        # amount as a budget, no other amount conflicts, no
+        # approval-conditional wording rides along, and the figure
+        # is not a per-unit rate. A plain uncertain amount with no
+        # budget construction, and conditional, conflicting, and
+        # rate amounts, stay queued for the owner.
         if "amount" in uncertain and ev.get("evidence") \
                 and ev.get("amount") is not None:
             try:
                 amt_val = float(ev["amount"])
             except (TypeError, ValueError):
                 amt_val = None
-            others = [v for v in _evidence_amounts(ev["evidence"])
+            stated = _evidence_amounts(ev["evidence"])
+            others = [v for v in stated
                       if v >= 1000 and amt_val is not None
                       and abs(v - amt_val) >= 0.01]
-            hedged = re.search(
-                r"(~|\b(around|roughly|approximately|approx|about|"
-                r"maybe|estimate|estimated)\b|\?\s*$)",
+            rate = re.search(
+                r"\b(per|each|/)\s*(seat|user|month|mo|year|yr|"
+                r"unit|person|head)\b",
                 ev["evidence"], re.I)
-            if amt_val is not None and hedged and not others \
+            budget_stated = re.search(
+                r"(~|\b(around|roughly|approximately|approx|about|"
+                r"maybe|estimate|estimated|approved|confirmed|agreed)"
+                r"\b|\?\s*$)|"
+                # Scope-conditional budget: the if-clause is about
+                # feasibility or scope, not approval.
+                r"\bbudget\b[^.]{0,40}\bif\b|"
+                r"\bif\b[^.]{0,40}\b(can|could|includes?|included|"
+                r"covers?|works?)\b",
+                ev["evidence"], re.I)
+            if amt_val is not None and budget_stated and not others \
+                    and not rate \
+                    and any(abs(v - amt_val) < 0.01 for v in stated) \
                     and not _amount_is_conditional(ev["evidence"]):
                 uncertain = [f for f in uncertain if f != "amount"]
                 if not uncertain and ev.get("confidence") is not None \

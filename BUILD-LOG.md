@@ -1372,3 +1372,80 @@ Q5 PARTIAL channel owner-gated.
   reads "next: send invoice · no due date". Two regression tests.
   Tests 278/278 root, six engine copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Accuracy recovery lane 2026-12-22
+- Diagnosed current-intake saved events (87.50/88.64/93.18 core,
+  gate fail 2 of 3): identity salvage (company cross-contamination
+  and same-domain email variant queue only the conflicting field),
+  surname/full-name resolution via email domain, hedged/approved
+  amount certainty, next-action trailing date/time strip, prompt
+  9,151 -> 5,472 bytes with every-message and company-capture
+  rules, roster payload trim. Rescore saved: fixture 97.92 gate
+  pass totals exact, held-out 90.91 dup 1 gate fail, fresh 93.18
+  totals exact.
+- Fresh same-prompt repeats, evidence mandatory, cap $0.20 stated
+  first, spend $0.2001 total including two diagnostic prompt
+  iterations (37.50% empty-events, 72.92% company-omission, both
+  published) and fresh rec3 aborted at cap guard no score.
+  Fixture mean 93.75 gate 2/3, held-out mean 100 gate 2/3, fresh
+  mean 97.72 over 2 scored gate 0/2 amount. Duplicates 0 all
+  scored. Rescore final engine: fixture 95.14 gate 2/3, held-out
+  100 gate 3/3, fresh 95.45/100 gate 2/2, open $88,200 vs $98,300
+  conditional-scope amount queues.
+- Tests 280/280 root+repo, engine 257, six engine copies
+  identical. Push next. Q5 PARTIAL channel owner-gated.
+
+## Loop 2026-12-22 09:19 WIB: mockup digest one row per won deal
+- Owner bark on mockup (parallel amount lane held engine files):
+  Tom Becker appeared twice, overdue invoice chase and again under
+  Won follow-through with his future kickoff, while the engine
+  shows one row ranked by earliest obligation. Mockup parity gap.
+- Fixed digestSections: won follow-through row only when paid;
+  invoice chase/send/wait rows carry "; also kickoff booked due
+  22 Dec". One regression test, mockup tests 4/4 root+repo, JS
+  syntax checked. Full suite 286 with 8 failures + 1 error in
+  both copies from the parallel amount lane mid-edit, not this
+  change. Pushed ef64eed (mockup + test only), live head read
+  back. Spend $0/$0.05. Q5 PARTIAL channel owner-gated.
+
+## Loop 2026-12-22 09:28 WIB: mockup totals overdue split
+- Owner bark on mockup totals (parallel amount lane held engine):
+  digest said 1 invoice overdue + 3 overdue + 2 due today, but the
+  totals strip read "3 overdue · 5 due now" — due-now double-counted
+  overdue+today and Tom Becker's $2,500 overdue invoice was nowhere
+  in the money. Won/lost non-USD was silently dropped from the
+  dollar total while open named it.
+- Fixed renderTotals: overdue money stays overdue-on-you, sub reads
+  "3 on you (1 amount unknown) · 2 due today · plus 1 invoice
+  overdue, $2,500 to chase" (node-harness verified on seed);
+  won/lost other currencies named "also won/lost: + IDR … (never
+  added to dollars)", harness-verified with IDR 60,000,000 won and
+  IDR 5,000,000 lost. One regression test, mockup tests 5/5 root
+  and repo. Spend $0/$0.05. Q5 PARTIAL channel owner-gated.
+
+## Amount certainty lane, 2026-12-22 09:18 WIB
+
+Standing gate failure from accuracy recovery: conditional-scope
+budget ("budget $10,100 if it can be automated") queued behind an
+owner question, fresh open $88,200 vs $98,300 expected. Diagnosis:
+model marked it uncertain at 0.8; engine hedge-clear recognised
+hedge/approved wording only. Owner answer flow verified working
+(answer --yes stores held amount sourced, one undo). Fix:
+stated-budget certainty engine-owned for hedge/approved/scope-
+conditional constructions; uncertainty clears only when evidence
+states exactly the claimed amount as a budget, no conflicting
+amount, no approval-conditional wording (if finance approves,
+depending on the board, checking with partner, pending approval),
+not a per-unit rate. Plain uncertain, conditional, conflicting,
+and rate amounts still queue. Prompt states scope-conditional is
+certain, conditional means amount/approval waits on a decision.
+A broader blanket override was tried, failed 8 existing trust
+tests, and was narrowed before measuring. Runner prefix bug lost
+one completed run's events; runner now strips benchmark/ prefix.
+Rescore saved rec events: fresh amount 100%, gate pass, open
+$98,300 exact. Fresh repeats 2 per fixture, mistral-small-2603,
+evidence mandatory, legacy 0: core and amount 100% all six,
+gate 6/6, duplicates 0, questions 0, totals exact every fixture.
+Scored cost $0.1068, aborted attempts est $0.030, lane est $0.137
+of $0.15 cap stated first. Tests 287/287 root+repo, engine 262,
+scorer 4/4, six engine copies identical. Q5 PARTIAL channel.

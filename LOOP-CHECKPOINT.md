@@ -234,3 +234,29 @@ Pushed d548fec3d51b34da25f5827814d9990d39255dc3, live head read back. Spend $0/$
 Run start 2026-12-22 08:58 WIB. Last: queue earliest-obligation pushed d548fec, tests 276 root+repo engine 253. Claimed: bark search/totals lead lines + mockup queue parity (next-resume). Files: nextaction.py/test + mockup if fix lands + copies + logs. Cap $0.05 planned $0. Timeouts: 0.
 Run 08:58 WIB done locally: search/timeline earliest-obligation lead (chase payment, also kickoff), won-uninvoiced-undated send invoice, tests 278/278 root, six copies identical. Live head before push d548fec. Spend $0/$0.05. Timeouts: 0.
 Next resume: bark as owner fresh surfaces (totals human lead, mockup queue parity); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+Accuracy recovery lane 2026-12-22: identity salvage + domain
+surname/full-name + hedged/approved amount + by-date strip +
+prompt 9151->5472. Fresh repeats fixture mean 93.75 gate 2/3,
+held-out 100 gate 2/3, fresh 97.72 n=2 gate 0/2 amount, rec3
+aborted cap guard. Spend $0.2001/$0.20 cap incl diagnostics.
+Tests 280 root+repo engine 257. Push next. Q5 PARTIAL channel.
+Pushed 1b036aa6ca6b33d42190b6f576d228013746c568, live head read back. Spend $0/$0.05.
+
+Run start 2026-12-22 09:18 WIB. Claimed: amount certainty lane (conditional-scope amount queues, open under; owner question answer flow). Files: nextaction.py + test_nextaction.py + copies, skill/nextaction/INTAKE-PROMPT.md, benchmark/run_current_intake.py + new amt* events/scores, repo/BENCHMARK.md, BUILD-LOG/LOOP-CHECKPOINT. Cap $0.15 stated first. Anti-duplicate: no amount-certainty claim in checkpoint; accuracy recovery done. Timeouts: 0.
+
+Run start 2026-12-22 09:19 WIB. Parallel amount-certainty lane claimed engine files 09:18, so this run claims mockup-only parity bark (mockup/index.html + test_mockup.py + logs), no engine files. Cap $0.05 planned $0. Timeouts: 0.
+Run 09:19 WIB done: mockup won-deal duplicate row fixed (kickoff rides on invoice chase), mockup tests 4/4, pushed ef64eed read back. Full suite failures are parallel amount lane mid-edit. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner (totals human lead); Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Run start 2026-12-22 09:28 WIB. Parallel amount lane claimed engine 09:18 (<30m), so this run claims mockup-only totals truth (mockup/index.html + test_mockup.py + logs), no engine files. Bark reproduced by seed math: totals "3 overdue · 5 due now" double-counts (3 overdue + 2 due today) and hides Tom's $2,500 overdue invoice the digest leads with; won/lost non-USD silently excluded unlike open. Cap $0.05 planned $0. Timeouts: 0.
+Run 09:28 WIB done: mockup totals overdue split (3 on you · 2 due today · plus 1 invoice overdue $2,500 to chase; won/lost IDR named), mockup tests 5/5 root+repo, node-harness rendered strings verified, pushed eb9f349 read back live head + test file. Spend $0/$0.05. Timeouts: 0.
+Next resume: bark as owner fresh surfaces; amount lane owns engine; Q5 live PARTIAL channel owner-gated (openclaw channels add).
+
+Run start 2026-12-22 09:38 WIB. Parallel amount lane claimed engine 09:18 (<30m, still editing benchmark 09:38), so this run claims mockup-only fresh bark (mockup/index.html + test_mockup.py + logs), no engine files. Cap $0.05 planned $0. Timeouts: 0.
+Amount certainty lane 2026-12-22 done locally: scope-conditional
+budget stores, approval-conditional/plain/conflicting/rate queue,
+answer flow verified, prompt distinction, runner prefix fix.
+Fresh amt1/amt2 x3 fixtures core+amount 100% gate 6/6 dup 0 q 0
+totals exact, legacy 0. Scored $0.1068 + aborted est $0.030 =
+est $0.137/$0.15 cap. Tests 287 root+repo engine 262 scorer 4/4.
+Push next, read back. Q5 PARTIAL channel owner-gated.

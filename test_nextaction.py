@@ -4318,6 +4318,102 @@ class TestAccuracyRecovery20261222(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertEqual(s.data["deals"][0]["next_action"], "Kickoff")
 
+    def test_approved_amount_stores_despite_uncertain_flag(self):
+        s = Store()
+        text = "Board approved $11,800 for the pilot."
+        r = self._apply(s, "f1", text, person="Hilda Mensah",
+                        company="Mensah Optics", amount=11800,
+                        uncertain_fields=["amount"], confidence=0.6)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 11800)
+
+    def test_next_action_trailing_by_date_becomes_due_date(self):
+        s = Store()
+        text = "next Omar: send sample import by Dec 21"
+        r = self._apply(s, "g1", text, person="Omar Haddad",
+                        company="Haddad Foods",
+                        next_action="Send sample import by Dec 21")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Send sample import")
+        self.assertEqual(s.data["deals"][0]["due_date"], "2026-12-21")
+
+
+class TestAmountCertainty20261222(unittest.TestCase):
+    """Amount certainty lane: a scope-conditional budget queued
+    behind an owner question and understated open pipeline, while
+    approval-conditional amounts must keep queueing."""
+
+    def _apply(self, s, mid, text, evidence=None, **kw):
+        ev = {"source_msg_id": mid, "evidence": evidence or text,
+              "source_text": text}
+        ev.update(kw)
+        return s.apply_event(ev, today="2026-12-22")
+
+    def test_scope_conditional_budget_stores_despite_uncertain(self):
+        s = Store()
+        text = ("Emil Novak, Novak Joinery. Chasing client documents "
+                "eats my Fridays. Budget $10,100 if it can be "
+                "automated.")
+        r = self._apply(
+            s, "a1", text,
+            evidence="Budget $10,100 if it can be automated",
+            person="Emil Novak", company="Novak Joinery",
+            amount=10100, uncertain_fields=["amount"],
+            confidence=0.8)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 10100)
+        self.assertEqual(len(s.data["questions"]), 0)
+        self.assertEqual(s.totals()["open_pipeline"], 10100)
+
+    def test_approval_conditional_budget_queues_then_answer_stores(self):
+        s = Store()
+        text = "Budget $10,100 if finance approves it."
+        r = self._apply(s, "a2", text, person="Emil Novak",
+                        amount=10100, uncertain_fields=["amount"],
+                        confidence=0.5)
+        self.assertTrue(r["ok"], r)
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(len(s.data["questions"]), 1)
+        r = s.answer(1, yes=True, today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 10100)
+
+    def test_plain_uncertain_amount_still_queues_for_owner(self):
+        # No hedge, approval, or scope condition to misread: the
+        # model's uncertainty stands and the owner answers.
+        s = Store()
+        text = "The figure mentioned was $9,000."
+        r = self._apply(s, "a3", text, person="Amara Osei",
+                        amount=9000, uncertain_fields=["amount"],
+                        confidence=0.6)
+        self.assertTrue(r["ok"], r)
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(len(s.data["questions"]), 1)
+        r = s.answer(1, yes=True, today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["amount"], 9000)
+
+    def test_per_seat_rate_amount_still_queues(self):
+        s = Store()
+        text = "They pay $1,200 per seat today."
+        r = self._apply(s, "a4", text, person="Amara Osei",
+                        amount=1200, uncertain_fields=["amount"],
+                        confidence=0.5)
+        self.assertTrue(r["ok"], r)
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(len(s.data["questions"]), 1)
+
+    def test_conflicting_stated_amounts_still_queue(self):
+        s = Store()
+        text = "Budget $9,000, actually finance said $12,000."
+        r = self._apply(s, "a5", text, person="Amara Osei",
+                        amount=12000, uncertain_fields=["amount"],
+                        confidence=0.5)
+        self.assertTrue(r["ok"], r)
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(len(s.data["questions"]), 1)
+
 
 class TestConfirmSourceVerifyAfterClaim(unittest.TestCase):
     def _store(self, td):
