@@ -733,10 +733,11 @@ class TestDigestSearchUndo(unittest.TestCase):
                  today="2026-12-20")
         s.data["people"][0]["aliases"] = ["Maya C."]
         gaps = s.csv_restore_gaps()
-        self.assertEqual(len(gaps), 4, gaps)
+        # Snoozes now ride the CSV, so they are not a restore gap.
+        self.assertEqual(len(gaps), 3, gaps)
         md = s.export_markdown("2026-12-20")
         for phrase in ("your sales target", "1 waiting question",
-                       "1 snoozed deal", "contact aliases",
+                       "contact aliases",
                        "use backup for a full restore"):
             self.assertIn(phrase, md)
         # The CSV itself stays a clean restore file for the deals.
@@ -746,6 +747,43 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(fresh.totals()["open_pipeline"], 4500)
         self.assertIsNone(fresh.data.get("target"))
         self.assertEqual(fresh.data["questions"], [])
+        self.assertEqual(fresh.data["deals"][0]["snoozed_until"],
+                         "2026-12-27")
+
+    def test_csv_round_trip_keeps_snooze_and_last_touched(self):
+        # Pro journey 2026-12-22: export -> fresh import resurfaced
+        # a parked deal into Needs you and read never-touched, so
+        # switching machines rewrote the morning. Both dates now
+        # ride the CSV; digest after restore matches before.
+        s = self.s
+        s.apply_event(ev(amount=4500, stage="proposal",
+                         next_action="Send revised quote",
+                         due_date="2026-12-28"), today="2026-12-10")
+        s.snooze(s.data["deals"][0]["id"], until="2027-01-10",
+                 today="2026-12-22")
+        before = s.digest_markdown("2026-12-22")
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "nextaction-export.csv",
+                             today="2026-12-22")
+        self.assertTrue(r["ok"], r)
+        deal = fresh.data["deals"][0]
+        self.assertEqual(deal["snoozed_until"], "2027-01-10")
+        self.assertEqual(deal["last_touched"],
+                         s.data["deals"][0]["last_touched"])
+        self.assertEqual(fresh.digest_markdown("2026-12-22"), before)
+        # Re-importing the same file is still a no-op.
+        r2 = fresh.import_csv(s.export_csv(), "nextaction-export.csv",
+                              today="2026-12-22")
+        self.assertEqual(r2["created_deals"], 0)
+        # A closed deal carrying a park date is a broken row.
+        bad = Store()
+        rb = bad.import_csv(
+            "person,title,stage,amount,snoozed_until\n"
+            "Maya Chen,Website,won,12000,2027-01-10\n",
+            "bad.csv", today="2026-12-22")
+        self.assertEqual(rb["created_deals"], 0)
+        self.assertIn("closed deal cannot be snoozed",
+                      rb["bad_rows"][0]["reason"])
 
     def test_search_partial_alias_company_and_miss(self):
         s = self.s
@@ -4564,6 +4602,35 @@ class TestPipelineCoverageTarget(unittest.TestCase):
         self.assertIsNone(r["coverage"]["deals_needed_for_3x"])
         self.assertIn("no open deals yet to size that in deals",
                       r["note"])
+
+    def test_close_after_target_date_is_not_cover(self):
+        # Bark 2026-12-23: a $90,000 deal expected to close in
+        # June 2027 read as 2.25x cover for a December target.
+        # A known close after the target date cannot cover it;
+        # an undated close still counts, unknown is not after.
+        s = Store()
+        s.apply_event({"source_msg_id": "late", "person": "Ana Ruiz",
+                       "amount": 90000, "stage": "proposal",
+                       "next_action": "send proposal",
+                       "due_date": "2026-12-28",
+                       "close_date": "2027-06-30"},
+                      today="2026-12-23")
+        s.apply_event({"source_msg_id": "soon", "person": "Sam Lee",
+                       "amount": 20000, "stage": "negotiation",
+                       "next_action": "send contract",
+                       "due_date": "2026-12-27",
+                       "close_date": "2026-12-30"},
+                      today="2026-12-23")
+        r = s.set_target(amount=40000, period="month",
+                         today="2026-12-23")
+        c = r["coverage"]
+        self.assertEqual((c["open_pipeline"],
+                          c["open_after_target_excluded"],
+                          c["coverage"], c["avg_open_deal"]),
+                         (20000.0, 90000.0, 0.5, 20000.0))
+        self.assertIn("expected to close after the target date",
+                      r["note"])
+        self.assertIn("$90,000 of open pipeline", r["note"])
 
     def test_totals_read_as_of_the_given_today(self):
         # Bark 2026-12-22: digest --today after the target date still

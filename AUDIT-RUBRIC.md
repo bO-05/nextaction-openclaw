@@ -673,3 +673,13 @@ unchanged PARTIAL Q2/Q3/Q10/Q13. Renewal against a won+paid
 deal asks reopen vs new deal; new deal keeps won/collected
 whole, true reopen clears closed-cycle payment status.
 Tests 343/343 root+repo. WhatsApp unproven.
+2026-12-22 20:58 WIB CSV round-trip lane: Q10/Q12 strengthened,
+grades unchanged PARTIAL Q2/Q3/Q10/Q13. Snoozed-until and
+last-touched now ride the CSV export; restored digest identical,
+was parked deal resurfacing into Needs you. Tests 344/344 root.
+WhatsApp unproven.
+
+2026-12-23 00:28 WIB: Q10 PARTIAL strengthened, grades unchanged
+PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. A deal expected to
+close after the target date no longer counts as target cover;
+the excluded amount is named in the coverage line.

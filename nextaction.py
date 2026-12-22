@@ -825,6 +825,11 @@ IMPORT_HEADERS = {
     # that called the morning clear beside overdue promises.
     "next activity date": "due_date",
     "last activity date": "last_touched",
+    "last touched": "last_touched",
+    # NextAction's own export carries the park date, so a CSV
+    # restore keeps a snoozed deal parked instead of resurfacing
+    # it into the morning digest at once.
+    "snoozed until": "snoozed_until", "snooze until": "snoozed_until",
     # A close date is when the deal is expected to sign, not when
     # the next step is due. Conflating them (the old mapping) made
     # every imported forecast read as an overdue promise.
@@ -909,7 +914,15 @@ EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
                   "next_action", "due_date", "close_date",
                   "payment_status", "invoice_due_date",
                   "champion", "economic_buyer", "lost_reason",
-                  "sources"]
+                  "sources", "snoozed_until", "last_touched"]
+# Exports written before the snooze/last-touched columns still
+# restore; their snoozed deals resurface, as the export then said.
+PREV2_EXPORT_HEADERS = ["deal_id", "person_id", "person", "company",
+                       "email", "title", "stage", "amount",
+                       "currency", "next_action", "due_date",
+                       "close_date", "payment_status",
+                       "invoice_due_date", "champion",
+                       "economic_buyer", "lost_reason", "sources"]
 # Exports written before email/lost_reason columns (and before
 # identity columns) still restore; their amounts parse as plain
 # numbers exactly like new exports.
@@ -5158,13 +5171,23 @@ class Store:
         # named, never silently counted. No period: every signed
         # deal counts, as before.
         start = target.get("start")
+        by = target.get("by")
         open_amt = weighted = won = collected = 0.0
+        open_after = 0.0
         open_sizes, won_undated = [], 0.0
         for d in self.data["deals"]:
             if d.get("currency", "USD") != cur:
                 continue
             amt = d["amount"] or 0.0
             if d["stage"] in OPEN_STAGES:
+                # A deal whose expected close sits after the target
+                # date cannot cover this target, however large it
+                # is; counting it flatters the forecast a pro
+                # stakes the month on. Undated closes still count:
+                # unknown is not after.
+                if by and d.get("close_date") and d["close_date"] > by:
+                    open_after += amt
+                    continue
                 open_amt += amt
                 weighted += amt * STAGE_PROBABILITY[d["stage"]]
                 if amt > 0:
@@ -5181,7 +5204,6 @@ class Store:
                     collected += amt
         remaining = max(target["amount"] - won, 0.0)
         today_d = parse_date(today) if today else date.today()
-        by = target.get("by")
         days_left = ((parse_date(by) - today_d).days if by else None)
         # The gap a pro acts on: how much more open pipeline makes
         # the usual 3x cover, sized in deals at the owner's own
@@ -5194,6 +5216,7 @@ class Store:
                 "period": target.get("period"), "start": start,
                 "won": won, "collected": collected,
                 "won_undated_excluded": won_undated,
+                "open_after_target_excluded": open_after,
                 "remaining": remaining,
                 "open_pipeline": open_amt,
                 "weighted_pipeline": weighted,
@@ -5241,11 +5264,19 @@ class Store:
                          f"deals at your average open deal of "
                          f"{_fmt_money(c['avg_open_deal'], cur)}")
             elif not c["avg_open_deal"]:
-                line += ("; no open deals yet to size that in deals")
+                line += ("; no open deals closing by the target "
+                         "date to size that in deals"
+                         if c.get("open_after_target_excluded")
+                         else "; no open deals yet to size that "
+                              "in deals")
         if c["weekly_pace_needed"]:
             line += (f". Pace: win about "
                      f"{_fmt_money(c['weekly_pace_needed'], cur)} "
                      f"a week from here")
+        if c.get("open_after_target_excluded"):
+            line += (f". {_fmt_money(c['open_after_target_excluded'], cur)}"
+                     " of open pipeline is expected to close after"
+                     " the target date, so it is not counted as cover")
         if c["won_undated_excluded"]:
             line += (f". {_fmt_money(c['won_undated_excluded'], cur)}"
                      f" of won deals has no win date, so it is not "
@@ -6554,12 +6585,6 @@ class Store:
         if n_q:
             gaps.append(f"{n_q} waiting question"
                         + ("s" if n_q != 1 else ""))
-        n_snoozed = sum(1 for d in self.data["deals"]
-                        if d.get("snoozed_until"))
-        if n_snoozed:
-            gaps.append(f"{n_snoozed} snoozed deal"
-                        + ("s" if n_snoozed != 1 else "")
-                        + " (they resurface at once)")
         if any(person.get("aliases") for person in self.data["people"]):
             gaps.append("contact aliases")
         return gaps
@@ -6594,7 +6619,9 @@ class Store:
                         cell(d.get("economic_buyer")),
                         cell(d.get("lost_reason")),
                         cell(";".join(sorted(
-                            {f["source_msg_id"] for f in d["facts"]})))])
+                            {f["source_msg_id"] for f in d["facts"]}))),
+                        d.get("snoozed_until") or "",
+                        d.get("last_touched") or ""])
         return buf.getvalue()
 
     def import_csv(self, text, filename="import.csv", dry_run=False,
@@ -6704,6 +6731,7 @@ class Store:
         norm_headers = [_norm_header(h) for h in headers]
         own_export = norm_headers in (
             [_norm_header(h) for h in EXPORT_HEADERS],
+            [_norm_header(h) for h in PREV2_EXPORT_HEADERS],
             [_norm_header(h) for h in PREV_EXPORT_HEADERS],
             [_norm_header(h) for h in LEGACY_EXPORT_HEADERS])
         col_field = {}
@@ -6881,6 +6909,20 @@ class Store:
                 problems.append(
                     f"the last activity date "
                     f"{raw['last_touched']!r} {touch_error}")
+            snoozed_until, snooze_error = _parse_import_date(
+                raw.get("snoozed_until"), date_format)
+            if snooze_error:
+                problems.append(
+                    f"the snoozed until date "
+                    f"{raw['snoozed_until']!r} {snooze_error}")
+            if snoozed_until and stage in ("won", "lost"):
+                # A closed deal has no park date; carrying one
+                # would hide a kickoff/invoice chase or revive a
+                # lost deal in the snoozed list.
+                problems.append(
+                    f"the deal is {stage} but the file parks it "
+                    f"until {snoozed_until}; a closed deal cannot "
+                    f"be snoozed")
             if stage == "won" and payment_status is None \
                     and not payment_word:
                 payment_status = "uninvoiced"
@@ -6929,6 +6971,7 @@ class Store:
                 "economic_buyer": raw.get("economic_buyer") or None,
                 "lost_reason": raw.get("lost_reason") or None,
                 "last_touched": last_touched,
+                "snoozed_until": snoozed_until,
                 "sources": raw.get("sources") or None,
                 "deal_id": deal_id, "person_id": person_id}
             self._import_one(row_no, row_data, base, report)
@@ -7149,6 +7192,7 @@ class Store:
                 "stage_since": getattr(self, "_import_today", None)
                 or date.today().isoformat(),
                 "lost_reason": row["lost_reason"],
+                "snoozed_until": row.get("snoozed_until"),
                 "last_touched": row.get("last_touched"),
                 "currency": row["currency"], "facts": [],
                 "imported_on": getattr(self, "_import_today", None)
@@ -7176,6 +7220,7 @@ class Store:
         fact("champion", row.get("champion"))
         fact("economic_buyer", row.get("economic_buyer"))
         fact("lost_reason", row["lost_reason"])
+        fact("snoozed_until", row.get("snoozed_until"))
         fact("last_touched", row.get("last_touched"))
         fact("imported_sources", row["sources"])
         self.data["deals"].append(deal)
@@ -7374,6 +7419,7 @@ class Store:
                              ("champion", "champion"),
                              ("economic_buyer", "economic buyer"),
                              ("lost_reason", "lost reason"),
+                             ("snoozed_until", "snoozed until"),
                              ("last_touched", "last activity date")):
             incoming = row.get(field)
             if not incoming or field in cleared:

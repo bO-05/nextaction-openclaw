@@ -2248,3 +2248,41 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q10/Q7 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-22 20:58 WIB CSV round-trip snooze/last-touched (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro journey: export CSV, import into a fresh store,
+  compare the morning.
+- Bark reproduced CLI fresh stores: totals matched, but a deal
+  parked until 10 Jan resurfaced into Needs you at once and read
+  never touched; digest changed from 1 to 2 needs-you deals.
+  Switching machines rewrote the owner's morning.
+- Fix: export carries snoozed_until and last_touched (twenty
+  columns); import maps both on create and merge, refuses a park
+  date on a closed deal, and older eighteen-column exports still
+  restore. Snoozed deals leave the restore-gap warning; target,
+  waiting questions, and aliases still named when present.
+- Dogfooded exact journey: restored digest identical to source,
+  snoozed section back 10 Jan. Tests 344/344 root (engine 303).
+  Spend $0/$0.05. Q10/Q12 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.
+
+## 2026-12-23 00:28 WIB forecast cover close-date journey (big lane)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro journey: December target against the open pipeline
+  a seller would actually forecast from.
+- Bark reproduced CLI fresh store: a $90,000 proposal expected to
+  close 30 Jun 2027 read as 2.25x cover for a $40,000 December
+  target, gap to 3x only $30,000. Next year's close flattered
+  this month's forecast.
+- Fix: coverage excludes open deals whose expected close is after
+  the target date (raw, weighted, gap, and average deal), names
+  the excluded amount in the line, and keeps undated closes
+  counting because unknown is not after.
+- Dogfooded exact journey: December cover now 0x with the $90,000
+  named as closing after the target date. Tests 345/345 root
+  (engine 304), six engine copies identical.
+  Spend $0/$0.05. Q10 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.
