@@ -522,6 +522,7 @@ var pendingQuestion = null;
 var INITIAL_DEALS = JSON.stringify(deals);
 var STORE_KEY = "nextaction-mockup-v3";
 var outbox = [];
+var draftDealId = null; /* deal the current draft text was written for */
 var extractedTexts = {};
 
 function saveState(){
@@ -530,7 +531,7 @@ function saveState(){
       deals: deals, selectedId: selectedId, undoStack: undoStack,
       msgSeq: msgSeq, folioSeq: folioSeq, pendingQuestion: pendingQuestion,
       ledgerHtml: $("ledger").innerHTML,
-      draftText: $("draftText").value,
+      draftText: $("draftText").value, draftDealId: draftDealId,
       draftState: $("draftState").innerHTML,
       approveDisabled: $("approveBtn").disabled,
       searchQuery: searchQuery,
@@ -560,6 +561,7 @@ function loadState(){
       $("ledgerEmpty").hidden = true;
     }
     $("draftText").value = s.draftText || "";
+    draftDealId = s.draftDealId || null;
     $("draftState").innerHTML = s.draftState || "";
     $("approveBtn").disabled = s.approveDisabled !== false;
     $("rejectBtn").disabled = s.approveDisabled !== false;
@@ -584,7 +586,7 @@ function resetMock(){
   $("questionBox").hidden = true;
   $("msgInput").value = ""; delete $("msgInput").dataset.preset;
   $("searchInput").value = "";
-  $("draftText").value = ""; $("draftState").innerHTML = "";
+  $("draftText").value = ""; $("draftState").innerHTML = ""; draftDealId = null;
   $("approveBtn").disabled = true; $("rejectBtn").disabled = true;
   $("undoBtn").disabled = true; $("undoBtn").textContent = "Undo last change";
   $("intakeStatus").textContent = "Mock data reset to the starting ledger.";
@@ -1197,6 +1199,19 @@ function renderAll(flashId){
 }
 
 function openDeal(id, scroll, moveFocus){
+  /* A draft written for one person must never become approvable
+     under another: switching deals keeps the text but locks
+     approval until a fresh draft is generated for this deal. */
+  if (draftDealId && draftDealId !== id && $("draftText").value.trim()){
+    var owner = dealById(draftDealId), now = dealById(id);
+    $("approveBtn").disabled = true;
+    $("rejectBtn").disabled = true;
+    $("draftState").innerHTML =
+      "That draft was written for <strong>" + esc(owner ? owner.person : "another deal") +
+      "</strong>, so it cannot be approved for <strong>" +
+      esc(now ? now.person : "this deal") +
+      "</strong>. Generate a fresh draft for this deal; nothing has been sent.";
+  }
   selectedId = id;
   renderDeals(null);
   var el = $("deal-" + id);
@@ -1537,7 +1552,7 @@ function generateDraft(){
      $6,800 we discussed" and stays approvable. Refuse plainly,
      clear any stale draft from another deal, invent nothing. */
   if (d.stage === "Lost" || !d.next){
-    $("draftText").value = "";
+    $("draftText").value = ""; draftDealId = null;
     $("approveBtn").disabled = true;
     $("rejectBtn").disabled = true;
     $("draftFacts").textContent = "Built from stored facts: " + d.person +
@@ -1563,6 +1578,7 @@ function generateDraft(){
     "Hi " + first + ",\n\n" + opener + " Next step on my side: " + d.next.toLowerCase() +
     (d.amount !== null ? ", at the " + dealMoney(d) + " we discussed" : "") +
     ". Does that still work on your end, or has anything changed?\n\nThanks,\n[your name]";
+  draftDealId = d.id;
   $("approveBtn").disabled = false;
   $("rejectBtn").disabled = false;
   $("draftFacts").textContent = "Built from stored facts: " + d.person + ", " + d.title +
@@ -1623,6 +1639,17 @@ function renderOutbox(){
 function approveDraft(){
   var text = $("draftText").value.trim();
   if (!text) return;
+  if (draftDealId && draftDealId !== selectedId){
+    var owner = dealById(draftDealId), now = dealById(selectedId);
+    $("approveBtn").disabled = true;
+    $("rejectBtn").disabled = true;
+    $("draftState").innerHTML =
+      '<span class="no">Not approved.</span> That draft was written for ' +
+      "<strong>" + esc(owner ? owner.person : "another deal") +
+      "</strong>, not <strong>" + esc(now ? now.person : "this deal") +
+      "</strong>. Generate a fresh draft for this deal first.";
+    return;
+  }
   if (text.indexOf("[your name]") !== -1){
     $("draftState").innerHTML =
       '<span class="no">Not approved yet.</span> The draft still ' +
@@ -1630,7 +1657,7 @@ function approveDraft(){
     $("draftText").focus();
     return;
   }
-  var d = dealById(selectedId);
+  var d = dealById(draftDealId || selectedId);
   outbox.unshift({person: d ? d.person + " · " + d.title : "Draft",
                   text: text});
   $("approveBtn").disabled = true;
@@ -1643,7 +1670,7 @@ function approveDraft(){
   $("outboxHeading").focus({preventScroll:true});
 }
 function rejectDraft(){
-  $("draftText").value = "";
+  $("draftText").value = ""; draftDealId = null;
   $("approveBtn").disabled = true;
   $("rejectBtn").disabled = true;
   $("draftState").innerHTML =
@@ -1669,6 +1696,7 @@ $("msgInput").addEventListener("input", function(){ delete this.dataset.preset; 
 $("genDraftBtn").addEventListener("click", generateDraft);
 $("draftText").addEventListener("input", function(){
   if ($("approveBtn").disabled && this.value.trim() &&
+      (!draftDealId || draftDealId === selectedId) &&
       /Approved/.test($("draftState").textContent)){
     $("approveBtn").disabled = false;
     $("rejectBtn").disabled = false;

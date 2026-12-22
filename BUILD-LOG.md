@@ -1688,3 +1688,21 @@ unseen1,3-7 still pass. Tests 298 root+repo, scorer 10/10. Spend $0.
   the deal round trip. Tests 305/305 root and repo discovery,
   engine 275/275, copies identical. Spend $0/$0.05.
   Q5 PARTIAL channel owner-gated, never faked.
+
+## Loop 2026-12-22 14:50 WIB: draft never approvable under another person
+- Owner bark on mockup (14:38 lane owned engine, so mockup-only):
+  generate Jonah Park's draft, select Maya Chen's deal, replace
+  [your name], approve. Outbox entry was labelled "Maya Chen ·
+  Website rebuild" holding "Hi Jonah ... at the $6,800 we
+  discussed". Reproduced in node harness before fix; the approval
+  gate, the product's trust core, labelled one person's words
+  with another person's name.
+- Fixed: draft text is bound to its deal (draftDealId, persisted);
+  switching deals keeps the text but locks approval with a plain
+  explanation, approveDraft itself refuses a mismatched owner,
+  outbox label comes from the draft's deal, edited-after-approval
+  re-enable only on the draft's own deal. Node harness verified
+  mismatch (approve locked, outbox empty) and same-deal approval
+  still lands labelled Jonah Park. Mockup tests 11/11, suite
+  306/306 root and repo. Spend $0/$0.05.
+  Q5 PARTIAL channel owner-gated, never faked.

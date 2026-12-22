@@ -112,6 +112,19 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        'c !== "won, not invoiced yet"']:
             self.assertIn(needle, self.html)
 
+    def test_draft_never_approvable_under_another_person(self):
+        # Generate Jonah's draft, select Maya, approve: outbox was
+        # labelled "Maya Chen" holding "Hi Jonah ... $6,800".
+        # Draft text is bound to its deal; switching locks approval
+        # and approveDraft itself refuses a mismatched owner.
+        for needle in ["var draftDealId = null",
+                       "draftDealId = d.id;",
+                       "draftDealId !== id",
+                       "draftDealId !== selectedId",
+                       "dealById(draftDealId || selectedId)",
+                       "cannot be approved for"]:
+            self.assertIn(needle, self.html)
+
     def test_accessibility_floor(self):
         for needle in [
             "@media (forced-colors:active)",

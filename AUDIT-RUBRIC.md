@@ -493,3 +493,10 @@ while export/README called CSV a restore file; export now names
 live losses (markdown line, CSV stderr), clean stores get no nag.
 Q7 trust / safety backup strengthened, grades unchanged.
 Tests 305/305 root+repo, engine 275. Spend $0.
+
+Fixed 14:50 loop run 2026-12-22: mockup draft generated for Jonah
+stayed approvable after selecting Maya, landing in the outbox
+labelled Maya holding Jonah's $6,800 text; draft now bound to its
+deal, switching locks approval, approve refuses a mismatched
+owner. Q7 trust / Q11 safety strengthened, grades unchanged.
+Mockup tests 11/11, suite 306/306 root+repo. Spend $0.
