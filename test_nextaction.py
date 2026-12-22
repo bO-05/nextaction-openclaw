@@ -4459,6 +4459,22 @@ class TestLiveEfficiencyRelayAndTimeline(unittest.TestCase):
             "$4,500. Next: send contract by 25 Dec. Source wa-001.")
         self.assertNotIn("\n", r["relay"])
 
+    def test_relay_no_duplicate_by_date(self):
+        # Live Telegram bark 2026-12-22: next_action kept its date,
+        # relay appended it again ("by 25 Dec by 25 Dec").
+        s = Store()
+        text = ("Thanks, $4,500 works. Please send the contract "
+                "by 25 Dec and we will sign.")
+        r = s.apply_event(
+            {"source_msg_id": "tg-001", "person": "Maya Chen",
+             "company": "Northwind Bakery", "amount": 4500,
+             "stage": "negotiation",
+             "next_action": "Send contract by 25 Dec",
+             "due_date": "2026-12-25", "evidence": text,
+             "source_text": text}, today="2026-12-22")
+        self.assertIn("Next: Send contract by 25 Dec.", r["relay"])
+        self.assertNotIn("25 Dec by 25 Dec", r["relay"])
+
     def test_placeholder_none_next_action_means_absent(self):
         s = Store()
         self._maya(s)

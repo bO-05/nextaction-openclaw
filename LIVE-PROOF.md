@@ -264,3 +264,34 @@ only the channel check fails and the single owner step is now
 exact. SKILL.md intake tightened to exactly three tool calls
 after 9-10 call forwards; not re-measured live, remaining cap
 was too small for another forward without risking it.
+
+## Real Telegram channel, 2026-12-22 evening WIB
+
+Owner created a new Telegram bot for NextAction and entered its
+token through secure entry; the token value never entered chat
+or this repo. Bot verified live, added to the isolated
+nextaction-live profile polling, pairing approved for the owner
+only. First mock forward at 16:50 WIB routed wrong and stored
+nothing: store mtime unchanged, no sourced fact. Published as
+the bark it is; channel connected is not intake proven.
+
+Resend at 17:58 WIB stored through the engine: source
+telegram message 4 on Maya Chen, confirm ok true, 2 sourced
+facts on deal d001, negotiation $4,500, next send contract,
+due 25 Dec 2026, evidence quote checked against the forwarded
+text. Bot replied the stored relay. Bark in that relay: the
+date printed twice ("by 25 Dec by 25 Dec") because the model
+kept the date inside next_action and the engine relay appended
+the due date again. Fixed at the relay root with a regression
+test; stored next_action wording itself is unchanged.
+
+Morning digest cron then ran on demand with delivery targeted
+explicitly at Telegram: run status ok, delivered true,
+deliveryStatus delivered, duration 14.8s, digest contains
+Maya Chen $4,500 due 25 Dec among 3 open deals $23,700.
+Earlier same-day cron runs were not-delivered, channel
+required; that boundary is now closed for Telegram. WhatsApp
+intake remains unproven. Spend this lane about $0.036 at list
+price (12 model calls resend+cron, mistral-small-2603) of the
+$0.08 cap. Latency and context stay heavy: 8 model calls for
+the resend turn, about 166k prompt tokens.

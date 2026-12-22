@@ -46,10 +46,12 @@ in a bounded path, stated plainly. Fail means not true today.
    in session, cron job created and run on demand producing the
    digest in its isolated session. Wizard against the live profile:
    every check passes except chat channel, one owner step left,
-   `openclaw channels add`. Grade: PARTIAL. Everything upstream of
-   the channel is proven live; intake from a real WhatsApp or
-   Telegram account and digest delivery into that chat remain
-   owner-gated and unproven. Never fake this.
+   `openclaw channels add`. Grade was PARTIAL until 2026-12-22
+   evening: real Telegram bot connected, first forward routed
+   wrong stored nothing, resend 17:58 WIB stored confirm ok
+   2 sourced facts Maya $4,500 due 25 Dec, digest cron
+   delivered true into Telegram. Grade: PASS for Telegram;
+   WhatsApp unproven, draft-approve-send in channel unproven.
 6. Accuracy a stranger can rerun? Bar: single-message core at least 90%
    mean across repeats, duplicates zero, totals exact, failures
    published. Evidence: variance 3 repeats, fixture one mean 95.14%,

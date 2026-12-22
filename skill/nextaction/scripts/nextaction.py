@@ -3347,10 +3347,21 @@ class Store:
                                    deal.get("currency") or "USD"))
         line = f"Stored: {who}, " + ", ".join(bits) + "."
         if deal.get("next_action"):
-            line += f" Next: {deal['next_action']}"
+            nxt = deal["next_action"].rstrip(". ")
             if deal.get("due_date"):
-                line += f" by {_fmt_date(deal['due_date'])}"
-            line += "."
+                # Model often keeps the date inside next_action
+                # ("Send contract by 25 Dec"); appending the due
+                # date again reads "by 25 Dec by 25 Dec" live.
+                for suffix in (f" by {_fmt_date(deal['due_date'])}",
+                               f" by {_fmt_date(deal['due_date'], year=True)}",
+                               f" by {deal['due_date']}",
+                               f" on {_fmt_date(deal['due_date'])}"):
+                    if nxt.lower().endswith(suffix.lower()):
+                        nxt = nxt[: -len(suffix)].rstrip()
+                        break
+                line += f" Next: {nxt} by {_fmt_date(deal['due_date'])}."
+            else:
+                line += f" Next: {nxt}."
         return line + f" Source {src}."
 
     def _split_candidate(self, person):

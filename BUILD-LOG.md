@@ -1939,3 +1939,13 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q7/Q10/Q12 strengthened, grades unchanged;
   lowest Q2/Q3/Q5/Q13 PARTIAL owner-gated channel/setup,
   never faked.
+
+## Telegram end-to-end, 2026-12-22 17:58-18:00 WIB
+- Real bot connected secure-entry token, pairing owner only.
+  First 16:50 mock forward routed wrong, stored nothing.
+  Resend 17:58 stored: confirm ok, 2 sourced facts, Maya
+  negotiation $4,500 due 25 Dec. Digest cron delivered true
+  into Telegram, 14.8s. Q5 PASS Telegram, WhatsApp unproven.
+- Bark: relay printed "by 25 Dec by 25 Dec"; engine relay now
+  strips trailing by-date matching due date, regression test.
+- Spend about $0.036/$0.08 cap, 12 calls mistral-small-2603.
