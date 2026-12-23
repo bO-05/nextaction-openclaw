@@ -22,7 +22,7 @@ class TestMockupProfessionalFloor(unittest.TestCase):
 
     def test_human_surfaces_and_coherent_hero(self):
         for needle in [
-            "Needs you on 9 deals: 1 invoice overdue, ",
+            "Needs you on 9 deals: 1 invoice overdue to chase, ",
             "needIds", "No invoice is waiting to come due",
             "Chase payment</strong> — Tom Becker, $2,500",
             "dcNeeds", "dcList", "dcFoot", "heroRows",
@@ -206,6 +206,19 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        "nothing is owed on it",
                        'parsed.intent !== "part-paid"']:
             self.assertIn(needle, self.html)
+
+
+    def test_mobile_first_screen_has_the_action(self):
+        # Headless Chromium 390x844, 2026-12-23: totals before the
+        # CTA pushed the primary action to top 939px, below the
+        # 844px fold; the first viewport had nothing tappable.
+        # CTA order must precede totals order on mobile, and the
+        # five-second needs line must read as a sentence, not
+        # "1 invoice overdue, chase payment, 3 overdue".
+        self.assertIn("header.top .cta-row{order:3", self.html)
+        self.assertIn("header.top .totals{order:4", self.html)
+        self.assertIn('"invoice overdue to chase"', self.html)
+        self.assertNotIn('"invoice overdue, chase payment"', self.html)
 
 
 if __name__ == "__main__":

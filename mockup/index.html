@@ -121,13 +121,16 @@
     header.top .brandrow{order:0}
     header.top .scene{order:1;font-size:18px;line-height:1.35}
     header.top .phone{order:2}
-    header.top .totals{order:3;margin-top:0;grid-template-columns:repeat(4,1fr)}
-    /* one obvious next action in thumb reach: the primary CTA joins the
-       first screen right under the money strip; the pitch tagline moves
-       below it (scene + chat already showed the mission), and the ghost
-       CTA is dropped on mobile because the morning list is already on
-       screen inside the phone. Desktop keeps both CTAs. */
-    header.top .cta-row{order:4;margin-top:0}
+    /* one obvious next action in thumb reach, measured 2026-12-23 at
+       390x844: with totals before the CTA, the totals strip (171px,
+       overdue sub wrapping) pushed the primary CTA to top 939px,
+       below the 844px fold, so the first viewport had no tappable
+       action at all. CTA now sits right under the chat proof (money
+       is already named inside that card: $2,500 chase, $6,800 demo);
+       totals follow it. Ghost CTA dropped on mobile because the
+       morning list is already on screen inside the phone. */
+    header.top .cta-row{order:3;margin-top:0}
+    header.top .totals{order:4;margin-top:0;grid-template-columns:repeat(4,1fr)}
     header.top .cta.ghost{display:none}
     header.top .tagline{order:5}
     header.top .truth{order:7;margin-top:0}
@@ -349,7 +352,7 @@
         <p class="bubble me">Forwarded to NextAction ✓<span class="when">you · Tue 21:41</span></p>
         <div class="digest-card">
           <div class="dc-title">Morning list · Sun 08:00</div>
-          <p class="dc-needs" id="dcNeeds">Needs you on 9 deals: 1 invoice overdue, 3 overdue, 2 due today, 1 stale, 1 with no due date, 1 in negotiation with nobody named to sign.</p>
+          <p class="dc-needs" id="dcNeeds">Needs you on 9 deals: 1 invoice overdue to chase, 3 overdue, 2 due today, 1 stale, 1 with no due date, 1 in negotiation with nobody named to sign.</p>
           <ol id="dcList">
             <li><strong>Chase payment</strong> — Tom Becker, $2,500 <span class="late">invoice due 18 Dec, your chase</span></li>
             <li><strong>Book demo call</strong> — Jonah Park, $6,800 <span class="late">3d overdue</span></li>
@@ -926,7 +929,7 @@ function renderDigest(){
      you" while an overdue invoice, a stale deal, or a negotiation
      with nobody named to sign still sits in the list below. */
   var needWords = {
-    "Invoices overdue, chase payment":"invoice overdue, chase payment",
+    "Invoices overdue, chase payment":"invoice overdue to chase",
     "Won, not invoiced yet":"won but not invoiced yet",
     "Overdue":"overdue", "Due today":"due today",
     "Stale, no touch in 14+ days":"stale",

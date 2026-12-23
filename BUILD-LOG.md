@@ -2942,3 +2942,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   updated. Spend $0/$0.05. Q10/Q2 strengthened, grades unchanged;
   lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 09:55 WIB mobile first screen carries the action (big lane Q3/Q13)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+, decisive
+  five-second show lane. Expert persona: solo seller or judge on a
+  phone. Would they be impressed? Desktop yes; mobile no.
+- Bark 1 (severity high, five-second): Chromium 390x844 measured
+  scene top 63, chat proof top 170 h578, totals top 758 h171 clipped
+  at the fold, primary CTA top 939, 95px below the 844px viewport.
+  First viewport had zero tappable actions despite a CSS comment
+  claiming the CTA joins the first screen.
+- Bark 2: needs line on the hero card read "1 invoice overdue,
+  chase payment, 3 overdue", a fragment where the judge reads first.
+- Fix at the root: mobile order CTA (3) before totals (4), money
+  already named inside the chat card; needs-word "invoice overdue
+  to chase" in generator and seed text.
+- Re-dogfooded exact surface: mobile CTA top 758 h52, fully inside
+  the fold, needs line clean; desktop unchanged CTA top 382.
+  Tests 389/389 root and repo, engine 341. Spend $0/$0.05.
+  Bark count 2 before, 0 of those after; open bark: README hero
+  Maya $4,500 vs mockup hero Jonah $6,800 mismatch. Q3/Q13
+  strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp
+  and in-channel draft-approve-send still unproven live.

@@ -864,3 +864,11 @@ flooded 2,634,087 bytes JSON despite the README chat-readable-default
 claim; queue/search now default md with relay parity, bare queue 720
 bytes, explicit JSON unchanged. Tests 388/388 root+repo, engine 341,
 spend $0.
+2026-12-23 09:55 WIB Q3/Q13 mobile five-second re-score at local
+tree (base 00f2772): Chromium 390x844 first viewport had no tappable
+action (CTA top 939px vs 844px fold, totals 171px clipped) and a
+fragment needs line; CTA now order-before-totals top 758 inside the
+fold, needs line grammatical, desktop unchanged. Tests 389/389
+root+repo, engine 341, spend $0. Grades unchanged PARTIAL
+Q2/Q3/Q10/Q13, WhatsApp unproven. Open bark: README Maya hero vs
+mockup Jonah hero mismatch.
