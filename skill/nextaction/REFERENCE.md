@@ -12,8 +12,9 @@ Flags verified against OpenClaw 2026.12.16 (`openclaw cron add --help`,
 
 ```bash
 openclaw cron add --name nextaction-morning-digest --cron "0 8 * * *" \
-  --tz <owner-iana-timezone> --session isolated \
-  --message "Run the NextAction morning digest for today with --format relay and reply with the relay field exactly, nothing before or after it."
+  --tz <owner-iana-timezone> --session isolated --announce \
+  --delivery-target owner \
+  --message "Use the nextaction skill. Run the NextAction morning digest for today with NEXTACTION_TZ=<owner-iana-timezone> set for the engine command, digest --format relay, and reply with the relay field exactly, nothing before or after it."
 ```
 
 Cron runs via the Gateway, which must stay running as a service:

@@ -260,8 +260,9 @@ else
   echo "   <your-iana-timezone> below with yours, for example Asia/Jakarta."
 fi
 echo "   openclaw cron add --name nextaction-morning-digest --cron \"0 8 * * *\" \\"
-echo "     --tz ${IANA:-<your-iana-timezone>} --session isolated \\"
-echo "     --message \"Run the NextAction morning digest for today with NEXTACTION_TZ=${IANA:-<your-iana-timezone>} set for the engine command, and present it.\""
+echo "     --tz ${IANA:-<your-iana-timezone>} --session isolated --announce \\"
+echo "     --delivery-target owner \\"
+echo "     --message \"Use the nextaction skill. Run the NextAction morning digest for today with NEXTACTION_TZ=${IANA:-<your-iana-timezone>} set for the engine command, digest --format relay, and reply with the relay field exactly, nothing before or after it.\""
 echo "   The Gateway must stay running for cron to fire. One command"
  echo "   installs it as a persistent service: openclaw gateway install"
  echo "   Restart after config changes: openclaw gateway restart"

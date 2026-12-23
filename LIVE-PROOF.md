@@ -295,3 +295,35 @@ intake remains unproven. Spend this lane about $0.036 at list
 price (12 model calls resend+cron, mistral-small-2603) of the
 $0.08 cap. Latency and context stay heavy: 8 model calls for
 the resend turn, about 166k prompt tokens.
+
+## Telegram bark QA, 2026-12-23
+
+Full ledger: benchmark/telegram-qa-2026-12-23.md. Cap $0.08
+stated first; measured about $0.0332 at list price, 11 model
+calls, 217,045 prompt and 1,071 completion tokens,
+mistral-small-2603. Mock data only.
+
+Barks fixed: wizard claimed a stale installed skill current and
+self-tested the stale engine; configured channel read connected
+while Gateway was dead; morning cron validated by name only with
+a stale prompt and no explicit announce route; wizard self-test
+evidence stated no date after the date gate landed. Wizard now
+syncs and byte-verifies the workspace skill copy, requires
+runtime running/connected/polling status, validates and repairs
+cron schedule/timezone/session/prompt/delivery, and self-tests
+with dated evidence. Wizard tests 24/24, full root 441 ran OK
+with 1 skipped after the lane.
+
+Live re-dogfood: missed digest caught up and arrived in Telegram
+at 16:46 WIB, owner-confirmed by screenshot. Inbound mock Sari
+Wulandari, Kopi Senja, $2,750, revised invoice by 29 Dec 2026
+sent 17:32 WIB stored proposal with due 2026-12-29, confirm ok
+with 8 facts and 0 questions, bot reply matched the store, and
+the digest then showed open $26,450 across 4 deals. Inbound took
+about 41s, 4 model calls, 110,545 prompt tokens. Open barks stay
+plain: queued updates burn about 24k prompt tokens each with no
+reply or store change, wizard took 87.98s on the final pre-inbound
+run, stored title is Untitled deal for a named catering package
+so search catering finds nobody, person/company evidence quote
+does not contain the name or company, and WhatsApp intake plus
+in-channel draft-approve-send remain unproven.

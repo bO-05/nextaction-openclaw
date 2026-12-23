@@ -1048,3 +1048,114 @@ intake and in-channel draft unproven live. Stacked
 locally, batch 14:00 WIB Dec 23.
 
 2026-12-23 13:58 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Buyer-moved-jobs: old deal draft packet now surfaces current contact company/email and asks whether deal followed buyer, instead of presenting dead OldCorp email as current. Tests 414/414 root, engine 360, spend $0. Stacked locally, batch 14:00 next run.
+
+2026-12-23 14:08 evidence note: 14:00 batch push landed,
+live head 257e9f6c35130aea7025e0494a50fa157a366a88, tests
+414/414 root engine 360 re-run before push, 16 paths, whole
+11:05-13:58 stack public. Q13/Q3 public-proof strengthened;
+grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+
+and rising. WhatsApp intake and in-channel draft-approve
+still unproven live; that boundary, not push/show repeats,
+is the remaining decisive gap.
+
+2026-12-23 14:27 WIB: Q10/Q8 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising,
+WhatsApp unproven. Closed-date truth: review/recently_lost
+date by stage change not last touch (Dec win corrected in
+Jan was re-won in January review at 100% win rate). Tests
+415/415 root, engine 361, spend $0. Stacked locally, batch
+18:00 WIB Dec 23.
+2026-12-23 14:40 WIB: Q10/Q2 PARTIAL strengthened, grades
+unchanged. Forward-apply latency at pro scale halved (3,000 deals
+1.58s to 0.65s median, 10,000 deals 3.01s to 1.55s) by removing
+the double load/validate per apply; concurrent-writer reload
+preserved by file hash and regression-tested. Tests 416/416 root,
+engine 362. Lowest Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven.
+2026-12-23 14:48 WIB: Q10/Q12 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising,
+WhatsApp unproven. CSV restore keeps stage age and closed
+dating (stage_since column; was import-day reset, stuck warning
+lost, old win re-won import week). Tests 417/417 root, engine
+363. Stacked locally, batch 18:00 WIB Dec 23.
+2026-12-23 14:56 WIB: Q2/Q12 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising,
+WhatsApp unproven live. Concurrency exact (20 parallel applies,
+$20,190); filesystem failures now plain words, never raw errno.
+Tests 419/419 root, engine 365, spend $0. Stacked locally, batch
+18:00 WIB Dec 23.
+2026-12-23 15:03 WIB: Q13 claim audit, wizard test count in
+README corrected 4 of 4 to 18 of 18 with dynamic gate; WhatsApp
+unproven and never-sends claims verified honest on all surfaces.
+Q2/Q3/Q10/Q13 PARTIAL unchanged, unchanged count 3+ rising.
+2026-12-23 15:08 WIB: restore over newer work now names replaced counts/dates and newer-facts warning; same-second auto backup suffixes. Q2/Q3/Q10/Q13 PARTIAL unchanged, unchanged count 3+ rising.
+2026-12-23 15:18 WIB: Q10/Q2 findability strengthened (cross-field
+order-free search, email-domain and exact-amount words find stored
+customers; sam/sample and amount-prefix guards hold). Q2/Q3/Q10/Q13
+PARTIAL unchanged, unchanged count 3+ rising, WhatsApp unproven.
+
+2026-12-23 15:28 WIB: Q10/Q2 erasure lane strengthened, grade PARTIAL Q2/Q3/Q10/Q13 unchanged (WhatsApp unproven live). Deleted contact no longer survives as champion/economic buyer on another deal; roles_cleared reported, draft history superseded, undo exact. Tests 423/423 root, engine 368, stacked for 18:00 batch.
+
+2026-12-23 15:38 WIB: Q10/Q2 owner correction strengthened (wrong
+company/email now fixable in plain words via rename --company/
+--email, no identity question on owner-stated facts, email clash
+refuses as merge, undo exact). Q2/Q3/Q10/Q13 PARTIAL unchanged,
+unchanged count 3+ rising, WhatsApp unproven. Engine 369 tests;
+full root 424 with 1 flaky concurrent-applies failure (1 of 3
+reruns), stacked for 18:00 batch.
+
+2026-12-23 15:48 WIB: Q7/Q10 reliability evidence. Concurrent
+applies lost a stored forward in 4/30 runs via _load double-read
+hash race; fixed to single-read hash-of-parsed-bytes, deterministic
+regression test, concurrent 0/10 after, tests 425 root/engine 370.
+Grades unchanged: PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising.
+
+2026-12-23 15:58 WIB: Q10/Q2 merge evidence. Merging duplicate
+contacts silently kept duplicate deal money twice ($5,400
+Loyalty x2, $10,800 open, conflicts empty); merge now names the
+possible duplicate pair with exact delete hint, collapses
+nothing. Tests 426/426 root, engine 371. Grades unchanged:
+PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising, WhatsApp
+unproven.
+2026-12-23 16:08 WIB: Q10/Q2 strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Combined-title transfer covering both unpaid invoices queues both/new-deal question instead of phantom deal double-counting won. Tests 427/427 root, engine 372, spend $0. Stacked locally, batch 18:00 WIB Dec 23.
+2026-12-23 16:18 WIB: Q10/Q2 strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. CSV export-to-fresh-import roundtrip no longer silently deletes a contact with no deal yet; contact restores with company/email/sources, no invented deal, re-import no-op. Tests 428 root OK (1 skipped), engine 373, spend $0. Stacked locally, batch 18:00 WIB Dec 23.
+2026-12-23 16:28 WIB: Q10/Q2 strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Reopen/win-back/reversal no longer keeps closed-cycle amount_paid/lost_reason/payment residue; held reversal reason lands. Tests 429/429 root, engine 374, spend $0. Stacked locally, batch 18:00 WIB Dec 23.
+2026-12-23 16:38 WIB: Q3/Q10 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising, WhatsApp unproven. Superseded/part amount figures (list, was, per-seat, installment) no longer book over the agreed/total figure stated in the same message; gate rejects naming the agreed figure. Tests 433 ran root OK (1 skipped), engine 375, spend $0. Stacked locally, batch 18:00 WIB Dec 23.
+2026-12-23 16:48 WIB: Q3/Q10 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising, WhatsApp unproven. Wrong/invented promise dates no longer store silently; date evidence gate rejects naming the stated date. Tests 437 ran root OK (1 skipped), engine 376, spend $0. Stacked locally, batch 18:00 WIB Dec 23.
+2026-12-23 16:58 WIB: Q3/Q10 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising, WhatsApp unproven. Stated currency can no longer be silently relabelled at the same number; currency evidence gate rejects naming the stated currency. Tests engine 377, spend $0. Stacked locally, batch 18:00 WIB Dec 23. Open: 6 wizard self-test failures (date gate vs wizard evidence, parent lane owns wizard).
+
+2026-12-23 17:08 WIB: Q3/Q10 lost-stage gate strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Still-open message can no longer silently remove open money as lost; lost now needs evidence like won. Lowest gap remains Q2/Q13 / WhatsApp boundary, parent Telegram lane owns live/wizard files.
+
+2026-12-23 17:18 WIB: Q3/Q10 confirmation-truth lane, applied never claims a held field (uncertain won/paid). Grades PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Tests engine 379, engine+demo+mockup 412 OK (1 skipped). Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 17:28 WIB: Q2/Q3/Q13 show-surface lane, stale demo sample no longer contradicts README verbatim digest on next-day rerun. Grades PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Tests engine+demo+mockup 413 OK (1 skipped). Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 17:35 WIB: Telegram bark QA closed, Q5 PASS
+strengthened, grades PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged
+count 3+ rising. Wizard no longer claims stale skill current,
+dead channel connected, or name-only cron live. Digest arrival
+16:46 WIB and inbound Sari $2,750 stored/confirm/reply/digest
+owner-confirmed. Spend about $0.0332/$0.08. Open barks plain:
+queued-update token burn, 41s and 110k prompt tokens inbound,
+87.98s wizard, Untitled deal title misses catering search,
+person/company evidence quote gap, WhatsApp/draft-approve-send
+unproven. Tests full root 441 OK 1 skipped, wizard 24/24.
+
+2026-12-23 17:38 WIB: Q2/Q10 findability strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising,
+WhatsApp unproven. Untitled chat deal now findable by exact
+evidence-quote word (catering), identity resurrection via
+quotes blocked. Tests full root 442 OK 1 skipped, engine 380.
+Stacked locally for 18:00 batch, not pushed. Spend $0.
+2026-12-23 17:48 WIB: Q3/Q10 provenance strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising,
+WhatsApp unproven. Identity facts carry the clause naming them,
+no synthetic Discovery before a stated stage. Tests full root
+444 OK 1 skipped, engine 382. Stacked locally for 18:00 batch,
+not pushed. Spend $0.
+
+2026-12-23 17:58 WIB Q2 first-run latency: wizard healthy rerun
+no longer reinstalls an already eligible+visible skill (6 to 5
+sequential OpenClaw calls, one 5-32s live call saved per rerun,
+progress line before every probe instead of silent half-minutes).
+Q2 stays PARTIAL, grade unchanged, unchanged count 3+ rising;
+live chat still needs owner Gateway/model/channel setup.

@@ -30,8 +30,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SKILL_DIR = ROOT / "skill" / "nextaction"
+SKILL_FILES = ("SKILL.md", "INTAKE-PROMPT.md", "EXTRACTION.md",
+               "REFERENCE.md", "nextaction.py",
+               "scripts/nextaction.py", "scripts/score.py",
+               "scripts/test_score.py")
 CRON_NAME = "nextaction-morning-digest"
-CRON_MESSAGE = "Run the NextAction morning digest for today and present it."
+CRON_MESSAGE = ("Use the nextaction skill. Run the NextAction "
+                "morning digest for today with --format relay, "
+                "and reply with the relay field exactly, "
+                "nothing before or after it.")
 
 
 def cron_message(tz=None):
@@ -40,9 +47,11 @@ def cron_message(tz=None):
     (a UTC VPS is a day off at the edges) unless NEXTACTION_TZ
     names the owner zone in the command the agent runs."""
     if tz and valid_timezone(tz):
-        return ("Run the NextAction morning digest for today "
-                f"with NEXTACTION_TZ={tz} set for the engine "
-                "command, and present it.")
+        return ("Use the nextaction skill. Run the NextAction "
+                "morning digest for today with "
+                f"NEXTACTION_TZ={tz} set for the engine command, "
+                "digest --format relay, and reply with the relay "
+                "field exactly, nothing before or after it.")
     return CRON_MESSAGE
 ROUTING_BEGIN = "<!-- nextaction-routing:begin -->"
 ROUTING_END = "<!-- nextaction-routing:end -->"
@@ -75,6 +84,53 @@ relay line after confirm.
 
 
 ROUTING_BLOCK = routing_block()
+
+
+def installed_skill_stale(workspace_dir):
+    """Skill files in the workspace copy that differ from this
+    tree. Telegram QA bark 2026-12-23: `skills install` returned
+    ok and the wizard self-tested the installed engine, yet every
+    workspace skill file was still the 2026-12-22 copy, so live
+    Telegram would have run yesterday's extraction contract and
+    engine while the report claimed the current skill installed."""
+    dest = Path(workspace_dir) / "skills" / "nextaction"
+    stale = []
+    for rel in SKILL_FILES:
+        src = SKILL_DIR / rel
+        dst = dest / rel
+        try:
+            if not dst.is_file() or dst.read_bytes() != src.read_bytes():
+                stale.append(rel)
+        except OSError:
+            stale.append(rel)
+    return stale
+
+
+def sync_installed_skill(workspace_dir):
+    """Copy this tree's skill into the workspace the agent reads.
+    Returns (ok, detail, changed_files). Only the named skill
+    files move; OpenClaw's own .openclaw metadata stays put."""
+    dest = Path(workspace_dir) / "skills" / "nextaction"
+    changed = []
+    try:
+        for rel in SKILL_FILES:
+            src = SKILL_DIR / rel
+            dst = dest / rel
+            data = src.read_bytes()
+            if not dst.is_file() or dst.read_bytes() != data:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(data)
+                changed.append(rel)
+    except OSError as e:
+        return False, f"could not update {dest}: {e}", changed
+    stale = installed_skill_stale(workspace_dir)
+    if stale:
+        return False, ("workspace skill still differs from this "
+                       "tree: " + ", ".join(stale)), changed
+    if changed:
+        return True, ("workspace skill updated from this tree: "
+                      + ", ".join(changed)), changed
+    return True, "workspace skill already matches this tree", changed
 
 
 def install_routing_line(workspace_dir, tz=None):
@@ -278,30 +334,57 @@ class Wizard:
                           "OpenClaw CLI call waits on the Gateway, "
                           "so the wizard makes as few as possible)")
 
+    def probe_skill(self):
+        """One `skills check` call, cached. Wizard-latency bark
+        2026-12-23: a healthy rerun made 6 sequential OpenClaw
+        calls (87.98s live, 5-32s each), starting with a reinstall
+        of an already-current skill in total silence, and the
+        wizard tells the owner to rerun after every owner step.
+        Registration is proven by this probe; file currency is
+        verified and synced separately, so reinstall only runs
+        when the probe says the skill is not registered."""
+        if getattr(self, "_skill_probe", None) is None:
+            rc, out = self.oc("skills", "check", "--json")
+            data = parse_json(out) if rc == 0 else None
+            if data:
+                self.managed_skills_dir = data.get(
+                    "managedSkillsDir")
+                self.workspace_dir = data.get("workspaceDir")
+            self._skill_probe = data
+        return self._skill_probe
+
     def step_install_skill(self):
         if self.args.skip_install:
             return self.check("Skill installed", True,
                               "skipped (--skip-install); checking "
                               "current state only")
+        data = self.probe_skill()
+        if data and "nextaction" in (data.get("eligible") or []) \
+                and "nextaction" in (data.get("modelVisible")
+                                     or []):
+            return self.check(
+                "Skill installed", True,
+                "already installed, eligible, and visible to the "
+                "model; reinstall skipped, workspace copy "
+                "currency is verified below")
         rc, out = self.oc("skills", "install", str(SKILL_DIR))
+        self._skill_probe = None  # re-probe fresh after install
         if rc != 0 and "already" in out.lower():
             rc = 0
         ok = self.check(
             "Skill installed", rc == 0,
-            "installed from ./skill/nextaction" if rc == 0 else
+            "OpenClaw accepted the install; the workspace copy "
+            "is verified next" if rc == 0 else
             "install did not complete; usual cause is an "
             "unconfigured Gateway. After configuring it, run: "
             f"{self.oc_cmd()} skills install ./skill/nextaction")
         return ok
 
     def step_skill_ready(self):
-        rc, out = self.oc("skills", "check", "--json")
-        data = parse_json(out) if rc == 0 else None
+        data = self.probe_skill()
         if not data:
             return self.check("Skill ready in OpenClaw", False,
                               "could not read `openclaw skills check`")
-        self.managed_skills_dir = data.get("managedSkillsDir")
-        self.workspace_dir = data.get("workspaceDir")
         eligible = "nextaction" in (data.get("eligible") or [])
         visible = "nextaction" in (data.get("modelVisible") or [])
         if eligible and visible:
@@ -314,6 +397,42 @@ class Wizard:
                       "workspace than the one checked")
         return self.check("Skill ready in OpenClaw",
                           eligible and visible, detail)
+
+    def step_skill_current(self, gateway_ok):
+        if not self.workspace_dir:
+            return self.check(
+                "Skill copy current", False,
+                "workspace not known yet; it comes from "
+                "`openclaw skills check`, so the installed copy "
+                "cannot be verified")
+        if self.args.skip_install:
+            stale = installed_skill_stale(self.workspace_dir)
+            if stale:
+                self.owner_step(
+                    "The workspace skill is older than this tree "
+                    "(" + ", ".join(stale) + "). Rerun without "
+                    "--skip-install to update it, restart the "
+                    "Gateway, then rerun " + self.rerun_cmd())
+                return self.check(
+                    "Skill copy current", False,
+                    "workspace skill is stale: " + ", ".join(stale))
+            return self.check(
+                "Skill copy current", True,
+                "workspace skill already matches this tree")
+        ok, detail, changed = sync_installed_skill(
+            self.workspace_dir)
+        if ok and changed and gateway_ok:
+            # The Gateway caches the skill list at startup, so a
+            # copy updated under a running Gateway is not proven
+            # loaded until restart and a clean rerun.
+            self.owner_step(
+                "Restart the Gateway so it loads the updated "
+                f"skill: {self.oc_cmd()} gateway restart. Then "
+                f"rerun {self.rerun_cmd()}")
+            return self.check(
+                "Skill copy current", False,
+                detail + "; Gateway restart still needed to load it")
+        return self.check("Skill copy current", ok, detail)
 
     def step_routing(self):
         if not self.workspace_dir:
@@ -386,7 +505,7 @@ class Wizard:
             "Model provider configured", False,
             "no default model set; extraction cannot run in chat yet")
 
-    def step_channel(self):
+    def step_channel(self, gateway_ok=False):
         rc, out = self.oc("channels", "list")
         low = out.lower()
         if rc == 0 and "no configured chat channels" in low:
@@ -453,8 +572,55 @@ class Wizard:
                                       for m in dead)
                     and _alive_word(ln.lower())]
             if live:
-                return self.check("Chat channel connected", True,
-                                  "; ".join(live)[:200])
+                # Telegram QA bark 2026-12-23: channels list is
+                # configuration, not runtime. It read connected
+                # while the Gateway and Telegram polling were
+                # down. Configured is only a candidate; the
+                # Gateway status probe must say running and
+                # connected before intake counts as live.
+                if not gateway_ok:
+                    return self.check(
+                        "Chat channel connected", False,
+                        "channel is configured (" +
+                        "; ".join(live)[:140] +
+                        ") but the Gateway is not answering, so "
+                        "Telegram/WhatsApp intake is not live")
+                rc2, out2 = self.oc("channels", "status")
+                lines2 = [ln.strip("- ").strip()
+                          for ln in out2.splitlines()
+                          if ln.strip().startswith("-")]
+                runtime_alive = ("connected", "linked", "paired",
+                                 "running", "online", "active",
+                                 "ready", "healthy", "listening")
+                def _runtime_word(low):
+                    for word in runtime_alive:
+                        for m in re.finditer(
+                                r"(?<![a-z])" + word + r"(?![a-z])",
+                                low):
+                            before = low[:m.start()].rstrip(" -:")
+                            if before.endswith(("not", "no", "never")):
+                                continue
+                            return True
+                    return False
+                live2 = [ln for ln in lines2
+                         if ln and not any(m in ln.lower()
+                                           for m in dead)
+                         and _runtime_word(ln.lower())]
+                if rc2 == 0 and live2:
+                    return self.check(
+                        "Chat channel connected", True,
+                        "; ".join(live2)[:200])
+                state2 = ("; ".join(lines2)[:160]
+                          or out2.strip()[:160] or "no answer")
+                self.owner_step(
+                    "Your chat channel is configured but not "
+                    f"running yet ({state2}). Start the Gateway, "
+                    "approve pairing for your own account if it "
+                    f"asks, then rerun {self.rerun_cmd()}")
+                return self.check(
+                    "Chat channel connected", False,
+                    "channel configured but runtime status is not "
+                    f"connected: {state2}")
             state = "; ".join(lines)[:160] or out.strip()[:160]
             self.owner_step(
                 f"Your chat channel is not live yet ({state}). "
@@ -476,8 +642,43 @@ class Wizard:
         tz = self.args.timezone or detect_timezone() or "<your-iana-timezone>"
         return (f"{self.oc_cmd()} cron add --name {CRON_NAME} "
                 f"--cron \"0 8 * * *\" --tz {shlex.quote(tz)} "
-                f"--session isolated "
+                f"--session isolated --announce "
+                f"--delivery-target owner "
                 f"--message {shlex.quote(cron_message(tz))}")
+
+    def cron_problems(self, job, tz):
+        """Why an existing digest job would not deliver the
+        current digest at 08:00 owner time. Telegram QA bark
+        2026-12-23: any enabled job with the right name passed,
+        including the live job whose payload had no owner
+        timezone and no relay-exact instruction. Name is not
+        delivery."""
+        problems = []
+        if job.get("enabled") is False:
+            problems.append("disabled")
+        schedule = job.get("schedule") or {}
+        if schedule.get("kind") != "cron" or \
+                schedule.get("expr") != "0 8 * * *":
+            problems.append("schedule is not daily 08:00")
+        if not tz:
+            problems.append("owner timezone unknown")
+        elif schedule.get("tz") != tz:
+            problems.append(f"schedule timezone is "
+                            f"{schedule.get('tz') or 'unset'}, not {tz}")
+        if job.get("sessionTarget") not in (None, "isolated"):
+            problems.append("session is not isolated")
+        payload = job.get("payload") or {}
+        if payload.get("kind") not in (None, "agentTurn") or \
+                payload.get("message") != cron_message(tz):
+            problems.append("digest prompt is stale")
+        delivery = job.get("delivery") or {}
+        route = bool(delivery.get("to") or
+                     delivery.get("target") == "owner" or
+                     (delivery.get("channel") and
+                      delivery.get("channel") != "last"))
+        if delivery.get("mode") != "announce" or not route:
+            problems.append("delivery route is not explicit announce")
+        return problems
 
     def step_cron(self, gateway_ok):
         if not gateway_ok:
@@ -490,30 +691,77 @@ class Wizard:
                 "Morning digest cron", False,
                 "cannot verify or add the cron job until the "
                 "Gateway answers")
+        tz = self.args.timezone or detect_timezone()
         cron_data = parse_json(getattr(self, "_cron_out", ""))
         jobs = [j for j in (cron_data or {}).get("jobs", [])
                 if isinstance(j, dict)
                 and j.get("name") == CRON_NAME]
-        # Bark 2026-12-22: a present-but-disabled job passed as
-        # scheduled, so the digest silently never fired while
-        # the wizard said live ready. Missing `enabled` still
-        # counts (older CLI output); explicit false does not.
-        if any(j.get("enabled") is not False for j in jobs):
-            return self.check("Morning digest cron", True,
-                              f"{CRON_NAME} already scheduled")
-        if jobs:
+        if len(jobs) > 1:
             self.owner_step(
-                f"The {CRON_NAME} cron job exists but is "
-                f"disabled, so no morning digest will fire. "
-                f"Re-enable it in OpenClaw, or remove it and "
-                f"rerun {self.rerun_cmd()} --add-cron. Then "
-                f"confirm the first digest actually arrives in "
-                f"your chat.")
+                f"Remove the duplicate {CRON_NAME} jobs in "
+                "OpenClaw so only one morning digest can fire, "
+                f"then rerun {self.rerun_cmd()} --add-cron")
             return self.check(
                 "Morning digest cron", False,
-                f"{CRON_NAME} exists but is disabled")
+                f"{len(jobs)} jobs share the {CRON_NAME} name; "
+                "duplicate digests would fire")
+        if jobs:
+            job = jobs[0]
+            problems = self.cron_problems(job, tz)
+            if not problems:
+                return self.check(
+                    "Morning digest cron", True,
+                    f"{CRON_NAME} scheduled daily 08:00 {tz}, "
+                    "isolated, explicit announce delivery")
+            if not self.args.add_cron:
+                self.owner_step(
+                    f"The {CRON_NAME} job needs repair (" +
+                    "; ".join(problems) + "). Rerun " +
+                    self.rerun_cmd() +
+                    " --add-cron to repair it in place, then "
+                    "confirm the next digest arrives in your chat")
+                return self.check(
+                    "Morning digest cron", False,
+                    f"{CRON_NAME} exists but " + "; ".join(problems))
+            if not tz:
+                return self.check(
+                    "Morning digest cron", False,
+                    "timezone unknown; rerun with --timezone "
+                    "Area/City, for example --timezone Asia/Jakarta")
+            delivery = job.get("delivery") or {}
+            argv = ["cron", "edit", str(job.get("id") or CRON_NAME),
+                    "--cron", "0 8 * * *", "--tz", tz,
+                    "--session", "isolated", "--enable",
+                    "--announce", "--message", cron_message(tz)]
+            if delivery.get("channel") and delivery.get("to"):
+                argv += ["--channel", str(delivery["channel"]),
+                         "--to", str(delivery["to"])]
+            else:
+                argv += ["--delivery-target", "owner"]
+            rc, out = self.oc(*argv)
+            if rc != 0:
+                return self.check(
+                    "Morning digest cron", False,
+                    "cron repair failed: " +
+                    (out.strip().splitlines()[-1][:160]
+                     if out.strip() else "no answer"))
+            rc, out = self.oc("cron", "list", "--json")
+            data = parse_json(out) if rc == 0 else None
+            repaired = [j for j in (data or {}).get("jobs", [])
+                        if isinstance(j, dict)
+                        and j.get("name") == CRON_NAME]
+            if len(repaired) == 1 and \
+                    not self.cron_problems(repaired[0], tz):
+                self.owner_step(
+                    "Confirm the next morning digest actually "
+                    "arrives in your chat at 08:00 " + tz)
+                return self.check(
+                    "Morning digest cron", True,
+                    f"repaired {CRON_NAME}: " + "; ".join(problems))
+            return self.check(
+                "Morning digest cron", False,
+                "cron repair did not verify on re-list")
         if self.args.add_cron:
-            tz = self.args.timezone or detect_timezone()
             if not tz:
                 return self.check(
                     "Morning digest cron", False,
@@ -521,7 +769,8 @@ class Wizard:
                     "Area/City, for example --timezone Asia/Jakarta")
             rc, out = self.oc("cron", "add", "--name", CRON_NAME,
                               "--cron", "0 8 * * *", "--tz", tz,
-                              "--session", "isolated",
+                              "--session", "isolated", "--announce",
+                              "--delivery-target", "owner",
                               "--message", cron_message(tz))
             if rc == 0:
                 self.owner_step(
@@ -529,10 +778,11 @@ class Wizard:
                     "arrives in your chat tomorrow at 08:00 " + tz)
                 return self.check("Morning digest cron", True,
                                   f"added {CRON_NAME} for 08:00 {tz}")
-            return self.check("Morning digest cron", False,
-                              "cron add failed: " +
-                              out.strip().splitlines()[0][:160]
-                              if out.strip() else "cron add failed")
+            return self.check(
+                "Morning digest cron", False,
+                "cron add failed: " +
+                (out.strip().splitlines()[-1][:160]
+                 if out.strip() else "no answer"))
         self.owner_step(
             "Schedule the morning digest once: " + self.cron_command() +
             " (or rerun with --add-cron). Then confirm the first "
@@ -589,6 +839,8 @@ class Wizard:
         """One message through the installed skill engine, throwaway
         store, so the owner's real pipeline is never touched."""
         engine, where = self.engine_path()
+        due = time.strftime(
+            "%Y-%m-%d", time.localtime(time.time() + 86400))
         event = {
             "source_msg_id": "wizard-self-test-1",
             "person": "Wizard Test",
@@ -598,13 +850,14 @@ class Wizard:
             "next_action": "Send the self-test quote",
             # Due tomorrow so the digest lists it by name; a far
             # future date is correctly hidden from the morning view.
-            "due_date": (time.strftime(
-                "%Y-%m-%d",
-                time.localtime(time.time() + 86400))),
+            # Evidence states the date: the date gate rejects a
+            # claimed due date the message never promised.
+            "due_date": due,
             "confidence": 0.95,
-            "evidence": "budget is $1,000 for the self-test quote",
+            "evidence": f"budget is $1,000 for the self-test "
+                        f"quote by {due}",
             "source_text": "Wizard Test said budget is $1,000 "
-                           "for the self-test quote",
+                           f"for the self-test quote by {due}",
         }
         with tempfile.TemporaryDirectory() as td:
             store = str(Path(td) / "self-test-store.json")
@@ -640,6 +893,13 @@ class Wizard:
         have_oc = self.step_detect_openclaw()
         gateway_ok = False
         if have_oc:
+            if not self.args.json:
+                # No silent half-minutes: live calls took 5-32s
+                # each and the first probe printed nothing, so a
+                # noob owner reads a working wizard as hung.
+                print("  checking skill (each OpenClaw CLI call "
+                      "can take ~30s on a small machine)...",
+                      file=sys.stderr, flush=True)
             self.step_install_skill()
             # Probes run one at a time. Live proof 2026-12-22:
             # four parallel OpenClaw CLI calls on a small machine
@@ -649,17 +909,29 @@ class Wizard:
             gateway_ok = False
             for name, fn in (("skill", self.step_skill_ready),
                              ("gateway", self.step_gateway),
-                             ("model", self.step_model),
-                             ("channel", self.step_channel)):
+                             ("model", self.step_model)):
+                if not self.args.json and name != "skill":
+                    print(f"  checking {name}...",
+                          file=sys.stderr, flush=True)
                 ok = fn()
                 if name == "gateway":
                     gateway_ok = ok
                 if not self.args.json:
                     print(f"  checked {name}", file=sys.stderr)
+            if not self.args.json:
+                print("  checking channel...",
+                      file=sys.stderr, flush=True)
+            self.step_channel(gateway_ok)
+            if not self.args.json:
+                print("  checked channel", file=sys.stderr)
+                print("  checking morning digest cron...",
+                      file=sys.stderr, flush=True)
+            self.step_skill_current(gateway_ok)
             self.step_routing()
             self.step_cron(gateway_ok)
         else:
             for name in ("Skill installed", "Skill ready in OpenClaw",
+                         "Skill copy current",
                          "Gateway reachable",
                          "Model provider configured",
                          "Chat channel connected",
@@ -671,7 +943,8 @@ class Wizard:
         return self.report()
 
     def report(self):
-        live_names = {"Skill ready in OpenClaw", "Gateway reachable",
+        live_names = {"Skill ready in OpenClaw",
+                      "Skill copy current", "Gateway reachable",
                       "Model provider configured",
                       "Chat channel connected",
                       "Routing line in AGENTS.md",

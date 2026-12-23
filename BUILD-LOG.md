@@ -3488,3 +3488,196 @@ Stacked locally; batch window 14:00 WIB Dec 23, no push.
   locally; batch 14:00 WIB Dec 23, no push this run.
 
 2026-12-23 13:58 WIB buyer-moved-jobs draft truth: fresh store, Rina Putri OldCorp->NewCorp confirmed same person, but old $6,000 Website draft packet still listed rina@oldcorp.example as current with no warning. Now packet carries contact_company/contact_email/contact_moved, markdown "Contact now: NewCorp" line, guard forbids old company/email as current and asks whether deal followed buyer or stayed; new-deal packet unchanged. Tests 414/414 root, engine 360, six copies identical md5 f357203a. Stacked locally, batch 14:00 next run, spend $0.
+
+2026-12-23 14:08 loop: 14:00 batch push. Whole stacked stack
+(units 11:05-13:58) pushed in one connector call after full
+suite re-run 414/414 root, engine 360; live head read back
+257e9f6c35130aea7025e0494a50fa157a366a88 over a6b3042, 16
+paths. Public repo now matches claimed tests. Spend $0.
+Grades unchanged PARTIAL Q2/Q3/Q10/Q13 (scored frame
+2026-12-21, evidence through 2026-12-23); WhatsApp intake
+and in-channel draft unproven live. Next batch 18:00 WIB.
+
+## 2026-12-23 14:27 WIB loop, closed-date year-boundary truth
+- Bark reproduced fresh store: won 20 Dec $10,000, amount
+  corrected 04 Jan to $10,500, January weekly review read
+  "1 won, win rate 100%, $10,500 won this week" because
+  review closed_on was last_touched, not the stage-change
+  date; digest recently_lost had the same root, so a
+  January touch on a November loss resurfaced it as this
+  week's loss. Same money counted in two weeks, across
+  the year boundary a pro reconciles first.
+- Fix: review and recently_lost date closed deals by
+  _stage_since (stored stage date, legacy stage fact);
+  undated closed deals excluded, never guessed from touch.
+  README first-screen count was also stale (358 vs 361
+  actual, pinned by test_demo); all counts now 361.
+  Re-dogfood exact store: January review won/lost empty,
+  December review still shows the win closed 20 Dec.
+  Tests 415/415 root, engine 361, six copies identical.
+  Spend $0/$0.05.
+  Expert bark: (1) solo seller/judge reconciling December
+  and January reviews: not impressed before, impressed on
+  this path after; (2) bark was touch-after-close
+  re-winning the week. Bark count 1 class before, 0 after;
+  open: WhatsApp intake and in-channel draft unproven
+  live. Q10/Q8 strengthened, grades unchanged PARTIAL
+  Q2/Q3/Q10/Q13, unchanged count 3+ rising. Stacked
+  locally, batch 18:00 WIB Dec 23, no push.
+
+2026-12-23 14:40 WIB loop: Q10/Q2 latency at pro scale. Apply per
+forwarded message measured 1.58s median on a 3,000-deal store and
+3.01s on 10,000 deals; profile showed the store parsed and
+validated twice per apply (constructor plus locked reload) and
+save re-reading the whole file to hash it. Fix: locked reload is
+skipped only when the file still hashes to what this process
+loaded or saved (an external writer changes the hash, reloads,
+and is never overwritten, regression-tested), save hashes the
+dumped bytes, undo-stack byte ceiling computed without re-dumping
+the stack. Re-dogfood exact scale stores: apply 0.65s at 3,000,
+1.55s at 10,000. Tests 416/416 root, engine 362, six copies
+identical. Stacked locally, batch 18:00 WIB Dec 23, spend $0.
+
+2026-12-23 14:48 WIB loop: Q10/Q12 import-to-restore stage-age
+truth. CSV export now carries stage_since and import honors it
+(valid, non-future; older exports still restore), so migrating
+machines no longer resets a 25d-in-stage deal to 0d, drops the
+stuck warning, or re-dates a December win into the import week.
+Future stage_since rows refused plainly. Tests 417/417 root,
+engine 363, six copies identical. Stacked locally, batch 18:00
+WIB Dec 23, spend $0.
+
+2026-12-23 14:56 WIB loop: Q10/Q2 concurrency and filesystem
+reliability. Twenty parallel applies all landed with totals exact;
+fresh demo, setup, wizard, and draft-done-undo held. Bark: a
+read-only store folder leaked raw "[Errno 13] ...tmp" with no next
+step. Fix: main() translates filesystem errors (permission, folder
+path, missing, full disk, read-only) into plain words naming the
+store and stating nothing was changed. Tests 419/419 root, engine
+365, six copies identical. Stacked locally, batch 18:00 WIB Dec 23,
+spend $0.
+
+2026-12-23 15:03 WIB loop: Q3/Q13 claim-honesty audit. WhatsApp
+and draft-send claims verified honest across README, SKILL.md,
+and mockup (unproven / never sends). Bark: README still claimed
+"wizard tests 4 of 4" after the suite grew to 18. Fix: count
+corrected to 18 of 18 and a dynamic gate test now counts
+test_wizard.py against the README claim. Tests 420/420 root,
+engine 365. Stacked locally, batch 18:00 WIB Dec 23, spend $0.
+
+2026-12-23 15:08 WIB restore-truth unit: restoring an older backup over newer work silently dropped a $99,000 correction to $12,000; restore now reports replaced people/deals, newest fact dates both sides, newer_facts_replaced count and a plain warning that one undo brings them back. Second auto backup in the same second suffixes -2 instead of failing; explicit --to still never overwrites. Tests 421 root, engine 366. Stacked locally, batch 18:00 WIB Dec 23, spend $0.
+
+2026-12-23 15:18 WIB loop: Q10/Q2 findability. Search required
+query words contiguous inside one field, so "priya acme",
+"nair priya", "tom becker fleet", email domain "acmefoods",
+and amount "12000" all returned No contact matches on stored
+facts. Now every query word token-prefix matches across name,
+alias, company, email parts, deal, champion, or buyer in any
+order; exact amount words find their deal; next-action and
+amount words stay exact-only so "sam" never matches "sample"
+and "12" never matches $12,000. Tests 422/422 root, engine
+367. Stacked locally, batch 18:00 WIB Dec 23, spend $0.
+
+2026-12-23 15:28 WIB unit (stacked, batch 18:00): erasure/privacy decisive lane. Bark: deleted Priya Nair remained champion on Tom Becker's surviving deal across search/digest/roster/draft and hid it from no_champion. Fix: person delete clears matching champion/economic_buyer roles (name/alias, normalized) on surviving deals, owner cleared fact supersedes old sourced fact, roles_cleared reported, undo restores exactly. Tests 423/423 root, engine 368. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Spend $0/$0.05.
+
+2026-12-23 15:38 WIB unit (stacked, batch 18:00): owner-correction
+decisive lane. Bark: correcting a wrong company/email had no plain
+command (correct=amount, rename=name); apply queued an identity
+question asking if the owner's own correction was a different
+person, old facts stayed live. Fix: rename gains --company/--email
+(name optional), another contact's email refuses with merge hint,
+deals carrying the old company follow, sourced owner facts
+supersede old in draft, one undo restores. Tests: new regression
+passes, engine count 369; full root run 424 with 1 failure in the
+pre-existing concurrent-applies test, which then failed 1 of 3
+single reruns (flaky, apply/lock path untouched this unit).
+Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising.
+Spend $0/$0.05.
+
+2026-12-23 15:48 WIB unit (stacked, batch 18:00): reliability
+decisive lane. Bark: concurrent applies silently lost a forward
+in 4/30 runs (9-10 of 11 people). Root: _load parsed the store,
+validated, then re-read the file to hash it; a writer landing in
+that window gave stale data the new hash, the locked reload was
+skipped, and the save overwrote the other forward. Fix: _load
+reads bytes once and hashes exactly what it parsed. Deterministic
+mid-load-landing regression test added; concurrent test 0/10
+after; CLI dogfood 10 simultaneous applies all stored, digest
+$10,000 across 10 deals. Tests 425 root OK (1 skipped), engine
+370. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+
+rising. Spend $0/$0.05.
+
+2026-12-23 15:58 WIB unit (stacked, batch 18:00): merge
+duplicate-money decisive lane. Bark: Leo Martin + Leo Martins
+each held Loyalty $5,400; owner merge left both deals, open
+pipeline $10,800 double-counted, conflicts [] silent. Fix:
+merge names possible duplicate deals (same real title, amount,
+currency) in conflicts/note/duplicate_deals with exact delete
+hint, never collapses; same title different amount unflagged.
+CLI re-dogfood warning reproduced. Tests 426/426 root, engine
+371. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+
+rising. Spend $0/$0.05.
+
+2026-12-23 16:08 WIB: combined-title payment covering both invoices no longer opens a phantom won/paid deal (was won $40,000 on $20,000 paid, digest chased originals); queues which-deal/both question, new-deal answer escape added. Tests 427/427 root, engine 372. Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 16:18 WIB: CSV roundtrip keeps contacts with no deal yet (was silently deleted on export to fresh import while restore gaps named no loss; now own row, restores name/company/email/sources, no invented deal, re-import no-op). Tests 428 root OK (1 skipped), engine 373. Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 16:28 WIB: terminal reversal residue fixed (reopened paid deal kept amount_paid so re-win read collected $8,000 with no payment stated while digest chased invoice; lost->won kept lost_reason on won export; won->lost dropped held lost_reason and kept paid residue; now closed-cycle fields clear on terminal stage change, held question carries lost_reason). Tests 429/429 root, engine 374. Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 16:38 WIB: superseded-amount gate (list/was/per-seat/installment figure booked silently over the agreed/total figure in the same message; now rejected naming the agreed figure for re-apply, trimmed quote cannot launder it, plain monthly and tax-exclusive figures untouched, owner bypass). Tests 433 ran root OK (1 skipped), engine 375. Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 16:48 WIB: date evidence gate (forwarded "by 30 December" stored due 24 Dec, dateless message stored invented 25 Dec, "8 January 2027" stored 1 Jan; now claimed due/close/invoice date must match an explicit stated date or relative wording, mismatch/invented rejects naming stated dates, uncertain still queues, owner bypass). Tests 437 ran root OK (1 skipped), engine 376. Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 16:58 WIB: currency evidence gate (Rp12,000/EUR 12,000/S$12,000/12,000 rupiah stored silently as $12,000, $12,000 stored IDR, 12,000 dollars stored EUR; now marker adjacent to claimed amount must match claimed/default USD or reject naming stated currency, no-marker/uncertain/owner bypass, juta/ribu implies IDR). Tests engine 377, engine+demo+mockup 410 OK (1 skipped); full root 438 ran with 6 wizard failures from 16:48 date gate vs wizard self-test, parent Telegram lane owns wizard files. Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 17:08 WIB: lost-stage evidence gate (still-open forwards "not decided/still evaluating", "do not close, still want rollout", "rival pilot only, main rollout still open" stored lost silently removing $26,000 open pipeline, 0 questions, and lost needed no evidence at all; now lost joins evidence-required claims and still-open wording rejects naming re-apply path, genuine closed/budget-freeze loss, uncertain stage queue, and owner bypass untouched). Tests engine 378, engine+demo+mockup 411 OK (1 skipped). Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 17:18 WIB: applied/queued confirmation truth (uncertain won/paid queued correctly but JSON applied also named stage/payment_status, so an agent could relay closed/collected money the engine refused to store; now applied never names a queued base field at any apply return). Tests engine 379, engine+demo+mockup 412 OK (1 skipped). Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 17:28 WIB: Q2/Q3/Q13 five-second show surface, stale demo sample auto-rebuilds (demo built 2026-12-22 rerun 2026-12-23 showed Overdue $11,800 vs README verbatim $4,500, Maya 4d late not 3, due-today slid overdue; sample now stamps build date and rebuilds fresh next day, same-day try-next state kept). Tests engine+demo+mockup 413 OK (1 skipped), demo 15. Stacked locally for 18:00 batch, not pushed. Spend $0.
+
+2026-12-23 17:35 WIB parent Telegram bark QA lane closed locally,
+stacked for 18:00 batch, not pushed by this lane. Fixed stale
+installed skill claimed current, configured channel read
+connected while Gateway dead, cron name-only validation with
+stale prompt/no explicit announce route, and wizard self-test
+dated evidence. Live: digest arrived Telegram 16:46 WIB owner
+confirmed, inbound Sari Wulandari/Kopi Senja $2,750 proposal due
+2026-12-29 stored and confirm ok 8 facts, reply matched store,
+digest open $26,450/4 deals. Spend about $0.0332/$0.08, 11 calls,
+217,045 prompt tokens. Open barks: queued-update token burn,
+41s/110k-token inbound, 87.98s wizard, Untitled deal title so
+search catering misses, person/company quote gap, WhatsApp and
+draft-approve-send unproven. Tests full root 441 OK 1 skipped,
+wizard 24/24, engine 379. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged,
+unchanged count 3+ rising, Q5 Telegram PASS strengthened.
+Ledger benchmark/telegram-qa-2026-12-23.md.
+
+2026-12-23 17:38 WIB: evidence-word search finds Untitled chat
+deals (live Telegram bark: catering package stored Untitled,
+search catering found nobody; now exact evidence-quote words
+find the deal, function words and sam/sample guards shut,
+deleted/corrected identity tokens never resurface via quotes).
+Tests full root 442 OK 1 skipped, engine 380. Grade PARTIAL
+Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Stacked
+locally for 18:00 batch, not pushed. Spend $0/$0.05.
+
+2026-12-23 17:48 WIB: identity-fact provenance fixed (live Telegram
+bark: person/company facts carried the money clause naming neither;
+timeline Discovery then Proposal from one forward). Identity facts
+now carry the source clause that names the value or no quote;
+synthetic discovery fact skipped when the message states a stage;
+timeline/draft group quote prefers the money/stage clause. Tests
+full root 444 OK 1 skipped, engine 382. Grade PARTIAL
+Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Stacked
+locally for 18:00 batch, not pushed. Spend $0/$0.05.
+
+2026-12-23 17:58 WIB: wizard healthy rerun skips reinstall
+(live bark 87.98s wizard; stub 2s/call rerun was 6 sequential
+calls 12.97s starting with silent reinstall of an already-current
+skill, rerun instructed after every owner step; now skills check
+probed first and cached, reinstall only when unregistered then
+fresh re-probe, progress line before every probe; stub rerun
+5 calls 11.06s). Tests wizard 25/25, full root 445 ran 1 skipped.
+Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising.
+Stacked locally for 18:00 batch, not pushed. Spend $0/$0.05.

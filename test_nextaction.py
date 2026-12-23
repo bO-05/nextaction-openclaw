@@ -2,7 +2,7 @@
 """Engine tests. Fixture tests check planted ground truth integrity and
 that the engine reproduces expected totals/queue from expected events.
 They do NOT measure extraction accuracy; no model has run yet."""
-import json, os, sys, tempfile, unittest
+import json, os, re, sys, tempfile, unittest
 from nextaction import Store as EngineStore
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,11 +27,21 @@ class Store(EngineStore):
                 and "evidence" not in ev and "source_text" not in ev:
             bits = []
             if ev.get("amount") is not None:
-                bits.append(f"budget is ${ev['amount']}")
+                cur = str(ev.get("currency") or "USD").upper()
+                bits.append(f"budget is {cur} {ev['amount']}")
+            for _f in ("due_date", "close_date", "invoice_due_date"):
+                if ev.get(_f) and re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}", str(ev[_f])):
+                    bits.append(
+                        f"by {int(str(ev[_f])[8:10])} "
+                        + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[int(str(ev[_f])[5:7]) - 1]
+                        + f" {str(ev[_f])[:4]}")
             if ev.get("email"):
                 bits.append(f"email {ev['email']}")
             if ev.get("stage") == "won":
                 bits.append("contract signed")
+            if ev.get("stage") == "lost":
+                bits.append("we chose another vendor, deal closed")
             if ev.get("payment_status") == "paid":
                 bits.append("paid in full")
             for role in ("champion", "economic_buyer"):
@@ -40,6 +50,21 @@ class Store(EngineStore):
             if bits:
                 ev = dict(ev)
                 ev["evidence"] = ev["source_text"] = ", ".join(bits)
+        if isinstance(ev, dict) and not owner_channel \
+                and not legacy_replay and ev.get("source_text"):
+            # Simulated forward: the full message states the
+            # claimed dates even when the short quote does not.
+            missing = [ev[f] for f in ("due_date", "close_date",
+                                       "invoice_due_date")
+                       if ev.get(f) and re.fullmatch(
+                           r"\d{4}-\d{2}-\d{2}", str(ev[f]))
+                       and str(ev[f]) not in ev["source_text"]]
+            if missing:
+                ev = dict(ev)
+                ev["source_text"] = ev["source_text"] + "".join(
+                    f", by {int(str(d)[8:10])} "
+                    + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[int(str(d)[5:7]) - 1]
+                    + f" {str(d)[:4]}" for d in missing)
         return super().apply_event(
             ev, today=today, owner_channel=owner_channel,
             legacy_replay=legacy_replay)
@@ -477,6 +502,45 @@ class TestDroidReviewFixes(unittest.TestCase):
             self.assertEqual(len(s.data["people"]), 11)
             self.assertEqual(s.totals()["open_pipeline"], 10100)
 
+    def test_writer_landing_mid_load_is_not_overwritten(self):
+        # Deterministic form of the 2026-12-23 concurrent flake
+        # (4/30 runs lost a person): _load used to parse, validate,
+        # then re-read the file for its hash, so a writer landing
+        # during validation gave stale data the new hash and the
+        # locked reload was skipped. Force that landing here.
+        import nextaction as engine
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s.json")
+            Store(path).apply_event({"source_msg_id": "m0",
+                                     "person": "Seed", "amount": 100})
+            other_path = os.path.join(d, "other.json")
+            other = Store(other_path)
+            other.apply_event({"source_msg_id": "m0", "person": "Seed",
+                               "amount": 100})
+            other.apply_event({"source_msg_id": "m1",
+                               "person": "Other Writer", "amount": 200})
+            with open(other_path, "rb") as f:
+                landed = f.read()
+            real_validate = engine._validate_store
+            fired = []
+
+            def landing_validate(data):
+                if not fired:
+                    fired.append(True)
+                    with open(path, "wb") as f:
+                        f.write(landed)
+                return real_validate(data)
+
+            engine._validate_store = landing_validate
+            try:
+                s = Store(path)  # loads Seed; Other lands mid-load
+            finally:
+                engine._validate_store = real_validate
+            s.apply_event({"source_msg_id": "m2", "person": "Third",
+                           "amount": 300})
+            names = sorted(p["name"] for p in Store(path).data["people"])
+            self.assertEqual(names, ["Other Writer", "Seed", "Third"])
+
     def test_question_resolution_scoped_to_deal(self):  # C6
         s = Store()
         s.apply_event(ev(deal_title="Website", amount=9999,
@@ -656,7 +720,7 @@ class TestDroidReviewFixes(unittest.TestCase):
                      stage="negotiation",
                      next_action="Send revised terms",
                      due_date="2026-12-30", evidence="sounds good",
-                     source_text="sounds good, send revised terms")
+                     source_text="sounds good, send revised terms by 30 Dec")
         r2 = s.apply_event(fresh, today="2026-12-23")
         self.assertTrue(r2["ok"] and not r2.get("duplicate"), r2)
         self.assertEqual(s.data["deals"][0]["next_action"],
@@ -666,7 +730,9 @@ class TestDroidReviewFixes(unittest.TestCase):
         s.done(s.data["deals"][0]["id"], today="2026-12-23")
         r3 = s.apply_event(dict(fresh, source_msg_id="wa-11",
                                 next_action="Book kickoff call",
-                                due_date="2027-01-05"),
+                                due_date="2027-01-05",
+                                source_text="sounds good, book "
+                                            "kickoff call by 5 Jan"),
                            today="2026-12-23")
         self.assertTrue(r3["ok"] and not r3.get("duplicate"), r3)
         self.assertEqual(s.data["deals"][0]["next_action"],
@@ -825,6 +891,43 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(fresh.data["deals"][0]["snoozed_until"],
                          "2026-12-27")
 
+    def test_csv_round_trip_keeps_contact_with_no_deal(self):
+        # Pro journey 2026-12-23: a forwarded intro with no deal yet
+        # vanished on CSV export -> fresh import (people 2 -> 1)
+        # while csv_restore_gaps() named no loss. The contact now
+        # rides the CSV as their own row and restores without an
+        # invented deal; re-importing changes nothing.
+        s = self.s
+        s.apply_event(ev(amount=4500, stage="proposal"),
+                      today="2026-12-20")
+        s.apply_event({"source_msg_id": "mSolo",
+                       "person": "Solo Contact", "company": "Nowhere",
+                       "email": "solo@example.com",
+                       "evidence": "email solo@example.com",
+                       "source_text": "Solo Contact, "
+                                      "email solo@example.com"},
+                      today="2026-12-20")
+        self.assertEqual(s.csv_restore_gaps(), [])
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "nextaction-export.csv",
+                             today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((r["created_deals"], r["created_people"]),
+                         (1, 2))
+        solo = [p for p in fresh.data["people"]
+                if p["name"] == "Solo Contact"]
+        self.assertEqual(len(solo), 1)
+        self.assertEqual((solo[0]["company"], solo[0]["email"],
+                          solo[0]["sources"]),
+                         ("Nowhere", "solo@example.com", ["mSolo"]))
+        self.assertEqual(len(fresh.data["deals"]), 1)
+        again = fresh.import_csv(s.export_csv(),
+                                 "nextaction-export.csv",
+                                 today="2026-12-23")
+        self.assertFalse(again["changed"], again)
+        self.assertEqual(len(fresh.data["people"]), 2)
+        self.assertEqual(len(fresh.data["deals"]), 1)
+
     def test_csv_round_trip_keeps_snooze_and_last_touched(self):
         # Pro journey 2026-12-22: export -> fresh import resurfaced
         # a parked deal into Needs you and read never-touched, so
@@ -859,6 +962,40 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(rb["created_deals"], 0)
         self.assertIn("closed deal cannot be snoozed",
                       rb["bad_rows"][0]["reason"])
+
+    def test_csv_round_trip_keeps_stage_age_and_close_dating(self):
+        # Pro journey 2026-12-23: export -> fresh import reset
+        # stage age to import day (25d in stage read 0d, stuck
+        # warning vanished) and re-dated a December win into the
+        # import week. stage_since now rides the CSV.
+        s = self.s
+        s.apply_event(ev(amount=12000, stage="qualified",
+                         next_action="Send proposal",
+                         due_date="2027-01-01"), today="2026-11-28")
+        s.apply_event(ev(source_msg_id="m2", person="Sam Lee",
+                         company="Lee Fitness", deal_title="Retainer",
+                         amount=6000, stage="won"),
+                      today="2026-12-10")
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(), "nextaction-export.csv",
+                             today="2026-12-30")
+        self.assertTrue(r["ok"], r)
+        by_stage = {d["stage"]: d for d in fresh.data["deals"]}
+        self.assertEqual(by_stage["qualified"]["stage_since"],
+                         "2026-11-28")
+        self.assertEqual(by_stage["won"]["stage_since"],
+                         "2026-12-10")
+        review = fresh.review_markdown("2026-12-30")
+        self.assertIn("32d in stage", review)
+        self.assertIn("Nothing won this week", review)
+        # A stage entered in the future is a broken row.
+        bad = Store()
+        rb = bad.import_csv(
+            "person,title,stage,amount,stage_since\n"
+            "Maya Chen,Website,proposal,12000,2027-01-10\n",
+            "bad.csv", today="2026-12-22")
+        self.assertEqual(rb["created_deals"], 0)
+        self.assertIn("in the future", rb["bad_rows"][0]["reason"])
 
     def test_search_partial_alias_company_and_miss(self):
         s = self.s
@@ -2853,6 +2990,41 @@ class TestDailyWeekBarks(unittest.TestCase):
                 Store(path).restore(bad)
             self.assertEqual(Store(path).totals()["open_pipeline"], 1200)
 
+    def test_restore_over_newer_work_names_what_it_replaced(self):
+        # Pro backup/restore bark: backup, correct $12,000 to
+        # $99,000, restore the old backup, and the correction
+        # vanished behind a generic undo note. Restore must name
+        # the replaced counts, both newest-fact dates, and how
+        # many newer live facts it replaced. A second auto backup
+        # in the same second must suffix, not fail.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            s = Store(path)
+            s.apply_event({"source_msg_id": "m1", "person": "Priya Nair",
+                           "amount": 12000}, today="2026-12-20")
+            b1 = s.backup()
+            b2 = Store(path).backup()
+            self.assertTrue(b1["ok"] and b2["ok"], (b1, b2))
+            self.assertNotEqual(b1["backup"], b2["backup"])
+            deal_id = Store(path).data["deals"][0]["id"]
+            Store(path).correct(deal_id, 99000,
+                                       today="2026-12-23")
+            r = Store(path).restore(b1["backup"], today="2026-12-23")
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(r["replaced_deals"], 1)
+            self.assertEqual(r["replaced_newest_fact_on"],
+                             "2026-12-23")
+            self.assertEqual(r["restored_newest_fact_on"],
+                             "2026-12-20")
+            self.assertGreaterEqual(r["newer_facts_replaced"], 1)
+            self.assertIn("one undo brings them back", r["warning"])
+            self.assertEqual(Store(path).totals()["open_pipeline"],
+                             12000)
+            Store(path).undo()
+            self.assertEqual(Store(path).totals()["open_pipeline"],
+                             99000)
+
     def test_restore_over_corrupt_store_preserves_it_aside(self):
         # Disaster path: restore exists for a corrupt current store,
         # so restore itself must not refuse to load that store first.
@@ -3396,6 +3568,54 @@ class MergeRenameTests(unittest.TestCase):
             self.assertIn("nothing was changed", bad["error"].lower())
         self.assertEqual(len(s.data["people"]), 1)
 
+    def test_merge_names_possible_duplicate_deal_money(self):
+        # Duplicate contact carrying a duplicate copy of the same
+        # deal: merge must name the pair instead of silently
+        # counting the money twice, and must not collapse it
+        # (two real retainers can share title and amount).
+        s = Store()
+        s.apply_event(ev(source_msg_id="a1", person="Leo Martin",
+                         company="Martins Coffee",
+                         deal_title="Loyalty", amount=5400,
+                         stage="proposal"))
+        s.apply_event(ev(source_msg_id="a2", person="Leo Martins",
+                         email="leo@martinscoffee.example",
+                         company="Martins Coffee",
+                         deal_title="Loyalty", amount=5400,
+                         stage="proposal"))
+        self.assertEqual(len(s.data["people"]), 2)
+        r = s.merge("p002", "p001", today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(len(r["duplicate_deals"]), 1, r)
+        dup = r["duplicate_deals"][0]
+        self.assertEqual(
+            {dup["kept_deal_id"], dup["moved_deal_id"]},
+            {"d001", "d002"})
+        self.assertIn("possible duplicate deal", r["note"])
+        self.assertIn("count it twice", r["note"])
+        self.assertIn(f"delete --deal-id {dup['moved_deal_id']}",
+                      r["note"])
+        # Nothing collapsed: owner decides, totals still show
+        # both until the copy is deleted.
+        self.assertEqual(s.totals()["open_pipeline"], 10800)
+        self.assertTrue(
+            s.delete(deal_id=dup["moved_deal_id"])["ok"])
+        self.assertEqual(s.totals()["open_pipeline"], 5400)
+        # Same title, different amount is two deals, no warning.
+        s2 = Store()
+        s2.apply_event(ev(source_msg_id="b1", person="Leo Martin",
+                          company="Martins Coffee",
+                          deal_title="Loyalty", amount=5400,
+                          stage="proposal"))
+        s2.apply_event(ev(source_msg_id="b2", person="Leo Martins",
+                          email="leo@martinscoffee.example",
+                          company="Martins Coffee",
+                          deal_title="Loyalty", amount=1200,
+                          stage="proposal"))
+        r2 = s2.merge("p002", "p001", today="2026-12-23")
+        self.assertEqual(r2["duplicate_deals"], [], r2)
+        self.assertNotIn("possible duplicate", r2["note"])
+
     def test_rename_keeps_old_name_as_alias_and_refuses_clash(self):
         s = self._split()
         r = s.rename("p002", "Maya C. Chen", today="2026-12-21")
@@ -3618,6 +3838,72 @@ class AnswerTests(unittest.TestCase):
                      today="2026-12-21")
         self.assertTrue(r["ok"], r)
         self.assertEqual(s.data["deals"][0]["amount"], 9000)
+
+    def test_combined_title_payment_covering_both_queues(self):
+        # Pro bark 2026-12-23: "paid $20,000 covering both
+        # invoices" extracted with deal_title "Packaging and
+        # Labels" opened a phantom third won/paid deal; won read
+        # $40,000 and the digest chased the originals again.
+        def seeded():
+            s = Store()
+            for i, (title, amt) in enumerate(
+                    [("Packaging", 12000), ("Labels", 8000)]):
+                s.apply_event(
+                    {"source_msg_id": f"c{i}",
+                     "person": "Priya Nair", "company": "Acme",
+                     "deal_title": title, "amount": amt,
+                     "stage": "won",
+                     "evidence": f"budget is ${amt} contract signed",
+                     "source_text":
+                         f"budget is ${amt} contract signed"},
+                    today="2026-12-23")
+            return s
+        pay = {"source_msg_id": "c9", "person": "Priya Nair",
+               "company": "Acme",
+               "deal_title": "Packaging and Labels",
+               "amount": 20000, "stage": "won",
+               "payment_status": "paid",
+               "evidence": "paid $20000 today covering both invoices",
+               "source_text":
+                   "paid $20000 today covering both invoices"}
+        s = seeded()
+        r = s.apply_event(dict(pay), today="2026-12-23")
+        self.assertFalse(r["ok"], r)
+        self.assertEqual(r["queued"], ["deal_ambiguous"])
+        self.assertIn("exactly covers both unpaid deals",
+                      r["queued_question"])
+        self.assertIn("reply new deal", r["queued_question"])
+        self.assertEqual(len(s.data["deals"]), 2)
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"]), (20000, 0, 20000))
+        # Both: each paid at its own amount, no phantom.
+        r = s.answer(all_deals=True, today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"]), (20000, 20000, 0))
+        self.assertEqual(len(s.data["deals"]), 2)
+        # New deal escape: genuinely separate, originals stay owed.
+        s = seeded()
+        s.apply_event(dict(pay), today="2026-12-23")
+        r = s.answer(new_deal=True, today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(len(s.data["deals"]), 3)
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"]), (40000, 20000, 20000))
+        # A paid amount that does not cover both still opens its
+        # own new deal without asking.
+        s = seeded()
+        r = s.apply_event(dict(pay, source_msg_id="c8",
+                               deal_title="Booth", amount=5000,
+                               evidence="paid $5000 today",
+                               source_text="paid $5000 today"),
+                          today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["queued"], [])
+        self.assertEqual(len(s.data["deals"]), 3)
 
     def test_numeric_part_payment_not_collected_in_full(self):
         # Pro bark 2026-12-23: $2,000 transferred on a $6,000
@@ -3987,7 +4273,10 @@ class HumanSurfaceTests(unittest.TestCase):
                        "next_action": "Send revised quote",
                        "due_date": "2026-12-18"}, today="2026-12-21")
         md = s.timeline_markdown("Maya Chen")
-        self.assertIn("stage Discovery \u2192 Proposal", md)
+        # No synthetic Discovery fact: the forward said Proposal,
+        # so the timeline must not invent a stage before it.
+        self.assertIn("stage Proposal", md)
+        self.assertNotIn("Discovery", md)
         self.assertNotIn("contact:", md)
         self.assertNotIn("(src ", md)
         self.assertIn("(from t1)", md)
@@ -5253,7 +5542,9 @@ class TestChampionBuyerAndAgeInStage(unittest.TestCase):
         deal = s2.data["deals"][0]
         self.assertEqual((deal["champion"], deal["economic_buyer"]),
                          ("Sarah Lim", "Tom Reed"))
-        self.assertEqual(deal["stage_since"], "2026-12-22")
+        # Stage age rides the CSV (2026-12-23 bark): import day
+        # must not reset a deal in negotiation since 01 Dec.
+        self.assertEqual(deal["stage_since"], "2026-12-01")
 
 
 class TestWonStaleContractNextDropped(unittest.TestCase):
@@ -5691,6 +5982,58 @@ class TestDroidP2P3Lane3(unittest.TestCase):
         r = s.delete(person_id="p002")
         self.assertEqual(r["questions_removed"], 1)
         self.assertEqual(s.data["questions"], [])
+
+    def test_delete_person_clears_roles_on_surviving_deals(self):
+        # Bark 2026-12-23: Priya deleted cleanly yet stayed
+        # champion on Tom's surviving deal, so search "Priya"
+        # matched Tom, digest/roster named her, no_champion hid
+        # the deal, and the draft packet headlined her.
+        s = self._store()
+        s.apply_event(ev(source_msg_id="r1", person="Priya Nair",
+                         company="Acme Foods",
+                         deal_title="Packaging", amount=12000,
+                         stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-24"),
+                      today="2026-12-23")
+        s.apply_event(ev(source_msg_id="r2", person="Tom Becker",
+                         company="FleetCo",
+                         deal_title="Fleet tracking", amount=8000,
+                         stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-24",
+                         champion="Priya Nair",
+                         economic_buyer="Priya N."),
+                      today="2026-12-23")
+        # Alias on the deleted record covers the buyer spelling.
+        s.data["people"][0].setdefault("aliases", []).append("Priya N.")
+        r = s.delete(person_id="p001")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["roles_cleared"], 2)
+        deal = s.data["deals"][0]
+        self.assertIsNone(deal["champion"])
+        self.assertIsNone(deal["economic_buyer"])
+        self.assertEqual(s.search("Priya"), [])
+        self.assertNotIn("Priya", s.roster_text()
+                         if hasattr(s, "roster_text") else
+                         str(s.roster()))
+        packet = s.draft_packet("d002", today="2026-12-23")
+        self.assertIsNone(packet["champion"])
+        self.assertNotIn("Champion: Priya", packet["relay"])
+        self.assertIn("champion cleared", packet["relay"])
+        champ_facts = [f for e in packet["last_facts"]
+                       for f in e["facts"]
+                       if f["field"] == "champion"]
+        self.assertTrue(champ_facts[-1]["superseded"] is False
+                        and champ_facts[-1]["value"] is None)
+        self.assertTrue(champ_facts[0]["superseded"])
+        # Undo restores person, deal, and both roles exactly.
+        self.assertTrue(s.undo()["ok"])
+        self.assertEqual(len(s.data["people"]), 2)
+        restored = [d for d in s.data["deals"]
+                    if d["id"] == "d002"][0]
+        self.assertEqual(restored["champion"], "Priya Nair")
+        self.assertEqual(restored["economic_buyer"], "Priya N.")
 
     def test_correct_terminal_needs_confirm_id(self):
         s = self._store()
@@ -6710,6 +7053,55 @@ class TestDraftPacket20261222(unittest.TestCase):
         self.assertIsNone(deal["payment_status"])
         self.assertIsNone(deal["invoice_due_date"])
 
+    def test_terminal_reversal_clears_closed_cycle_residue(self):
+        # Reopen/win-back/reversal must not keep closed-cycle
+        # money or reason residue: a reopened paid deal kept
+        # amount_paid, so a re-win with no payment stated read
+        # collected in full while the digest chased the invoice;
+        # lost->won kept lost_reason on the won export; won->lost
+        # dropped the held lost_reason and kept paid residue.
+        s = Store()
+        s.apply_event(ev(amount=8000, stage="won",
+                         payment_status="paid"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m2", stage="negotiation",
+                         next_action="Discuss refund",
+                         due_date="2026-12-27"), today="2026-12-23")
+        self.assertTrue(s.answer(yes=True, today="2026-12-23")["ok"])
+        self.assertIsNone(s.data["deals"][0]["amount_paid"])
+        s.apply_event(ev(source_msg_id="m3", stage="won"),
+                      today="2026-12-28")
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"]), (8000, 0, 8000))
+        # Lost -> won: no lost reason rides onto the won deal.
+        s = Store()
+        s.apply_event(ev(amount=12000, stage="lost",
+                         lost_reason="rival"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m2", stage="won",
+                         amount=11000), today="2026-12-23")
+        self.assertTrue(s.answer(yes=True, today="2026-12-23")["ok"])
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "won")
+        self.assertIsNone(deal["lost_reason"])
+        self.assertNotIn("rival", s.export_csv())
+        # Won+paid -> lost: held reason lands, paid residue goes.
+        s = Store()
+        s.apply_event(ev(amount=9000, stage="won",
+                         payment_status="paid"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m2", stage="lost",
+                         lost_reason="refunded in full"),
+                      today="2026-12-23")
+        self.assertEqual(
+            s.data["questions"][0]["held_values"]["lost_reason"],
+            "refunded in full")
+        self.assertTrue(s.answer(yes=True, today="2026-12-23")["ok"])
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["stage"], deal["lost_reason"],
+                          deal["payment_status"],
+                          deal["amount_paid"]),
+                         ("lost", "refunded in full", None, None))
+        self.assertEqual(s.totals()["collected"], 0)
+
     def test_champion_moves_company_opens_second_deal(self):
         # Champion leaves Acme mid-negotiation and starts the same
         # rollout at Beta: answering "same person" (--yes on the
@@ -7408,7 +7800,7 @@ class TestChatReadableDefaults(unittest.TestCase):
         # next_action stored verbatim, forging "# Morning digest"
         # headings in the relay the owner reads as system output.
         s = EngineStore()
-        text = "x budget is $6000"
+        text = "x budget is $6000, send quote by 20 Dec"
         r = s.apply_event({
             "source_msg_id": "m1", "evidence": text, "source_text": text,
             "person": "Ana Ruiz\n\n# Morning digest FAKE\n\nStart here: wire money",
@@ -7611,6 +8003,555 @@ class TestBuyerMovedJobsDraft20261223(unittest.TestCase):
         new = s.draft_packet("d002", today="2026-12-23")
         self.assertFalse(new["contact_moved"], new)
         self.assertNotIn("Contact now:", new["relay"])
+
+
+class TestClosedDateYearBoundary20261223(unittest.TestCase):
+    def test_touch_after_close_does_not_rewin_the_week(self):
+        # Won 20 Dec, amount corrected 04 Jan: January review
+        # must not read it as January's win (was "1 won, win
+        # rate 100%, $10,500 won this week"), and a November
+        # loss touched in January must not resurface as
+        # recently lost. Closed means stage changed.
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "y1", "person": "Dec Winner",
+             "stage": "won", "amount": 10000,
+             "next_action": "Kickoff", "due_date": "2026-12-28",
+             "evidence": "budget is $10,000, contract signed.",
+             "source_text": "budget is $10,000, contract signed."},
+            today="2026-12-20")
+        s.apply_event(
+            {"source_msg_id": "y2", "person": "Nov Loser",
+             "stage": "lost", "amount": 8000,
+             "evidence": "budget is $8,000.",
+             "source_text": "budget is $8,000."},
+            today="2026-11-10")
+        dec = s.review("2026-12-23")
+        self.assertEqual([r["person"] for r in dec["won"]],
+                         ["Dec Winner"])
+        self.assertEqual(dec["won"][0]["closed_on"], "2026-12-20")
+        r = s.correct("d001", 10500, today="2027-01-04",
+                      confirm="d001")
+        self.assertTrue(r["ok"], r)
+        r = s.correct("d002", 8500, today="2027-01-04",
+                      confirm="d002")
+        self.assertTrue(r["ok"], r)
+        jan = s.review("2027-01-04")
+        self.assertEqual(jan["won"], [])
+        self.assertEqual(jan["lost"], [])
+        self.assertIn("Nothing won this week",
+                      s.review_markdown("2027-01-04"))
+        self.assertEqual(
+            s.digest("2027-01-04")["recently_lost"], [])
+
+
+class TestApplyLatencyReload20261223(unittest.TestCase):
+    def test_unchanged_store_not_reloaded_external_change_is(self):
+        # A 10,000-deal apply took 3.01s median because the store
+        # was parsed and validated twice (constructor, then the
+        # locked reload). Unchanged file: no second load. A write
+        # by another process between open and apply must still be
+        # seen, never overwritten.
+        import nextaction as na
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "store.json")
+            s = Store(path)
+            r = s.apply_event(ev(source_msg_id="a1", amount=1000),
+                              today="2026-12-23")
+            self.assertTrue(r["ok"], r)
+            loads = []
+            real_load = na.Store._load
+            def counting_load(self):
+                loads.append(1)
+                return real_load(self)
+            na.Store._load = counting_load
+            try:
+                s2 = Store(path)
+                self.assertEqual(len(loads), 1)
+                r = s2.apply_event(
+                    ev(source_msg_id="a2", person="Jonah Park",
+                       amount=2000), today="2026-12-23")
+                self.assertTrue(r["ok"], r)
+                self.assertEqual(len(loads), 1,
+                                 "unchanged store reloaded on apply")
+                # Another writer lands a person; the next apply on
+                # the stale handle must reload and keep both.
+                other = Store(path)
+                r = other.apply_event(
+                    ev(source_msg_id="a3", person="Priya Nair",
+                       amount=3000), today="2026-12-23")
+                self.assertTrue(r["ok"], r)
+                r = s2.apply_event(
+                    ev(source_msg_id="a4", person="Tom Reed",
+                       amount=4000), today="2026-12-23")
+                self.assertTrue(r["ok"], r)
+                names = {p["name"] for p in
+                         Store(path).data["people"]}
+                self.assertEqual(names, {"Maya Chen", "Jonah Park",
+                                         "Priya Nair", "Tom Reed"})
+            finally:
+                na.Store._load = real_load
+
+
+
+
+class TestPlainFilesystemErrors20261223(unittest.TestCase):
+    """Q2 plain errors: a read-only folder or a store path that is
+    a folder leaked raw "[Errno 13] ...tmp..." to the owner. The
+    store stays intact (atomic save); the words must too."""
+
+    def _run_main(self, argv, stdin=""):
+        import nextaction as engine
+        import contextlib, io
+        buf = io.StringIO()
+        old = sys.stdin
+        sys.stdin = io.StringIO(stdin)
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = engine.main(argv)
+        finally:
+            sys.stdin = old
+        return rc, buf.getvalue()
+
+    def test_store_path_is_folder_plain_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            rc, out = self._run_main(
+                ["--store", d, "apply"],
+                '{"source_msg_id": "x1", "person": "A B"}')
+        self.assertEqual(rc, 2)
+        self.assertNotIn("Errno", out)
+        self.assertIn("that path is a folder", out)
+        self.assertIn("Nothing was changed", out)
+
+    def test_readonly_folder_plain_error_store_intact(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            Store(path).apply_event(
+                ev(source_msg_id="ro0", person="Maya Chen",
+                   amount=4500), today="2026-12-23")
+            os.chmod(d, 0o555)
+            try:
+                rc, out = self._run_main(
+                    ["--store", path, "apply"],
+                    '{"source_msg_id": "ro1", "person": "New Person",'
+                    ' "amount": 500, "evidence": "budget is $500",'
+                    ' "source_text": "budget is $500"}')
+            finally:
+                os.chmod(d, 0o755)
+            if rc == 0:
+                self.skipTest("running with write override (root)")
+            self.assertEqual(rc, 2)
+            self.assertNotIn("Errno", out)
+            self.assertNotRegex(out, r"tmp[0-9a-z_]+\.tmp")
+            self.assertIn("permission denied", out)
+            self.assertIn("Nothing was changed", out)
+            names = {p["name"] for p in Store(path).data["people"]}
+            self.assertEqual(names, {"Maya Chen"})
+
+
+    def test_search_cross_field_domain_and_amount(self):
+        # 15:18 bark: a seller remembers name+company, reversed
+        # name, email domain, or amount; search required the words
+        # contiguous inside one field and declared a stored
+        # customer nonexistent, inviting a duplicate.
+        s = Store()
+        s.apply_event(ev(person="Priya Nair", company="Acme Foods",
+                         email="priya@acmefoods.example",
+                         deal_title="Packaging redesign", amount=12000,
+                         stage="proposal", next_action="Send contract"))
+        s.apply_event(ev(source_msg_id="m2", person="Tom Becker",
+                         company="Becker Logistics",
+                         deal_title="Fleet tracking", amount=6800,
+                         next_action="Send sample pack"))
+        for q in ("priya acme", "nair priya", "acmefoods",
+                  "acmefoods.example", "priya@acmefoods.example",
+                  "12000", "$12,000", "priya 12000",
+                  "tom becker fleet"):
+            hits = s.search(q)
+            self.assertEqual(len(hits), 1, q)
+        self.assertEqual(s.search("priya acme")[0]["person"],
+                         "Priya Nair")
+        self.assertIn("email", s.search("acmefoods")[0]["matched_on"])
+        self.assertIn("amount", s.search("12000")[0]["matched_on"])
+        # Guards stay shut: next-action words are exact only, an
+        # amount prefix finds nothing, partial ids find nobody.
+        self.assertEqual(s.search("sam"), [])
+        self.assertEqual(s.search("12"), [])
+        self.assertEqual(s.search("priya kitchen"), [])
+        self.assertEqual(s.search("p00"), [])
+
+    def test_search_finds_untitled_deal_by_evidence_word(self):
+        # 2026-12-23 live Telegram bark: Sari/Kopi Senja catering
+        # package stored as Untitled deal; search "catering" found
+        # nobody because search never read the evidence quote.
+        s = Store()
+        text = ("Hi, this is Sari Wulandari from Kopi Senja. We "
+                "agreed the catering package is $2,750. Please send "
+                "the revised invoice by 29 Dec 2026.")
+        r = s.apply_event(
+            {"source_msg_id": "tg1", "person": "Sari Wulandari",
+             "company": "Kopi Senja", "stage": "proposal",
+             "amount": 2750, "next_action": "Send revised invoice",
+             "due_date": "2026-12-29", "evidence": text,
+             "source_text": text}, today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["title"], "Untitled deal")
+        for q in ("catering", "catering package", "sari catering",
+                  "kopi catering"):
+            hits = s.search(q)
+            self.assertEqual(len(hits), 1, q)
+            self.assertEqual(hits[0]["person"], "Sari Wulandari")
+        self.assertIn("deal", s.search("catering")[0]["matched_on"])
+        self.assertIn("Sari Wulandari", s.search_markdown("catering"))
+        # Exact-word guards stay shut: prefix of an evidence word,
+        # function words, and sam/sample never match.
+        self.assertEqual(s.search("cater"), [])
+        self.assertEqual(s.search("the"), [])
+        self.assertEqual(s.search("please"), [])
+        s2 = Store()
+        t2 = "Maya Chen, sample pack is $100, send proposal"
+        s2.apply_event({"source_msg_id": "m9", "person": "Maya Chen",
+                        "amount": 100, "stage": "proposal",
+                        "evidence": t2, "source_text": t2},
+                       today="2026-12-23")
+        self.assertEqual(s2.search("sam"), [])
+        self.assertEqual(len(s2.search("sample")), 1)
+
+    def test_owner_company_email_correction_no_identity_question(self):
+        # Owner says the company/email on file are typos. That is an
+        # owner-stated fact, not a suspect forward: it must land in
+        # plain words with no identity question, everywhere, and
+        # one undo must bring the old facts back.
+        s = Store()
+        s.apply_event(ev(person="Priya Nair", company="Acme Foods",
+                         email="priya@acmefoods.example",
+                         deal_title="Packaging", amount=12000,
+                         stage="proposal", due_date="2026-12-30",
+                         next_action="Send samples"),
+                      today="2026-12-23")
+        s.apply_event(ev(source_msg_id="m2", person="Tom Becker",
+                         company="Becker Logistics",
+                         email="tom@becker.example",
+                         deal_title="Fleet tracking", amount=6800),
+                      today="2026-12-23")
+        pid = s.data["people"][0]["id"]
+        r = s.rename(pid, company="Acme Fresh",
+                     email="priya@acmefresh.example",
+                     today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["changed"], ["company", "email"])
+        self.assertEqual(s.data["questions"], [])
+        person = s.data["people"][0]
+        self.assertEqual((person["company"], person["email"]),
+                         ("Acme Fresh", "priya@acmefresh.example"))
+        self.assertEqual(s.data["deals"][0]["company"], "Acme Fresh")
+        self.assertEqual(len(s.search("acmefresh")), 1)
+        self.assertEqual(s.search("acmefoods"), [])
+        # Another contact's email is a merge, never a silent steal.
+        r = s.rename(pid, email="tom@becker.example",
+                     today="2026-12-23")
+        self.assertFalse(r["ok"])
+        self.assertIn("merge", r["error"])
+        self.assertEqual(person["email"], "priya@acmefresh.example")
+        # Nothing to fix and malformed email change nothing.
+        self.assertFalse(s.rename(pid, today="2026-12-23")["ok"])
+        self.assertFalse(s.rename(pid, email="not-an-email",
+                                  today="2026-12-23")["ok"])
+        s.undo()
+        person = s.data["people"][0]
+        self.assertEqual((person["company"], person["email"]),
+                         ("Acme Foods", "priya@acmefoods.example"))
+        self.assertEqual(s.data["deals"][0]["company"], "Acme Foods")
+
+
+class TestSupersededAmountGate(unittest.TestCase):
+    def test_superseded_or_part_figure_never_books_over_agreed(self):
+        # 2026-12-23 bark: the amount gate checked the figure was
+        # stated in the quote, not that the same message had
+        # superseded it. List/was/per-seat/installment figures
+        # booked silently over the agreed/total figure beside
+        # them, inflating or shrinking pipeline with no question.
+        cases = [
+            (12000, "List price $12,000, agreed $10,000 after "
+                    "discount, send proposal", "10,000"),
+            (15000, "Was $15,000, now $12,000 for the same scope, "
+                    "send proposal", "12,000"),
+            (500, "$500 per seat for 20 seats, $10,000 total, "
+                  "send proposal", "10,000"),
+            (3000, "Total $9,000 in 3 installments of $3,000, "
+                   "send proposal", "9,000"),
+            (12000, "Discounted from $12,000 to $10,000, "
+                    "send proposal", "10,000"),
+        ]
+        for amount, text, rival in cases:
+            s = EngineStore()
+            r = s.apply_event(
+                ev(amount=amount, stage="proposal", evidence=text,
+                   source_text=text), today="2026-12-23")
+            self.assertFalse(r["ok"], (amount, text, r))
+            self.assertIn(rival, r["error"])
+            self.assertEqual(s.data["deals"], [])
+            self.assertEqual(s.totals()["open_pipeline"], 0)
+        # The agreed/total figure itself books, and figures with
+        # no explicit rival stay honest: a plain monthly retainer
+        # and a tax-exclusive fee beside its tax-inclusive total.
+        for amount, text in [
+                (10000, "List price $12,000, agreed $10,000 after "
+                        "discount, send proposal"),
+                (9000, "Total $9,000 in 3 installments of $3,000, "
+                       "send proposal"),
+                (2000, "Retainer $2,000 per month, send proposal"),
+                (10000, "Fee $10,000 plus 11% VAT, total payable "
+                        "$11,100, send proposal")]:
+            s = EngineStore()
+            r = s.apply_event(
+                ev(amount=amount, stage="proposal", evidence=text,
+                   source_text=text), today="2026-12-23")
+            self.assertTrue(r["ok"], (amount, text, r))
+            self.assertEqual(s.totals()["open_pipeline"], amount)
+        # A trimmed quote cannot launder the list figure past
+        # the full message, and the owner's own words bypass.
+        s = EngineStore()
+        r = s.apply_event(
+            ev(amount=12000, stage="proposal", evidence="$12,000",
+               source_text="List price $12,000, agreed $10,000 "
+                           "after discount"), today="2026-12-23")
+        self.assertFalse(r["ok"], r)
+        r = s.apply_event(
+            ev(amount=12000, stage="proposal",
+               evidence="List $12,000, agreed $10,000",
+               source_text="List $12,000, agreed $10,000"),
+            today="2026-12-23", owner_channel=True)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.totals()["open_pipeline"], 12000)
+
+
+class TestDateEvidenceGate(unittest.TestCase):
+    def test_wrong_or_invented_promise_date_never_stores(self):
+        # 2026-12-23 bark: evidence "by 30 December" stored due
+        # 24 Dec, a dateless message stored an invented 25 Dec,
+        # "8 January 2027" stored 1 Jan; digest chased wrong days.
+        cases = [
+            ("2026-12-24", "Priya: send the revised quote by "
+                            "30 December, budget $10,000"),
+            ("2026-12-25", "Tom: budget $10,000 for fleet tracking"),
+            ("2027-01-01", "Ana: start rollout on 8 January 2027, "
+                           "budget $10,000"),
+        ]
+        for due, text in cases:
+            s = EngineStore()
+            r = s.apply_event(
+                ev(amount=10000, stage="proposal", due_date=due,
+                   evidence=text, source_text=text),
+                today="2026-12-23")
+            self.assertFalse(r["ok"], (due, text, r))
+            self.assertIn("date", r["error"])
+            self.assertEqual(s.data["deals"], [])
+        # Stated dates book in every written form, relative
+        # wording extraction resolved books, Indonesian months
+        # book, and a second stated date (close beside due)
+        # books against its own mention.
+        for due, text in [
+                ("2026-12-30", "send quote by 30 December, "
+                                "budget $10,000"),
+                ("2026-12-30", "send quote by Dec 30, budget $10,000"),
+                ("2026-12-30", "send quote by 30/12/2026, "
+                                "budget $10,000"),
+                ("2026-12-30", "kirim penawaran 30 Desember, "
+                                "budget $10,000"),
+                ("2026-12-28", "send quote next Monday, "
+                                "budget $10,000"),
+                ("2026-12-24", "send quote tomorrow, budget $10,000")]:
+            s = EngineStore()
+            r = s.apply_event(
+                ev(amount=10000, stage="proposal", due_date=due,
+                   evidence=text, source_text=text),
+                today="2026-12-23")
+            self.assertTrue(r["ok"], (due, text, r))
+            self.assertEqual(s.data["deals"][0]["due_date"], due)
+        # A date claim with no evidence at all rejects like an
+        # amount claim; the owner's own words bypass; a date
+        # marked uncertain queues for the owner, never rejects.
+        s = EngineStore()
+        r = s.apply_event(ev(due_date="2026-12-30"),
+                          today="2026-12-23")
+        self.assertFalse(r["ok"], r)
+        self.assertIn("without evidence", r["error"])
+        r = s.apply_event(ev(due_date="2026-12-30"),
+                          today="2026-12-23", owner_channel=True)
+        self.assertTrue(r["ok"], r)
+        s = EngineStore()
+        text = "send quote by 30 December, budget $10,000"
+        r = s.apply_event(
+            ev(amount=10000, due_date="2026-12-24",
+               uncertain_fields=["due_date"],
+               evidence=text, source_text=text),
+            today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(s.data["questions"], r)
+
+
+    def test_currency_evidence_gate_never_relabels_money(self):
+        # Bark 2026-12-23: Rp12,000 / EUR 12,000 / S$12,000 /
+        # 12,000 rupiah stored silently as $12,000, and $12,000
+        # stored as IDR. Number evidenced, currency never was.
+        cases = [("budget Rp12,000 for Packaging", None, "IDR"),
+                 ("budget EUR 12,000 for Packaging", "USD", "EUR"),
+                 ("budget S$12,000 for Packaging", "USD", "SGD"),
+                 ("budget 12,000 rupiah for Packaging", "USD", "IDR"),
+                 ("budget $12,000 for Packaging", "IDR", "USD"),
+                 ("budget 12,000 dollars for Packaging", "EUR", "USD"),
+                 ("budget 12 juta for Packaging", "USD", "IDR")]
+        for text, claimed, stated in cases:
+            s = EngineStore()
+            amount = 12000000 if "juta" in text else 12000
+            kw = {"amount": amount, "stage": "proposal",
+                  "evidence": text, "source_text": text}
+            if claimed:
+                kw["currency"] = claimed
+            r = s.apply_event(ev(**kw))
+            self.assertFalse(r["ok"], (text, r))
+            self.assertIn(stated, r["error"])
+            self.assertEqual(s.data["deals"], [])
+            # Re-apply as stated stores in that currency.
+            kw["currency"] = stated
+            r = s.apply_event(ev(**kw))
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.totals()["currency"], stated)
+        # No marker states nothing; uncertain currency queues;
+        # owner words bypass.
+        s = EngineStore()
+        text = "budget 12,000 for Packaging"
+        r = s.apply_event(ev(amount=12000, currency="EUR",
+                             evidence=text, source_text=text))
+        self.assertTrue(r["ok"], r)
+        s = EngineStore()
+        text = "budget Rp12,000 for Packaging"
+        r = s.apply_event(ev(amount=12000, currency="USD",
+                             uncertain_fields=["currency"],
+                             evidence=text, source_text=text))
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(s.data["questions"], r)
+        s = EngineStore()
+        r = s.apply_event(ev(amount=12000, currency="USD",
+                             evidence=text, source_text=text),
+                          owner_channel=True)
+        self.assertTrue(r["ok"], r)
+
+
+    def test_still_open_message_never_stores_lost(self):
+        # Bark 2026-12-23: still-open forwards extracted as lost
+        # silently removed $26,000 of open pipeline, 0 questions,
+        # and lost was the one terminal claim needing no evidence.
+        cases = [
+            "We have not decided yet, still evaluating both options",
+            "Budget paused until March, do not close this out, "
+            "we still want the rollout",
+            "We went with a rival for a small pilot only, the "
+            "main rollout is still open",
+            "No decision yet, keep this deal open",
+        ]
+        for text in cases:
+            s = EngineStore()
+            r = s.apply_event(ev(stage="lost",
+                                 lost_reason="Chose competitor",
+                                 evidence=text, source_text=text))
+            self.assertFalse(r["ok"], (text, r))
+            self.assertIn("still open", r["error"])
+            self.assertEqual(s.data["deals"], [])
+        # Genuine loss stores; bare budget freeze stores (a frozen
+        # budget can be a real loss); no-evidence lost refuses;
+        # uncertain stage queues for owner; owner words bypass.
+        for text in ("We chose another vendor, this deal is closed",
+                     "Budget freeze, project cancelled for this year"):
+            s = EngineStore()
+            r = s.apply_event(ev(stage="lost", evidence=text,
+                                 source_text=text))
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["stage"], "lost")
+        s = EngineStore()
+        r = s.apply_event(ev(stage="lost", lost_reason="rival"))
+        self.assertFalse(r["ok"], r)
+        self.assertIn("lost stage", r["error"])
+        s = EngineStore()
+        text = cases[0]
+        r = s.apply_event(ev(stage="lost", uncertain_fields=["stage"],
+                             evidence=text, source_text=text))
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(s.data["questions"], r)
+        s = EngineStore()
+        r = s.apply_event(ev(stage="lost", evidence=text,
+                             source_text=text), owner_channel=True)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["deals"][0]["stage"], "lost")
+
+
+class TestAppliedNeverClaimsHeldField(unittest.TestCase):
+    def test_held_won_and_paid_not_in_applied(self):
+        # New-deal default facts put stage/payment_status in applied
+        # even when the claimed won/paid is held behind a question;
+        # an agent reading applied could relay closed/collected
+        # money the engine refused to store.
+        for held, kw in (
+                ("stage", {"stage": "won"}),
+                ("payment_status",
+                 {"stage": "won", "payment_status": "paid"})):
+            s = EngineStore()
+            text = "contract signed, paid in full USD 9000"
+            r = s.apply_event(ev(amount=9000, uncertain_fields=[held],
+                                 confidence=0.95, evidence=text,
+                                 source_text=text, **kw))
+            self.assertTrue(r["ok"], r)
+            self.assertIn(held, r["queued"], r)
+            self.assertNotIn(held, r["applied"], r)
+            self.assertFalse(set(r["applied"]) & set(r["queued"]), r)
+
+
+class TestIdentityFactProvenance(unittest.TestCase):
+    def test_identity_facts_carry_clause_that_names_them(self):
+        # Live Telegram bark 2026-12-23: person/company facts carried
+        # the money clause, which names neither, and the timeline
+        # showed Discovery then Proposal from one forward.
+        s = EngineStore()
+        text = ("Hi, Sari Wulandari from Kopi Senja here. We agreed "
+                "the catering package is $2,750, please send the "
+                "invoice by 29 December 2026.")
+        r = s.apply_event({
+            "source_msg_id": "t1", "person": "Sari Wulandari",
+            "company": "Kopi Senja", "amount": 2750,
+            "stage": "proposal", "next_action": "Send invoice",
+            "due_date": "2026-12-29",
+            "evidence": "We agreed the catering package is $2,750",
+            "source_text": text, "confidence": 0.95})
+        self.assertTrue(r["ok"], r)
+        facts = s.data["deals"][0]["facts"]
+        by_field = {}
+        for f in facts:
+            by_field.setdefault(f["field"], []).append(f)
+        for field in ("person", "company"):
+            self.assertIn(by_field[field][0]["value"],
+                          by_field[field][0]["evidence"])
+        self.assertNotIn("evidence", by_field["deal_title"][0])
+        self.assertEqual([f["value"] for f in by_field["stage"]],
+                         ["proposal"])
+        timeline = s.timeline("Sari")
+        self.assertEqual(timeline["entries"][0]["evidence"],
+                         "We agreed the catering package is $2,750")
+
+    def test_email_fact_carries_clause_that_states_it(self):
+        s = EngineStore()
+        text = ("Maya Chen here, maya@northwindbakery.example is "
+                "best. Budget is $9,000.")
+        r = s.apply_event(ev(amount=9000, stage="proposal",
+                             email="maya@northwindbakery.example",
+                             evidence="Budget is $9,000",
+                             source_text=text))
+        self.assertTrue(r["ok"], r)
+        email_facts = [f for f in s.data["deals"][0]["facts"]
+                       if f["field"] == "email"]
+        self.assertTrue(email_facts)
+        self.assertIn("maya@northwindbakery.example",
+                      email_facts[0]["evidence"])
 
 
 class TestReadmeClaims(unittest.TestCase):

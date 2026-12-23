@@ -126,11 +126,14 @@ Optional, include only when stated:
   or stage. Never paraphrase. The engine checks the quote is really
   in `source_text` and that a claimed amount is stated inside the
   quote; an invented quote or amount stores nothing. Omitting both
-  fields is not a bypass: an amount, won stage, paid status, or named
+  fields is not a bypass: an amount, won or lost stage, paid status, or named
   champion/economic buyer without evidence and source_text stores
   nothing. Only the owner's own words applied with `--owner-channel`
   bypass the gate. A conditional amount's quote must keep the hedge
-  words, or the event is refused. The quote rides
+  words, or the event is refused. A lost stage whose message says
+  the deal is still open (not decided, still evaluating, do not
+  close, pilot only with main rollout open) is refused; re-apply
+  without stage lost, keeping the follow-up. The quote rides
   on the stored facts and shows on the timeline in their words.
 - `source_text` (string, required at intake): the full forwarded
   message exactly as received. Transient proof for the evidence gate;

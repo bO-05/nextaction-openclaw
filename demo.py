@@ -25,6 +25,7 @@ from nextaction import Store  # noqa: E402
 
 DEFAULT_STORE = "nextaction-demo-store.json"
 MARKER = "nextaction_demo"
+BUILT_ON = "nextaction_demo_built_on"
 
 
 def _day(today, offset):
@@ -84,6 +85,17 @@ def is_demo_store(path):
     return isinstance(data, dict) and data.get(MARKER) is True
 
 
+def demo_built_on(path):
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict) and data.get(MARKER) is True:
+        return data.get(BUILT_ON)
+    return None
+
+
 def build(path, today):
     if os.path.exists(path) and not is_demo_store(path):
         raise ValueError(
@@ -95,12 +107,18 @@ def build(path, today):
     # Marker first, so undo snapshots carry it and reset still
     # recognises the sample after the owner undoes a change.
     store.data[MARKER] = True
+    store.data[BUILT_ON] = today.isoformat()
     for event, days_ago in sample_events(today):
         # Sample events go through the same evidence gate as real
         # intake: the quote must state the amount (and signed /
         # role names), or the engine rightly refuses to store it.
         event = dict(event)
         bits = [f"budget is ${event['amount']:,}"]
+        for _f in ("due_date", "close_date", "invoice_due_date"):
+            if event.get(_f):
+                bits.append(f"by {int(event[_f][8:10])} "
+                            + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[int(event[_f][5:7])-1]
+                            + f" {event[_f][:4]}")
         if event.get("stage") == "won":
             bits.append("contract signed")
         for role in ("champion", "economic_buyer"):
@@ -118,6 +136,7 @@ def build(path, today):
                 f"sample event {event['source_msg_id']} refused: "
                 f"{result.get('error')}")
     store.data[MARKER] = True
+    store.data[BUILT_ON] = today.isoformat()
     # Sample target, set as sample construction (not an owner
     # action, so no undo snapshot): the digest then shows pipeline
     # coverage and the gap, the way a real owner's would.
@@ -175,7 +194,19 @@ def main(argv=None):
             print("No sample store to remove. Nothing was changed.")
         return 0
 
-    if exists and not args.reset:
+    # The sample story is dated relative to its build day. Shown a
+    # day later, every date has slid: overdue money grows, due-today
+    # vanishes, and the digest no longer matches the README lines
+    # quoted verbatim from it. Same-day reruns keep the owner's
+    # try-next changes; a stale sample rebuilds itself for today.
+    stale = exists and not args.reset \
+        and demo_built_on(args.store) != today.isoformat()
+    if stale:
+        store = build(args.store, today)
+        print("Sample pipeline was built for an earlier day, so "
+              "its dates had slid. Rebuilt fresh for today: "
+              "invented people, invented amounts, nothing sends.")
+    elif exists and not args.reset:
         store = Store(args.store)
         if os.path.abspath(os.getcwd()) == HERE:
             hint = "python3 demo.py --reset"

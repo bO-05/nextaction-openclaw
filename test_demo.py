@@ -54,7 +54,7 @@ class DemoTest(unittest.TestCase):
                        "simulated sample", "python3 demo.py",
                        "nothing sends", "Telegram intake",
                        "WhatsApp intake remains unproven",
-                       "358 of 358"):
+                       "382 of 382"):
             self.assertIn(needle, first_screen)
         code, out = run(["--store", self.store,
                          "--today", "2026-12-23"])
@@ -63,6 +63,27 @@ class DemoTest(unittest.TestCase):
             if line.startswith(("Start here:", "Overdue on you:",
                                 "Open: $", "Weighted pipeline:")):
                 self.assertIn(line, out)
+
+    def test_readme_wizard_count_matches_suite(self):
+        # Bark 2026-12-23: README still claimed "wizard tests 4 of
+        # 4" after the suite grew to 18, so the boundary-proof
+        # number a judge verifies had rotted. Count the real suite
+        # and require the README claim to match it exactly.
+        import re
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "test_wizard.py")) as f:
+            count = len(re.findall(r"^\s+def test_", f.read(),
+                                   re.M))
+        self.assertGreater(count, 0)
+        readme = None
+        for cand in (os.path.join(here, "README.md"),
+                     os.path.join(here, "repo", "README.md")):
+            if os.path.exists(cand):
+                with open(cand) as f:
+                    readme = f.read()
+                break
+        self.assertIsNotNone(readme)
+        self.assertIn(f"wizard tests {count} of {count}", readme)
 
     def test_rerun_keeps_state_reset_rebuilds(self):
         run(["--store", self.store, "--today", "2026-12-21"])
@@ -73,6 +94,19 @@ class DemoTest(unittest.TestCase):
                          "--today", "2026-12-22"])
         self.assertEqual(code, 0)
         self.assertIn("Sample pipeline built", out)
+
+    def test_next_day_rerun_rebuilds_stale_sample(self):
+        # Bark 2026-12-23: demo built one day, rerun the next,
+        # showed Overdue $11,800 against the README verbatim
+        # $4,500 because sample dates slid. Same-day state is
+        # kept (test above); a stale sample rebuilds for today.
+        run(["--store", self.store, "--today", "2026-12-22"])
+        code, out = run(["--store", self.store,
+                         "--today", "2026-12-23"])
+        self.assertEqual(code, 0)
+        self.assertIn("Rebuilt fresh for today", out)
+        self.assertIn("Overdue on you: $4,500.", out)
+        self.assertNotIn("$11,800", out)
 
     def test_refuses_real_store_and_remove_is_safe(self):
         real = os.path.join(self.dir, "nextaction-store.json")

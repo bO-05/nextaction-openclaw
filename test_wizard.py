@@ -30,24 +30,62 @@ if args[:2] == ["skills", "check"]:
                       "eligible": ["nextaction"],
                       "modelVisible": ["nextaction"]}))
     raise SystemExit(0)
+GOOD_JOB = {"id": "job-1", "name": "nextaction-morning-digest",
+            "enabled": True,
+            "schedule": {"kind": "cron", "expr": "0 8 * * *",
+                         "tz": "Asia/Jakarta"},
+            "sessionTarget": "isolated",
+            "payload": {"kind": "agentTurn", "message":
+                "Use the nextaction skill. Run the NextAction "
+                "morning digest for today with "
+                "NEXTACTION_TZ=Asia/Jakarta set for the engine "
+                "command, digest --format relay, and reply with "
+                "the relay field exactly, nothing before or "
+                "after it."},
+            "delivery": {"mode": "announce",
+                         "channel": "telegram", "to": "owner"}}
+if args[:2] == ["cron", "edit"]:
+    open(os.path.join(os.environ["FAKE_WORKSPACE"],
+                      "cron-repaired"), "w").write("yes")
+    print(json.dumps({"ok": True})); raise SystemExit(0)
+if args[:2] == ["cron", "add"]:
+    print(json.dumps({"ok": True})); raise SystemExit(0)
 if args[:2] == ["cron", "list"]:
     if mode == "disabled":
-        print(json.dumps({"jobs": [{"name":
-              "nextaction-morning-digest", "enabled": False}]}))
+        job = dict(GOOD_JOB, enabled=False)
+        print(json.dumps({"jobs": [job]}))
         raise SystemExit(0)
-    if mode in ("ready", "deadstates", "mixedlive", "negated"):
-        print(json.dumps({"jobs": [{"name":
-              "nextaction-morning-digest"}]}))
+    if mode == "stalecron":
+        repaired = os.path.exists(os.path.join(
+            os.environ["FAKE_WORKSPACE"], "cron-repaired"))
+        job = GOOD_JOB if repaired else dict(
+            GOOD_JOB,
+            payload={"kind": "agentTurn",
+                     "message": "present it"},
+            delivery={"mode": "none"})
+        print(json.dumps({"jobs": [job]}))
+        raise SystemExit(0)
+    if mode in ("ready", "deadstates", "mixedlive", "negated",
+                "configuredonly"):
+        print(json.dumps({"jobs": [GOOD_JOB]}))
         raise SystemExit(0)
     print("gateway cron.list requires credentials before opening "
           "a websocket\nFix: configure gateway.auth token/password")
     raise SystemExit(1)
 if args[:2] == ["models", "status"]:
     print(json.dumps({"defaultModel":
-                      "fake/model" if mode in ("ready", "disabled", "deadstates", "mixedlive", "negated") else None}))
+                      "fake/model" if mode in ("ready", "disabled", "deadstates", "mixedlive", "negated", "configuredonly", "stalecron", "channelconfigured") else None}))
+    raise SystemExit(0)
+if args[:2] == ["channels", "status"]:
+    print("- Telegram default: enabled, configured, stopped"
+          if mode == "configuredonly" else
+          "- Telegram default: enabled, configured, running, "
+          "connected, mode:polling")
     raise SystemExit(0)
 if args[:2] == ["channels", "list"]:
-    print("- telegram (configured)" if mode == "ready" else
+    print("- Telegram default: installed, configured, enabled"
+          if mode in ("ready", "configuredonly", "stalecron",
+                      "channelconfigured") else
           "- telegram (disabled)\n- whatsapp (not paired)"
           if mode == "disabled" else
           "- whatsapp (awaiting pairing)\n- telegram (stopped)"
@@ -65,7 +103,7 @@ print("unknown", args); raise SystemExit(2)
 '''
 
 
-def run_wizard(mode, extra=(), use_store=True):
+def run_wizard(mode, extra=(), use_store=True, stale_skill=False):
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         fake = td / "openclaw"
@@ -79,6 +117,15 @@ def run_wizard(mode, extra=(), use_store=True):
             f"sys.argv[0] = {str(ROOT / 'skill/nextaction/scripts/nextaction.py')!r}\n"
             f"runpy.run_path({str(ROOT / 'skill/nextaction/scripts/nextaction.py')!r}, run_name='__main__')\n")
         workspace = td / "workspace"; workspace.mkdir()
+        shutil.copytree(
+            ROOT / "skill" / "nextaction",
+            workspace / "skills" / "nextaction",
+            ignore=shutil.ignore_patterns("__pycache__"))
+        if stale_skill:
+            old = workspace / "skills" / "nextaction"
+            (old / "SKILL.md").write_text("old skill\n")
+            (old / "scripts" / "nextaction.py").write_text(
+                "old engine\n")
         (workspace / "AGENTS.md").write_text("# Owner rules\nBe kind.\n")
         env = dict(os.environ, FAKE_MODE=mode, FAKE_SKILLS=str(skills),
                    FAKE_WORKSPACE=str(workspace))
@@ -112,10 +159,84 @@ class WizardTests(unittest.TestCase):
         self.assertIn("cron add", steps)
 
     def test_ready_when_gateway_model_channel_cron_present(self):
-        rc, data, err = run_wizard("ready", ["--strict"])
+        rc, data, err = run_wizard(
+            "ready", ["--strict", "--timezone", "Asia/Jakarta"])
         self.assertEqual(rc, 0, err)
         self.assertTrue(data["live_ready"])
         self.assertEqual(data["owner_steps"], [])
+
+    def test_stale_workspace_skill_updated_then_restart_required(self):
+        # Telegram QA bark 2026-12-23: skills install returned ok
+        # while every workspace skill file stayed yesterday's
+        # copy, and the self-test ran that stale engine. The
+        # wizard now syncs the workspace copy itself; under a
+        # running Gateway it still refuses live-ready until the
+        # restart that loads the updated skill.
+        rc, data, err = run_wizard("ready", ["--strict"],
+                                   stale_skill=True)
+        self.assertEqual(rc, 2, err)
+        self.assertFalse(data["live_ready"])
+        names = {c["name"]: c for c in data["checks"]}
+        self.assertFalse(names["Skill copy current"]["ok"])
+        self.assertIn("workspace skill updated",
+                      names["Skill copy current"]["detail"])
+        self.assertIn("gateway restart",
+                      " ".join(data["owner_steps"]))
+
+    def test_skip_install_stale_skill_not_live_ready(self):
+        rc, data, err = run_wizard(
+            "ready", ["--strict", "--skip-install"],
+            stale_skill=True)
+        self.assertEqual(rc, 2, err)
+        self.assertFalse(data["live_ready"])
+        names = {c["name"]: c for c in data["checks"]}
+        self.assertFalse(names["Skill copy current"]["ok"])
+        self.assertIn("stale", names["Skill copy current"]["detail"])
+
+    def test_configured_channel_gateway_down_not_live(self):
+        # Telegram QA bark 2026-12-23: channels list said
+        # configured/enabled while Gateway and polling were
+        # down, and the check read connected.
+        rc, data, err = run_wizard(
+            "channelconfigured", ["--timezone", "Asia/Jakarta"])
+        names = {c["name"]: c for c in data["checks"]}
+        self.assertFalse(data["live_ready"])
+        self.assertFalse(names["Gateway reachable"]["ok"])
+        self.assertFalse(names["Chat channel connected"]["ok"])
+        self.assertIn("Gateway is not answering",
+                      names["Chat channel connected"]["detail"])
+
+    def test_configured_only_channel_status_stopped_not_live(self):
+        rc, data, err = run_wizard(
+            "configuredonly",
+            ["--strict", "--timezone", "Asia/Jakarta"])
+        self.assertEqual(rc, 2, err)
+        names = {c["name"]: c for c in data["checks"]}
+        self.assertTrue(names["Gateway reachable"]["ok"])
+        self.assertFalse(names["Chat channel connected"]["ok"])
+        self.assertIn("runtime status is not connected",
+                      names["Chat channel connected"]["detail"])
+
+    def test_stale_cron_prompt_and_delivery_repaired(self):
+        # Name-only cron validation passed a stale prompt with
+        # delivery none. Without --add-cron it must fail plain;
+        # with it, wizard edits in place and re-lists to verify.
+        rc, data, err = run_wizard(
+            "stalecron", ["--strict", "--timezone", "Asia/Jakarta"])
+        self.assertEqual(rc, 2, err)
+        names = {c["name"]: c for c in data["checks"]}
+        self.assertFalse(names["Morning digest cron"]["ok"])
+        self.assertIn("digest prompt is stale",
+                      names["Morning digest cron"]["detail"])
+        rc, data, err = run_wizard(
+            "stalecron",
+            ["--strict", "--timezone", "Asia/Jakarta",
+             "--add-cron"])
+        self.assertEqual(rc, 0, err + json.dumps(data))
+        self.assertTrue(data["live_ready"])
+        names = {c["name"]: c for c in data["checks"]}
+        self.assertIn("repaired",
+                      names["Morning digest cron"]["detail"])
 
     def test_disabled_channel_and_cron_not_live_ready(self):
         # Bark 2026-12-22: disabled channel + disabled cron both
@@ -129,7 +250,7 @@ class WizardTests(unittest.TestCase):
         self.assertFalse(names["Morning digest cron"])
         steps = " ".join(data["owner_steps"])
         self.assertIn("not live yet", steps)
-        self.assertIn("exists but is disabled", steps)
+        self.assertIn("needs repair (disabled", steps)
 
     def test_dead_or_unknown_channel_states_not_live_ready(self):
         # Bark 2026-12-23: awaiting-pairing, stopped,
@@ -146,7 +267,8 @@ class WizardTests(unittest.TestCase):
                       " ".join(data["owner_steps"]))
 
     def test_one_live_channel_beside_dead_one_is_ready(self):
-        rc, data, err = run_wizard("mixedlive", ["--strict"])
+        rc, data, err = run_wizard(
+            "mixedlive", ["--strict", "--timezone", "Asia/Jakarta"])
         self.assertEqual(rc, 0, err)
         self.assertTrue(data["live_ready"])
 
@@ -181,7 +303,9 @@ class WizardTests(unittest.TestCase):
         # The chat agent reads the workspace-root store; a wizard
         # run from elsewhere must verify that store, not a second
         # one in the current folder.
-        rc, data, err = run_wizard("ready", use_store=False)
+        rc, data, err = run_wizard(
+            "ready", ["--timezone", "Asia/Jakarta"],
+            use_store=False)
         self.assertTrue(
             data["store"].endswith("/workspace/nextaction-store.json"),
             data["store"])
@@ -266,6 +390,30 @@ class WizardTests(unittest.TestCase):
         self.assertIn("--timeout must be at least 1", p.stderr)
 
 
+class SkillSyncTests(unittest.TestCase):
+    def test_sync_updates_stale_copy_and_is_idempotent(self):
+        sys.path.insert(0, str(ROOT))
+        import wizard
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td) / "skills" / "nextaction"
+            (dest / "scripts").mkdir(parents=True)
+            (dest / "SKILL.md").write_text("old\n")
+            (dest / ".openclaw").mkdir()
+            (dest / ".openclaw" / "source-origin.json").write_text(
+                "{}\n")
+            self.assertTrue(wizard.installed_skill_stale(td))
+            ok, detail, changed = wizard.sync_installed_skill(td)
+            self.assertTrue(ok, detail)
+            self.assertIn("SKILL.md", changed)
+            self.assertEqual(wizard.installed_skill_stale(td), [])
+            self.assertEqual(
+                (dest / ".openclaw" / "source-origin.json").read_text(),
+                "{}\n")
+            ok, detail, changed = wizard.sync_installed_skill(td)
+            self.assertTrue(ok, detail)
+            self.assertEqual(changed, [])
+
+
 class RoutingLineTests(unittest.TestCase):
     def test_idempotent_with_backup_and_owner_text_kept(self):
         sys.path.insert(0, str(ROOT))
@@ -337,6 +485,49 @@ class RoutingLineTests(unittest.TestCase):
                          wizard.CRON_MESSAGE)
         self.assertNotIn("NEXTACTION_TZ",
                          wizard.routing_block("Not/AZone"))
+
+    def test_healthy_rerun_skips_reinstall(self):
+        # Wizard-latency bark 2026-12-23: healthy rerun made 6
+        # sequential OpenClaw calls (87.98s live), starting with
+        # reinstalling an already-current skill in silence, and
+        # the wizard tells the owner to rerun after every owner
+        # step. Probe first; reinstall only when unregistered.
+        sys.path.insert(0, str(ROOT))
+        import argparse, wizard
+        args = argparse.Namespace(
+            profile=None, openclaw="openclaw", store=None,
+            timezone="Asia/Jakarta", skip_install=False,
+            add_cron=False, timeout=180, json=True, strict=False)
+        for eligible, want_installs in ((True, 0), (False, 1)):
+            w = wizard.Wizard(args)
+            calls = []
+            def fake_oc(*argv, eligible=eligible, calls=calls):
+                calls.append(argv)
+                if argv[:2] == ("skills", "check"):
+                    return 0, json.dumps({
+                        "managedSkillsDir": "/tmp/m",
+                        "workspaceDir": "/tmp/w",
+                        "eligible": ["nextaction"] if eligible
+                        else [],
+                        "modelVisible": ["nextaction"]
+                        if eligible else []})
+                return 0, "installed"
+            w.oc = fake_oc
+            w.openclaw = "openclaw"
+            self.assertTrue(w.step_install_skill())
+            w.step_skill_ready()
+            installs = [c for c in calls
+                        if c[:2] == ("skills", "install")]
+            checks = [c for c in calls
+                      if c[:2] == ("skills", "check")]
+            self.assertEqual(len(installs), want_installs, calls)
+            # Healthy: one probe serves both steps. Unregistered:
+            # probe, install, fresh re-probe.
+            self.assertEqual(len(checks),
+                             1 if eligible else 2, calls)
+            if eligible:
+                self.assertIn("reinstall skipped",
+                              w.checks[0]["detail"])
 
 if __name__ == "__main__":
     unittest.main()

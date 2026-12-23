@@ -160,8 +160,9 @@ Never hand-crafted JSON, one call each, relay the result line:
 - done/sent/finished, no new promise = `done --deal-id <id>`, invent no
   date; `--next-action/--due-date` only if stated.
 - promise pushed = `reschedule`; amount typo =
-  `correct --deal-id <id> --amount <digits>` (won/lost deal: add `--confirm <id>`, closed money needs the owner repeating the id; a total below money already part-paid is refused as a refund owed, exactly the paid amount settles and clears the chase); wrong name =
-  `rename --person-id <id> --name <name>`; two contacts are one person =
+  `correct --deal-id <id> --amount <digits>` (won/lost deal: add `--confirm <id>`, closed money needs the owner repeating the id; a total below money already part-paid is refused as a refund owed, exactly the paid amount settles and clears the chase); wrong name/company/email =
+  `rename --person-id <id> --name <name>` (or `--company <company>` /
+  `--email <email>`; owner-stated, never queue it as a suspect forward); two contacts are one person =
   `merge --from <duplicate-id> --into <kept-id>`, owner words only.
 - owner states a sales number = `target --amount <digits> --by <date>`
   (bare `target` reports, `--clear` removes).
