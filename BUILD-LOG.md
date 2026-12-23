@@ -2923,3 +2923,22 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   copies identical, README count updated. Spend $0/$0.05.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 09:44 WIB chat-readable defaults at pro scale (big lane Q10/Q2 reliability)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+, decisive
+  pro-scale reliability/latency journey on a 5,000-deal book.
+  Reads 0.43-0.71s, import 2.29s, store 9.4MB: latency holds.
+- Bark: README promises digest/queue/search default to chat-readable
+  text, but bare queue defaulted to JSON, 2,634,087 bytes at 5,000
+  deals straight into the agent context, and bare search defaulted
+  to JSON too. Queue/search also lacked the relay format digest,
+  review, draft, and timeline already have.
+- Fix at the root: queue and search default to md, both gain
+  --format relay wrapping the exact markdown, explicit --format json
+  unchanged and complete.
+- Re-dogfooded exact 5,000-deal store: bare queue 720 bytes (was
+  2.63MB), relay 893 bytes, bare search 122 bytes. Tests 388/388
+  root and repo, engine 341, six copies identical, README count
+  updated. Spend $0/$0.05. Q10/Q2 strengthened, grades unchanged;
+  lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

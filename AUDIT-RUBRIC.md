@@ -858,3 +858,9 @@ question queues, both answers land correctly, and later updates
 for the separated person store without re-queueing. Shared-token
 name variants on one email still merge. Tests 387/387 root+repo,
 engine 340, spend $0.
+2026-12-23 09:44 WIB: Q10/Q2 PARTIAL strengthened, grades unchanged
+PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. At 5,000 deals bare queue
+flooded 2,634,087 bytes JSON despite the README chat-readable-default
+claim; queue/search now default md with relay parity, bare queue 720
+bytes, explicit JSON unchanged. Tests 388/388 root+repo, engine 341,
+spend $0.

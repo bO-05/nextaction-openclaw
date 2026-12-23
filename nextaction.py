@@ -8856,7 +8856,11 @@ def main(argv=None):
                                "closing/reopening correction count")
     q = sub.add_parser("queue", help="ranked follow-ups")
     q.add_argument("--today", default=owner_today().isoformat())
-    q.add_argument("--format", choices=["json", "md"], default="json")
+    q.add_argument("--format", choices=["json", "md", "relay"],
+                   default="md",
+                   help="md (default) is the chat-readable queue; "
+                        "relay wraps it for verbatim copy; json is "
+                        "the full structured queue")
     dg = sub.add_parser("digest", help="one-screen morning digest")
     dg.add_argument("--today", default=owner_today().isoformat())
     dg.add_argument("--stale-days", type=int, default=14)
@@ -8867,7 +8871,10 @@ def main(argv=None):
     se = sub.add_parser("search", help="find a person or deal by partial name")
     se.add_argument("query", nargs="+")
     se.add_argument("--today", default=owner_today().isoformat())
-    se.add_argument("--format", choices=["json", "md"], default="json")
+    se.add_argument("--format", choices=["json", "md", "relay"],
+                    default="md",
+                    help="md (default) is chat-readable; relay wraps "
+                         "it for verbatim copy; json is structured")
     un = sub.add_parser("undo", help="undo the last apply, import, or delete")
     un.add_argument("--preview", action="store_true",
                     help="show what undo would reverse, including any "
@@ -9063,6 +9070,10 @@ def main(argv=None):
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         if a.cmd == "queue":
+            if a.format == "relay":
+                print(_json_dumps({"ok": True, "relay":
+                    store.queue_markdown(a.today)}))
+                return 0
             if a.format == "md":
                 sys.stdout.write(store.queue_markdown(a.today))
                 return 0
@@ -9082,7 +9093,10 @@ def main(argv=None):
             else:
                 print(_json_dumps(store.digest(a.today, a.stale_days), indent=1))
         elif a.cmd == "search":
-            if a.format == "md":
+            if a.format == "relay":
+                print(_json_dumps({"ok": True, "relay":
+                    store.search_markdown(" ".join(a.query), a.today)}))
+            elif a.format == "md":
                 sys.stdout.write(store.search_markdown(" ".join(a.query), a.today))
             else:
                 print(_json_dumps(store.search(" ".join(a.query), a.today), indent=1))

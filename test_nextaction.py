@@ -6925,6 +6925,48 @@ class TestPaidChaseClears20261223(unittest.TestCase):
             self.assertEqual(s2.data["questions"], [])
 
 
+class TestChatReadableDefaults(unittest.TestCase):
+    def test_bare_queue_and_search_are_chat_text_not_json_flood(self):
+        # README promises digest/queue/search default to chat-readable
+        # text. Bare queue defaulted to JSON: 2,634,087 bytes at 5,000
+        # deals into the agent context. Queue/search also lacked the
+        # relay format every other owner surface has.
+        import subprocess, sys, tempfile
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "store.json")
+            s = Store(path)
+            s.apply_event(ev(source_msg_id="cd1", person="Maya Chen",
+                             amount=4500), today="2026-12-23")
+            s.save()
+            base = [sys.executable, os.path.join(HERE, "nextaction.py"),
+                    "--store", path]
+            q = subprocess.run(base + ["queue", "--today", "2026-12-23"],
+                               capture_output=True, text=True)
+            self.assertEqual(q.returncode, 0, q.stderr)
+            self.assertTrue(q.stdout.startswith("# Follow-up queue"), q.stdout[:200])
+            qr = subprocess.run(base + ["queue", "--today", "2026-12-23",
+                                        "--format", "relay"],
+                                capture_output=True, text=True)
+            self.assertEqual(json.loads(qr.stdout)["relay"], q.stdout)
+            qj = subprocess.run(base + ["queue", "--today", "2026-12-23",
+                                        "--format", "json"],
+                                capture_output=True, text=True)
+            self.assertIn("queue", json.loads(qj.stdout))
+            f = subprocess.run(base + ["search", "Maya", "--today",
+                                       "2026-12-23"],
+                               capture_output=True, text=True)
+            self.assertIn("Maya Chen", f.stdout)
+            self.assertFalse(f.stdout.lstrip().startswith("["), f.stdout[:200])
+            fr = subprocess.run(base + ["search", "Maya", "--today",
+                                        "2026-12-23", "--format", "relay"],
+                                capture_output=True, text=True)
+            self.assertEqual(json.loads(fr.stdout)["relay"], f.stdout)
+            fj = subprocess.run(base + ["search", "Maya", "--today",
+                                        "2026-12-23", "--format", "json"],
+                                capture_output=True, text=True)
+            self.assertIsInstance(json.loads(fj.stdout), list)
+
+
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):
         # The README test count went stale twice (305 claimed, 328
