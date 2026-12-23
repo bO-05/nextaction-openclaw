@@ -1669,23 +1669,43 @@ class Store:
         return idx
 
     def find_person(self, name=None, email=None, company=None):
-        """Return (person, ambiguous). Exact email wins unless it points at
-        a differently-named person at a different company (shared inbox).
-        Exact name/alias wins unless the company conflicts. A bare first
+        """Return (person, ambiguous). Exact email wins unless the name
+        shares neither first nor surname token with the stored name or
+        aliases (a shared inbox, info@ or sales@, joining two people),
+        or it points at a differently-named person at a different
+        company. Shared-token variants still merge: a married name, a
+        nickname with the same surname, a fuller surname. Exact
+        name/alias wins unless the company conflicts. A bare first
         name matching several people, or matching only people at other
         companies, is ambiguous, never guessed."""
         idx = self._index_people()
         if email:
             hits = idx["by_email"].get(email.strip().lower(), [])
             if len(hits) > 1:
+                # A shared inbox the owner already separated: the exact
+                # name picks its person, so later updates store instead
+                # of queueing the same question forever. No exact name
+                # among the hits stays ambiguous, never guessed.
+                exact = [p for p in hits if name and norm(name) in
+                         ({norm(p["name"])}
+                          | {norm(a) for a in p["aliases"]})]
+                if len(exact) == 1:
+                    return exact[0], False
                 return None, True
             if hits:
                 p = hits[0]
                 names = {norm(p["name"])} | {norm(a) for a in p["aliases"]}
-                if name and norm(name) not in names and company \
-                        and p.get("company") \
-                        and norm(p["company"]) != norm(company):
-                    return None, True  # shared inbox joining two people
+                if name and norm(name) not in names \
+                        and "@" not in name:
+                    toks = norm(name).split()
+                    known_first = {n.split()[0] for n in names if n}
+                    known_last = {n.split()[-1] for n in names if n}
+                    if toks and toks[0] not in known_first \
+                            and toks[-1] not in known_last:
+                        return None, True  # shared inbox, two people
+                    if company and p.get("company") \
+                            and norm(p["company"]) != norm(company):
+                        return None, True  # shared inbox joining two people
                 return p, False
         if name and norm(name):
             n = norm(name)

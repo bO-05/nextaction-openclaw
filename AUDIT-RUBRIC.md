@@ -850,3 +850,11 @@ channel check no longer calls awaiting-pairing, stopped, offline,
 not-configured, invalid-token, or unknown states live; only a
 positive state word counts, dead markers override. Tests 386/386
 root+repo, engine 339, spend $0.
+2026-12-23 09:28 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Adversarial
+unseen identity: two different names on one shared inbox with no
+company no longer silently merge into the first person; one
+question queues, both answers land correctly, and later updates
+for the separated person store without re-queueing. Shared-token
+name variants on one email still merge. Tests 387/387 root+repo,
+engine 340, spend $0.

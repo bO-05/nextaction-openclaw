@@ -6874,6 +6874,57 @@ class TestPaidChaseClears20261223(unittest.TestCase):
         self.assertEqual(s2.queue("2026-12-23")[0]["person"],
                          "Budi Santoso")
 
+    def test_shared_inbox_two_names_queues_not_silent_merge(self):
+        # Adversarial unseen 2026-12-23: Maya Chen, then Jonah Park on
+        # the same shared inbox info@ with no company on either event.
+        # Jonah silently merged into Maya (alias added, his deal under
+        # her, no question): the wrong merge the README refuses. The
+        # existing guard only fired when companies differed.
+        s = Store()
+        s.apply_event(ev(source_msg_id="si1",
+                         email="info@northwind.example", amount=4500,
+                         stage="proposal"), today="2026-12-23")
+        r = s.apply_event(ev(source_msg_id="si2", person="Jonah Park",
+                             email="info@northwind.example",
+                             deal_title="Branding", amount=3000,
+                             stage="proposal"), today="2026-12-23")
+        self.assertFalse(r["ok"])
+        self.assertIn("different Jonah Park", r["queued_question"])
+        self.assertEqual(len(s.data["people"]), 1)
+        self.assertEqual(len(s.data["deals"]), 1)
+        # Owner separates them; a later Jonah update on the same
+        # shared inbox stores on Jonah instead of queueing forever.
+        self.assertTrue(s.answer(new_person=True,
+                                 today="2026-12-23")["ok"])
+        self.assertEqual([p["name"] for p in s.data["people"]],
+                         ["Maya Chen", "Jonah Park"])
+        r = s.apply_event(ev(source_msg_id="si3", person="Jonah Park",
+                             email="info@northwind.example",
+                             deal_title="Branding", amount=3500,
+                             stage="negotiation",
+                             next_action="Send contract",
+                             due_date="2026-12-27"), today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.data["questions"], [])
+        branding = [d for d in s.data["deals"]
+                    if d["title"] == "Branding"][0]
+        self.assertEqual(branding["amount"], 3500)
+        # Shared-token variants on one email still merge without a
+        # question: married name, nickname with same surname.
+        for first, second in (("Maya Chen", "Maya Okafor"),
+                              ("Jonah Park", "Jon Park")):
+            s2 = Store()
+            s2.apply_event(ev(source_msg_id="sv1", person=first,
+                              email="x@northwind.example", amount=4500),
+                           today="2026-12-23")
+            r = s2.apply_event(ev(source_msg_id="sv2", person=second,
+                                  email="x@northwind.example",
+                                  amount=4500), today="2026-12-23")
+            self.assertTrue(r["ok"], (first, second, r))
+            self.assertEqual(len(s2.data["people"]), 1)
+            self.assertEqual(s2.data["questions"], [])
+
+
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):
         # The README test count went stale twice (305 claimed, 328

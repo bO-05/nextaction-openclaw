@@ -2898,3 +2898,28 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Spend $0/$0.05. Q2/Q13 strengthened, grades unchanged; lowest
   Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send still
   unproven live.
+
+## 2026-12-23 09:28 WIB shared inbox identity (big lane Q10/Q7 adversarial unseen)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+, decisive
+  adversarial unseen hostile-event journey on a fresh store.
+  Malformed amounts, dates, stages already queue or reject plainly.
+- Bark: Maya Chen then Jonah Park on the same shared inbox
+  info@northwind.example, no company on either event, silently
+  merged Jonah into Maya (alias added, his $3,000 Branding deal
+  under Maya, 1 person, 0 questions), the wrong merge the README
+  promises to refuse. Root: the shared-inbox guard only fired when
+  companies differed. Second bark on the same root: after the owner
+  separated them, every later Jonah update queued forever because
+  the email matched two people before the name was checked.
+- Fix at the root in find_person: exact email with a name sharing
+  neither first nor surname token with the stored name or aliases
+  queues one answerable question; shared-token variants (married
+  name, nickname with same surname, fuller surname) still merge;
+  among several people on one email, an exact name picks its person.
+- Re-dogfooded exact CLI path: question names Maya (p001) vs a
+  different Jonah Park, new-person answer stores Jonah separate,
+  same-person answer merges as alias, later Jonah update stores
+  with no question. Tests 387/387 root and repo, engine 340, six
+  copies identical, README count updated. Spend $0/$0.05.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
