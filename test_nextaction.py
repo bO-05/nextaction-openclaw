@@ -2643,6 +2643,38 @@ class TestBarkFixes20261221(unittest.TestCase):
             restored = Store(b["backup"])
             self.assertEqual(restored.totals()["open_pipeline"], 500)
 
+    def test_backup_counts_describe_the_backup_file(self):
+        # Concurrent-channel bark: backup ran outside the apply
+        # lock and copied non-atomically, so a forward landing
+        # between load and copy made the reported counts lie
+        # about the file (reported 1/1, file held 2/2), and a
+        # reader mid-copy saw truncated JSON. Backup now
+        # snapshots under the lock and publishes atomically.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "store.json")
+            s = Store(path)
+            s.apply_event({"source_msg_id": "m1", "person": "Ana Ruiz",
+                           "amount": 500, "stage": "qualified"})
+            b = s.backup(os.path.join(d, "bak.json"))
+            self.assertTrue(b["ok"])
+            with open(b["backup"]) as f:
+                on_disk = json.load(f)
+            self.assertEqual((b["people"], b["deals"]),
+                             (len(on_disk["people"]),
+                              len(on_disk["deals"])))
+            # A later forward changes the store, never the backup.
+            Store(path).apply_event(
+                {"source_msg_id": "m2", "person": "Ben Cole",
+                 "amount": 700, "stage": "qualified"})
+            with open(b["backup"]) as f:
+                on_disk = json.load(f)
+            self.assertEqual(len(on_disk["deals"]), 1)
+            self.assertEqual(Store(b["backup"]).verify()["deals"], 1)
+            # No half-written temp file is left beside the backup.
+            self.assertEqual(
+                [n for n in os.listdir(d) if n.endswith(".tmp")], [])
+
 
 class TestDailyWeekBarks(unittest.TestCase):
     """Lane C simulated-week barks: won follow-through vanishing,

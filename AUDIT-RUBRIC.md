@@ -893,3 +893,10 @@ persists into routing block and cron message as NEXTACTION_TZ
 (was cron --tz only, engine defaulted to host date on UTC VPS).
 Tests 393/393 root, engine 343, spend $0. Lowest Q2/Q3/Q10/Q13
 PARTIAL, WhatsApp unproven live.
+2026-12-23 10:38 WIB: Q10/Q12 strengthened, grades unchanged,
+unchanged count 3+ rising. Concurrent-channel reliability:
+parallel applies/duplicate/undo held; backup was unlocked and
+non-atomic (reported 1/1, file 2/2 under a racing forward),
+now snapshot under lock, atomic exclusive publish, counts from
+snapshot. Tests 394/394 root, engine 344, spend $0. Lowest
+Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven live.

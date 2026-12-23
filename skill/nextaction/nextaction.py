@@ -2239,31 +2239,58 @@ class Store:
         return result
 
     def backup(self, to=None):
-        """Copy the store file to a timestamped backup after
-        validating it. Refuses to overwrite an existing file."""
-        if not self.path or not os.path.exists(self.path):
+        """Copy the store to a timestamped backup after validating
+        it. Refuses to overwrite an existing file. Runs under the
+        same lock as applies and publishes atomically, so the
+        reported counts always describe the backup file itself,
+        never a store a concurrent forward changed mid-copy, and
+        no reader ever sees a half-written backup."""
+        if not self.path:
             return {"ok": False, "error":
                     f"no store file at {self.path}, so there is "
                     f"nothing to back up; check --store"}
-        self._load()  # validates shape before copying
-        if to is None:
-            stamp = owner_now().strftime("%Y%m%d-%H%M%S")
-            to = f"{self.path}.backup-{stamp}.json"
-        if os.path.exists(to):
-            return {"ok": False, "error":
-                    f"{to} already exists, so nothing was "
-                    f"overwritten; pick another --to path"}
-        parent = os.path.dirname(os.path.abspath(to))
-        os.makedirs(parent, exist_ok=True)
-        shutil.copyfile(self.path, to)
-        try:
-            os.chmod(to, 0o600)
-        except OSError:
-            pass
-        return {"ok": True, "backup": os.path.abspath(to),
-                "store": os.path.abspath(self.path),
-                "people": len(self.data["people"]),
-                "deals": len(self.data["deals"])}
+        def commit():
+            if not os.path.exists(self.path):
+                return {"ok": False, "error":
+                        f"no store file at {self.path}, so there is "
+                        f"nothing to back up; check --store"}
+            self._load()  # validates shape before copying
+            snapshot = _json_loads(_json_dumps(self.data))
+            target = to
+            if target is None:
+                stamp = owner_now().strftime("%Y%m%d-%H%M%S")
+                target = f"{self.path}.backup-{stamp}.json"
+            if os.path.exists(target):
+                return {"ok": False, "error":
+                        f"{target} already exists, so nothing was "
+                        f"overwritten; pick another --to path"}
+            parent = os.path.dirname(os.path.abspath(target))
+            os.makedirs(parent, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=parent, suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w") as f:
+                    json.dump(snapshot, f, indent=1,
+                              ensure_ascii=False, allow_nan=False)
+                    f.flush()
+                    os.fsync(f.fileno())
+                try:
+                    os.chmod(tmp, 0o600)
+                except OSError:
+                    pass
+                try:
+                    os.link(tmp, target)  # exclusive: never overwrites
+                except FileExistsError:
+                    return {"ok": False, "error":
+                            f"{target} already exists, so nothing "
+                            f"was overwritten; pick another --to path"}
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            return {"ok": True, "backup": os.path.abspath(target),
+                    "store": os.path.abspath(self.path),
+                    "people": len(snapshot["people"]),
+                    "deals": len(snapshot["deals"])}
+        return self._locked(commit, reload=False)
 
     def verify(self, today=None):
         if not self.path or not os.path.exists(self.path):

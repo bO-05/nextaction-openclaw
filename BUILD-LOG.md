@@ -3065,3 +3065,26 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   0 of those after; open bark none named. Q2/Q5 strengthened,
   grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and
   in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 10:38 WIB concurrent-channel backup truth (Q10/Q12)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+ rising;
+  decisive reliability lane. Expert persona: solo seller with
+  Telegram and WhatsApp forwards landing while a backup runs, judge
+  checking recovery truth. Would they be impressed? Parallel
+  applies, duplicate forwards, and concurrent undo yes; backup no.
+- Bark 1 (severity medium, trust): 20 parallel applies stored
+  20/20 totals exact, simultaneous duplicate forward stored once,
+  5 concurrent undos clean. But backup was the only store path
+  outside the lock and copyfile is non-atomic: a forward landing
+  between load and copy made reported counts lie (reported 1
+  person/1 deal, backup file held 2/2), and a reader mid-copy
+  could see truncated JSON.
+- Fix at the root: backup snapshots under the same lock as
+  applies and publishes via temp file, fsync, exclusive link
+  (never overwrites); reported counts come from the snapshot.
+- Re-dogfooded exact path: reported 1/1, file 1/1; parallel
+  applies still 20/20. Tests 394/394 root, engine 344, copies
+  identical, README count gated. Spend $0/$0.05. Bark count 1
+  before, 0 of those after; open bark none named. Q10/Q12
+  strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
