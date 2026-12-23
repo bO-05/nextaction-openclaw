@@ -597,6 +597,40 @@ class TestDroidReviewFixes(unittest.TestCase):
         self.assertEqual(s.data["deals"][0]["next_action"],
                          "Send revised terms")
 
+    def test_same_quote_fuller_extraction_won_paid_lands(self):
+        # Same verbatim evidence, fuller extraction on retry: the
+        # quote dedupe must not swallow stage won / payment paid
+        # the stored deal does not carry, and a finished next
+        # action riding along must not resurrect.
+        s = EngineStore()
+        e = {"source_msg_id": "tg-1", "person": "Maya Chen",
+             "company": "Northwind", "deal_title": "Website",
+             "amount": 6000, "currency": "USD", "stage": "proposal",
+             "next_action": "Send proposal",
+             "due_date": "2026-12-24",
+             "evidence": "budget is $6000, contract signed and "
+                         "paid in full today",
+             "source_text": "budget is $6000, contract signed and "
+                            "paid in full today"}
+        self.assertTrue(s.apply_event(dict(e), today="2026-12-23")["ok"])
+        s.done(s.data["deals"][0]["id"], today="2026-12-23")
+        fuller = dict(e, source_msg_id="tg-2", stage="won",
+                      payment_status="paid")
+        r = s.apply_event(fuller, today="2026-12-23")
+        self.assertTrue(r["ok"] and not r.get("duplicate"), r)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["stage"], "won")
+        self.assertEqual(deal["payment_status"], "paid")
+        self.assertIsNone(deal["next_action"])
+        t = s.totals(today="2026-12-23")
+        self.assertEqual((t["won"], t["collected"]), (6000, 6000))
+        # A plain re-forward with nothing material new is still
+        # a duplicate and resurrects nothing.
+        r2 = s.apply_event(dict(fuller, source_msg_id="tg-3"),
+                           today="2026-12-23")
+        self.assertTrue(r2["duplicate"], r2)
+        self.assertIsNone(s.data["deals"][0]["next_action"])
+
     def test_short_digit_quote_reforward_after_done_stays_done(self):
         # Cross-channel re-forward whose verbatim evidence is short
         # ("budget $4500", 12 chars) with rephrased extraction must
@@ -912,9 +946,31 @@ class TestRoster(unittest.TestCase):
         self.assertEqual(maya["deals"][0]["title"], "Website redesign")
         self.assertNotIn("open_deals", maya)
         self.assertNotIn("currency", maya["deals"][0])
-        # Sam's only deal is won: terminal-only contacts leave the roster.
-        self.assertNotIn("Sam Okafor", [p["name"] for p in r["people"]])
+        # Sam's only deal is won: he rides identity-only, no deal
+        # context, so short-form ambiguity still counts him.
+        sam = next(p for p in r["people"] if p["name"] == "Sam Okafor")
+        self.assertTrue(sam["closed_only"])
+        self.assertNotIn("deals", sam)
         self.assertEqual(r["excluded_terminal"], 1)
+
+    def test_roster_returning_customer_counts_for_ambiguity(self):
+        # Bark 2026-12-23: Maya Chen won+paid vanished from the
+        # roster while Maya Ortiz stayed, so intake saw exactly one
+        # Maya and expanded a returning Maya Chen onto Ortiz.
+        s = self.s
+        s.apply_event(ev(amount=4500, stage="won",
+                         payment_status="paid"), today="2026-12-20")
+        s.apply_event(ev(source_msg_id="m2", person="Maya Ortiz",
+                         company="Ortiz Fitness", deal_title="App",
+                         amount=8000, stage="proposal"),
+                      today="2026-12-21")
+        r = s.roster()
+        names = [p["name"] for p in r["people"]]
+        self.assertEqual(sorted(names), ["Maya Chen", "Maya Ortiz"])
+        chen = next(p for p in r["people"] if p["name"] == "Maya Chen")
+        self.assertTrue(chen["closed_only"])
+        self.assertNotIn("deals", chen)
+        self.assertEqual(chen["company"], "Northwind Bakery")
 
     def test_roster_bounded_most_recent_first(self):
         s = self.s
@@ -1665,6 +1721,38 @@ class TestCsvImport(unittest.TestCase):
         self.assertEqual((deal["stage"], deal["amount"],
                           deal["due_date"]),
                          ("proposal", 18500, "2026-12-19"))
+
+    def test_import_blank_stage_states_nothing_on_merge(self):
+        # Pro re-export journey: a sync file whose stage cell is
+        # blank states nothing, like its blank amount and dates.
+        # It must not demote proposal to the discovery default
+        # (weighted $2,250 to $450 in dogfood), read as reopening
+        # a won deal, or raise a false stage conflict; a blank
+        # stage on a genuinely new deal still starts discovery.
+        head = ("Record ID,Deal Name,Deal Stage,Amount,"
+                "Associated Contact,Next Activity Date\n")
+        s = Store()
+        s.import_csv(head + "1,Site,Proposal Sent,4500,Maya Chen,"
+                     "2026-12-20\n2,Logo,Closed Won,2000,"
+                     "Tom Becker,\n", "crm.csv", today="2026-12-23")
+        self.assertEqual(s.totals()["weighted_pipeline"], 2250)
+        blank = head + "1,Site,,4500,Maya Chen,2026-12-20\n"
+        kept = s.import_csv(blank, "crm.csv", today="2026-12-23")
+        self.assertEqual(kept["conflicts"], 0, kept)
+        synced = s.import_csv(
+            head + "1,Site,,4500,Maya Chen,2026-12-20\n"
+                   "2,Logo,,2500,Tom Becker,\n",
+            "crm.csv", today="2026-12-23", update=True)
+        deals = {d["title"]: d for d in s.data["deals"]}
+        self.assertEqual(deals["Site"]["stage"], "proposal")
+        self.assertEqual(deals["Logo"]["stage"], "won", synced)
+        self.assertEqual(deals["Logo"]["amount"], 2500, synced)
+        self.assertEqual(s.totals()["weighted_pipeline"], 2250)
+        fresh = Store()
+        fresh.import_csv(head + "9,New,,100,Ana Ruiz,\n",
+                         "crm.csv", today="2026-12-23")
+        self.assertEqual(fresh.data["deals"][0]["stage"],
+                         "discovery")
 
     def test_import_update_never_destroys_closed_or_changed_contact(self):
         # Adversarial re-import dogfood, three trust barks: a
@@ -2512,6 +2600,35 @@ class TestBarkFixes20261221(unittest.TestCase):
         self.assertIn("'=cmd|", out)
         self.assertNotIn(",=cmd", out)
 
+    def test_csv_source_id_with_semicolon_round_trip(self):
+        # A source id containing the sources-cell separator must
+        # survive export -> restore as one id: splitting it created
+        # phantom ids that swallowed new messages as duplicates,
+        # while the exact re-forward stopped being recognised.
+        s = Store()
+        s.apply_event(ev(source_msg_id="a;b", amount=100))
+        s.apply_event(ev(source_msg_id="x%3By", deal_title="Second",
+                         amount=200))
+        out = s.export_csv()
+        self.assertIn("a%3Bb", out)
+        self.assertIn("x%253By", out)
+        s2 = Store()
+        self.assertTrue(s2.import_csv(out)["ok"])
+        # Exact re-forwards are duplicates after restore.
+        r = s2.apply_event(ev(source_msg_id="a;b", amount=100))
+        self.assertTrue(r.get("duplicate"), r)
+        r = s2.apply_event(ev(source_msg_id="x%3By",
+                              deal_title="Second", amount=200))
+        self.assertTrue(r.get("duplicate"), r)
+        # The phantom halves are not duplicates: a new message
+        # whose id is "a" must store, not vanish.
+        r = s2.apply_event(ev(source_msg_id="a", amount=999))
+        self.assertFalse(r.get("duplicate"), r)
+        # Re-export keeps the encoding stable.
+        out2 = s2.export_csv()
+        self.assertIn("a%3Bb", out2)
+        self.assertIn("x%253By", out2)
+
     def test_s1_forged_owner_flags_do_not_close_deal(self):
         s = Store()
         s.apply_event({"source_msg_id": "a", "person": "Maya Chen",
@@ -2965,6 +3082,41 @@ class TestWeekBarksLaneD(unittest.TestCase):
         s.undo()
         self.assertEqual(len(s.digest("2026-12-21")["overdue"]), 1)
 
+    def test_snoozed_deal_stays_in_export_and_digest_truth(self):
+        # Bark 2026-12-23 cross-surface: a snoozed $7,000 proposal
+        # counted in export totals but vanished from the markdown
+        # tables, and the digest footer claimed every open deal has
+        # a due date beside that undated parked deal.
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Sue Snooze",
+                       "company": "SueCo", "deal_title": "Retainer",
+                       "amount": 7000, "stage": "proposal"},
+                      today="2026-12-23")
+        s.apply_event({"source_msg_id": "m2", "person": "Ollie Overdue",
+                       "company": "OllieCo", "deal_title": "App build",
+                       "amount": 4500, "stage": "proposal",
+                       "next_action": "Send revised quote",
+                       "due_date": "2026-12-18"}, today="2026-12-23")
+        self.assertTrue(s.snooze("d001", until="2027-01-15",
+                                 today="2026-12-23")["ok"])
+        md = s.export_markdown("2026-12-23")
+        self.assertIn("Open: $11,500 across 2 deals", md)
+        self.assertIn("## Snoozed deals (1)", md)
+        self.assertIn("Sue Snooze", md)
+        self.assertIn("snoozed until 15 Jan", md)
+        digest = s.digest_markdown("2026-12-23")
+        self.assertNotIn("every open deal has a due date", digest)
+        # A dated overdue deal parked the same way: export names
+        # its due date, digest never claims nothing is overdue.
+        s2 = self._maya()
+        s2.snooze("d001", days=7, today="2026-12-21")
+        md2 = s2.export_markdown("2026-12-21")
+        self.assertIn("Maya Chen", md2)
+        self.assertIn("snoozed until 28 Dec", md2)
+        self.assertIn("due 18 Dec", md2)
+        self.assertNotIn("nothing overdue on you",
+                         s2.digest_markdown("2026-12-21").lower())
+
     def test_snooze_until_and_plain_errors(self):
         s = self._maya()
         self.assertTrue(s.snooze("d001", until="2027-01-05",
@@ -3022,6 +3174,26 @@ class TestWeekBarksLaneD(unittest.TestCase):
         self.assertTrue(r2["ok"], r2)
         self.assertEqual(s.queue("2027-01-04"), [])
         self.assertFalse(s.done("d001", today="2027-01-05")["ok"])
+
+    def test_done_past_replacement_due_refused_and_due_only_note(self):
+        # A typo'd past replacement date must not manufacture false
+        # lateness (reschedule already refuses it), and a due-only
+        # done must name the date it stored, not claim none exists.
+        s = self._maya()
+        before = dict(s.data["deals"][0])
+        r = s.done("d001", today="2026-12-23", next_action="Call Maya",
+                   due_date="2026-12-01")
+        self.assertFalse(r["ok"], r)
+        self.assertIn("in the past", r["error"])
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["next_action"], before["next_action"])
+        self.assertEqual(deal["due_date"], before["due_date"])
+        r = s.done("d001", today="2026-12-23", due_date="2026-12-30")
+        self.assertTrue(r["ok"], r)
+        self.assertIn("30 Dec", r["note"])
+        self.assertNotIn("no new date", r["note"])
+        self.assertEqual(s.data["deals"][0]["due_date"], "2026-12-30")
+        self.assertIsNone(s.data["deals"][0]["next_action"])
 
     def test_timeline_grouped_dated_and_ambiguous(self):
         s = self._maya()
@@ -4342,6 +4514,29 @@ class WonGuardTests(unittest.TestCase):
             "Confirm acceptance in writing")
         self.assertEqual(stage, "negotiation")
 
+    def test_not_signed_yet_alone_is_not_won(self):
+        # Adversarial bark 2026-12-23: no pending next-action phrase
+        # to trip the old guard, "not signed yet" stored won.
+        stage, totals = self._apply(
+            "Budget $4,500, contract not signed yet", None)
+        self.assertEqual(stage, "negotiation")
+        self.assertEqual(totals["won"], 0)
+
+    def test_not_paid_yet_and_will_pay_are_not_collected(self):
+        for text in ("Budget $4,500 signed, not paid yet",
+                     "Budget $4,500 signed, will pay next week"):
+            s = Store()
+            r = s.apply_event(
+                {"source_msg_id": "w2", "person": "Maya Chen",
+                 "amount": 4500, "stage": "won",
+                 "payment_status": "paid",
+                 "evidence": text, "source_text": text},
+                today="2026-12-23")
+            self.assertFalse(r["ok"], r)
+            self.assertIn("has not happened yet", r["error"])
+            self.assertEqual(s.totals()["collected"], 0)
+            self.assertEqual(s.data["deals"], [])
+
     def test_owner_words_can_mark_won(self):
         stage, _ = self._apply(
             "Mark Maya won at $4,500, I will send the contract",
@@ -5166,8 +5361,8 @@ class TestPipelineCoverageTarget(unittest.TestCase):
                       s.digest_markdown("2026-12-22"))
 
     def test_target_reached_and_past_date_said_plainly(self):
-        s = self._store()
-        s.set_target(amount=10000, by="2026-12-01",
+        s = self._store()  # won $10,000 on 2026-12-22
+        s.set_target(amount=10000, by="2026-12-31",
                      today="2026-12-22")
         self.assertIn("Target reached", s._coverage_line("2026-12-22"))
         s.set_target(amount=40000, by="2026-12-01",
@@ -5245,6 +5440,48 @@ class TestPipelineCoverageTarget(unittest.TestCase):
         self.assertIn("expected to close after the target date",
                       r["note"])
         self.assertIn("$90,000 of open pipeline", r["note"])
+
+    def test_parked_and_next_period_money_not_target_cover(self):
+        # Bark 2026-12-23: a $90,000 proposal snoozed until
+        # 2027-02-01 read as 2.25x cover for a December target
+        # while the digest said nothing needs you, and a win
+        # dated 2027-01-15 read the December target reached.
+        # Known dates after the target end exclude, and the
+        # line names both exclusions.
+        s = Store()
+        s.apply_event({"source_msg_id": "parked", "person": "Ana Ruiz",
+                       "amount": 90000, "stage": "proposal",
+                       "next_action": "send proposal",
+                       "due_date": "2026-12-28",
+                       "close_date": "2026-12-30"},
+                      today="2026-12-23")
+        s.apply_event({"source_msg_id": "soon", "person": "Sam Lee",
+                       "amount": 20000, "stage": "negotiation",
+                       "next_action": "send contract",
+                       "due_date": "2026-12-27",
+                       "close_date": "2026-12-30"},
+                      today="2026-12-23")
+        s.snooze("d001", until="2027-02-01", today="2026-12-23")
+        s.snooze("d002", until="2026-12-29", today="2026-12-23")
+        s.apply_event({"source_msg_id": "future-win",
+                       "person": "Future Win", "amount": 40000,
+                       "stage": "won", "payment_status": "paid",
+                       "evidence": "signed and paid $40,000",
+                       "source_text": "signed and paid $40,000"},
+                      today="2027-01-15")
+        r = s.set_target(amount=40000, period="month",
+                         today="2026-12-23")
+        c = r["coverage"]
+        self.assertEqual(
+            (c["open_pipeline"],
+             c["open_parked_after_target_excluded"], c["coverage"],
+             c["won"], c["collected"],
+             c["won_after_target_excluded"], c["attainment_pct"]),
+            (20000.0, 90000.0, 0.5, 0.0, 0.0, 40000.0, 0.0))
+        self.assertIn("parked past the target date", r["note"])
+        self.assertIn("won after the target date is not counted",
+                      r["note"])
+        self.assertNotIn("Target reached", r["note"])
 
     def test_totals_read_as_of_the_given_today(self):
         # Bark 2026-12-22: digest --today after the target date still
@@ -6279,6 +6516,92 @@ class TestDraftPacket20261222(unittest.TestCase):
                if f["field"] == "amount" and f["value"] == 5000]
         self.assertTrue(old and old[0]["superseded"])
 
+    def test_draft_packet_surfaces_waiting_question(self):
+        # Bark 2026-12-23: drastic-change question held $900
+        # unconfirmed against on-file $4,500, packet silent, so
+        # the agent drafted a $4,500 chase the system itself had
+        # flagged unsure. Packet must carry the waiting question
+        # and say on-file is not confirmed current.
+        s = Store()
+        s.apply_event(ev(source_msg_id="q1", amount=4500,
+                         stage="proposal",
+                         next_action="Send revised quote",
+                         due_date="2026-12-20",
+                         evidence="budget $4500",
+                         source_text="budget $4500"),
+                      today="2026-12-23")
+        s.apply_event(ev(source_msg_id="q2", amount=900,
+                         evidence="budget now $900",
+                         source_text="budget now $900"),
+                      today="2026-12-23")
+        self.assertEqual(len(s.data["questions"]), 1)
+        p = s.draft_packet("d001", today="2026-12-23")
+        self.assertTrue(p["ok"])
+        self.assertEqual(len(p["pending_questions"]), 1)
+        self.assertIn("$900", p["pending_questions"][0])
+        self.assertIn("Waiting question on this deal",
+                      p["relay"])
+        self.assertTrue(any("not confirmed current" in g
+                            for g in p["guards"]))
+        # A deal with no waiting question stays clean.
+        s2 = Store()
+        s2.apply_event(ev(source_msg_id="r1", amount=4500,
+                          stage="proposal",
+                          next_action="Send quote",
+                          due_date="2026-12-20",
+                          evidence="budget $4500",
+                          source_text="budget $4500"),
+                       today="2026-12-23")
+        p2 = s2.draft_packet("d001", today="2026-12-23")
+        self.assertEqual(p2["pending_questions"], [])
+        self.assertNotIn("Waiting question", p2["relay"])
+
+    def test_draft_packet_money_purpose_and_lateness(self):
+        # Bark 2026-12-23: digest said chase payment 22d late /
+        # send the invoice, but the draft packet dropped purpose
+        # and lateness, so the money draft read as a generic
+        # sales follow-up. Overdue, not-yet-due, and won-but-
+        # uninvoiced packets must each name their real purpose.
+        s = Store()
+        s.apply_event(ev(source_msg_id="p1", person="Pat Part",
+                         deal_title="Build", amount=6000,
+                         stage="won", payment_status="invoiced",
+                         invoice_due_date="2026-12-01"),
+                      today="2026-12-23")
+        # Part payment lands via import/answer, not apply.
+        s.data["deals"][0]["amount_paid"] = 2000
+        p = s.draft_packet("d001", today="2026-12-23")
+        self.assertEqual(p["purpose"], "chase payment")
+        self.assertEqual(p["invoice_days_overdue"], 22)
+        self.assertIn("Purpose: chase payment", p["relay"])
+        self.assertIn("invoice due 01 Dec, 22d late", p["relay"])
+        self.assertTrue(any("chases payment, not a sales" in g
+                            and "$4,000 still owed" in g
+                            for g in p["guards"]))
+        s2 = Store()
+        s2.apply_event(ev(source_msg_id="p2", person="Nina Near",
+                          deal_title="Build", amount=6000,
+                          stage="won", payment_status="invoiced",
+                          invoice_due_date="2027-01-15"),
+                       today="2026-12-23")
+        p2 = s2.draft_packet("d001", today="2026-12-23")
+        self.assertEqual(p2["purpose"], "payment reminder")
+        self.assertLess(p2["invoice_days_overdue"], 0)
+        self.assertNotIn("d late", p2["relay"])
+        self.assertTrue(any("must not call it late" in g
+                            for g in p2["guards"]))
+        s3 = Store()
+        s3.apply_event(ev(source_msg_id="p3", person="Uma Uninv",
+                          deal_title="Design", amount=4500,
+                          stage="won", payment_status="uninvoiced"),
+                       today="2026-12-23")
+        p3 = s3.draft_packet("d001", today="2026-12-23")
+        self.assertEqual(p3["purpose"], "send the invoice")
+        self.assertIn("Purpose: send the invoice", p3["relay"])
+        self.assertTrue(any("sends or accompanies the invoice "
+                            "for $4,500" in g
+                            for g in p3["guards"]))
+
     def test_lost_deal_revival_holds_whole_update(self):
         # Customer returns after a loss with a new amount, next
         # action, and due date: the reopen question must hold and
@@ -7110,6 +7433,184 @@ class TestChatReadableDefaults(unittest.TestCase):
                              "source_text": txt, "stage": "proposal",
                              "amount": 6000, "currency": "USD"})
         self.assertTrue(r2["ok"], r2)
+
+
+    def test_cross_currency_part_payment_never_subtracts(self):
+        # Multi-currency bark 2026-12-23: won IDR 60,000,000
+        # invoiced, forward "paid $1,000". The question subtracted
+        # across currencies ("IDR 59,999,000 still owed") and
+        # answer part-payment recorded IDR 1,000 collected. No
+        # conversion is invented: question offers no part-payment
+        # arithmetic, part-payment answer refuses, question stays.
+        from datetime import date as _date
+        today = _date(2026, 12, 23)
+        s = Store()
+        s.apply_event(ev(amount=60000000, currency="IDR", stage="won",
+                         payment_status="invoiced",
+                         evidence="Rp60,000,000 contract signed invoiced",
+                         source_text="Rp60,000,000 contract signed invoiced"),
+                      today=today)
+        r = s.apply_event(ev(source_msg_id="m2", amount=1000,
+                             currency="USD", payment_status="paid",
+                             evidence="paid $1000 in full",
+                             source_text="paid $1000 in full"),
+                          today=today)
+        q = r["queued_question"]
+        self.assertNotIn("59,999,000", q)
+        self.assertNotIn("reply part payment", q)
+        self.assertEqual(q.count("the currency ($"), 0)
+        self.assertEqual(q.count("currency (USD)"), 1)
+        self.assertIn("different currency", q)
+        ans = s.answer(1, part_payment=True, today=today)
+        self.assertFalse(ans["ok"], ans)
+        self.assertIn("invent a conversion", ans["error"])
+        d = s.data["deals"][0]
+        self.assertEqual((d["amount"], d["currency"],
+                          d.get("payment_status"),
+                          d.get("amount_paid")),
+                         (60000000.0, "IDR", "invoiced", None))
+        self.assertEqual(len(s.data["questions"]), 1)
+        self.assertEqual(
+            s.totals()["by_currency"]["IDR"]["collected"], 0.0)
+        # Same-currency part payment still records exactly.
+        s2 = Store()
+        s2.apply_event(ev(amount=60000000, currency="IDR", stage="won",
+                          payment_status="invoiced",
+                          evidence="Rp60,000,000 contract signed invoiced",
+                          source_text="Rp60,000,000 contract signed invoiced"),
+                       today=today)
+        s2.apply_event(ev(source_msg_id="m2", amount=20000000,
+                          currency="IDR", payment_status="paid",
+                          evidence="paid Rp20,000,000",
+                          source_text="paid Rp20,000,000"),
+                       today=today)
+        ans2 = s2.answer(1, part_payment=True, today=today)
+        self.assertTrue(ans2["ok"], ans2)
+        self.assertEqual(s2.data["deals"][0]["amount_paid"], 20000000)
+        self.assertEqual(
+            s2.totals()["by_currency"]["IDR"]["outstanding"],
+            40000000.0)
+
+
+class TestCompactStoreSave20261223(unittest.TestCase):
+    def test_save_is_compact_and_round_trips_at_scale(self):
+        # Bark 2026-12-23: a 3000-deal book re-saved pretty-printed
+        # on every apply (dump 0.21s vs 0.04s compact, file 27%
+        # larger), and every command re-read the bloat. The hot-path
+        # save is compact; the data round-trips byte-for-byte in
+        # meaning, totals exact.
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "store.json")
+            s = Store(path)
+            for i in range(40):
+                s.apply_event(
+                    {"source_msg_id": f"m{i}", "person": f"Person {i}",
+                     "company": f"Co {i}", "stage": "proposal",
+                     "amount": 1000 + i, "next_action": "chase",
+                     "due_date": "2026-12-20",
+                     "evidence": f"proposal {1000 + i}",
+                     "source_text": f"proposal {1000 + i}"},
+                    today="2026-12-23")
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            self.assertNotIn(b"\n ", raw)
+            again = Store(path)
+            self.assertEqual(len(again.data["deals"]), 40)
+            self.assertEqual(again.totals()["open_pipeline"],
+                             sum(1000 + i for i in range(40)) * 1.0)
+            self.assertEqual(again.data["people"][0]["name"],
+                             "Person 0")
+
+
+class TestUnknownPaymentStatusAnswer20261223(unittest.TestCase):
+    def test_refunded_question_answerable_with_real_status(self):
+        # Bark 2026-12-23: won+paid $3,000, a refund forward
+        # extracted payment_status "refunded" queued a confirm
+        # question --yes could never settle, and answer had no
+        # --payment-status route, so collected stayed $3,000 and
+        # only dismiss existed. The owner now replies with the
+        # real status (and invoice due date); collected comes
+        # off, outstanding returns, one undo restores both.
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "m1", "person": "Maya Chen",
+             "company": "Northwind", "deal_title": "Website",
+             "amount": 3000, "stage": "won",
+             "payment_status": "paid",
+             "evidence": "contract signed budget is $3000 paid in full",
+             "source_text": "contract signed budget is $3000 paid in full"},
+            today="2026-12-23")
+        r = s.apply_event(
+            {"source_msg_id": "m2", "person": "Maya Chen",
+             "company": "Northwind", "deal_title": "Website",
+             "payment_status": "refunded",
+             "evidence": "refund issued, chargeback",
+             "source_text": "refund issued, chargeback"},
+            today="2026-12-23")
+        self.assertIn("reply uninvoiced, invoiced, or paid",
+                      r["queued_question"])
+        bad = s.answer(1, payment_status="bogus",
+                       today="2026-12-23")
+        self.assertFalse(bad["ok"])
+        self.assertEqual(s.totals()["collected"], 3000.0)
+        ans = s.answer(1, payment_status="invoiced",
+                       invoice_due_date="2027-01-15",
+                       today="2026-12-23")
+        self.assertTrue(ans["ok"], ans)
+        self.assertEqual(s.totals()["collected"], 0.0)
+        self.assertEqual(s.totals()["outstanding"], 3000.0)
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["payment_status"], "invoiced")
+        self.assertEqual(deal["invoice_due_date"], "2027-01-15")
+        self.assertEqual(s.data["questions"], [])
+        s.undo()
+        self.assertEqual(s.totals()["collected"], 3000.0)
+        self.assertEqual(len(s.data["questions"]), 1)
+
+
+class TestBuyerMovedJobsDraft20261223(unittest.TestCase):
+    def test_old_deal_packet_warns_contact_moved(self):
+        # Buyer confirmed same person at a new company/email;
+        # the old deal's draft packet must not present the dead
+        # company/email as current or assume the deal moved.
+        s = Store()
+        s.apply_event(
+            {"source_msg_id": "m1", "person": "Rina Putri",
+             "email": "rina@oldcorp.example", "company": "OldCorp",
+             "deal_title": "Website", "stage": "proposal",
+             "amount": 6000, "next_action": "Send proposal",
+             "due_date": "2026-12-24",
+             "evidence": "send the $6000 website proposal, "
+                         "rina@oldcorp.example",
+             "source_text": "send the $6000 website proposal, "
+                            "rina@oldcorp.example"},
+            today="2026-12-23")
+        r = s.apply_event(
+            {"source_msg_id": "m2", "person": "Rina Putri",
+             "email": "rina@newcorp.example", "company": "NewCorp",
+             "deal_title": "Branding", "stage": "proposal",
+             "amount": 3000, "next_action": "Send branding quote",
+             "due_date": "2026-12-25",
+             "evidence": "send the $3000 branding quote, "
+                         "rina@newcorp.example",
+             "source_text": "send the $3000 branding quote, "
+                            "rina@newcorp.example"},
+            today="2026-12-23")
+        self.assertFalse(r["ok"], r)
+        ans = s.answer(1, person_id="p001", today="2026-12-23")
+        self.assertTrue(ans["ok"], ans)
+        old = s.draft_packet("d001", today="2026-12-23")
+        self.assertTrue(old["contact_moved"], old)
+        self.assertEqual(old["contact_company"], "NewCorp")
+        self.assertEqual(old["contact_email"],
+                         "rina@newcorp.example")
+        self.assertIn("Contact now: NewCorp", old["relay"])
+        self.assertIn("whether this deal followed them",
+                      old["relay"])
+        new = s.draft_packet("d002", today="2026-12-23")
+        self.assertFalse(new["contact_moved"], new)
+        self.assertNotIn("Contact now:", new["relay"])
 
 
 class TestReadmeClaims(unittest.TestCase):

@@ -235,14 +235,15 @@ class Wizard:
     def store_path(self):
         """Store the agent will actually use: explicit --store,
         else the workspace root (where SKILL.md runs the engine),
-        else the current folder. Before this, the default was
-        always the current folder, so a wizard run from a repo
-        clone verified a store the chat agent never reads."""
+        else beside wizard.py, the same default setup.sh uses.
+        Before this, the no-workspace fallback was the current
+        folder, so setup from one folder and the wizard from
+        another created two stores, both reported ok."""
         if self.args.store:
             return Path(self.args.store)
         if self.workspace_dir:
             return Path(self.workspace_dir) / "nextaction-store.json"
-        return Path("nextaction-store.json")
+        return ROOT / "nextaction-store.json"
 
     # -- steps -----------------------------------------------------
     def step_python(self):
@@ -419,17 +420,38 @@ class Wizard:
                     "waiting", "stopped", "offline",
                     "not running", "needs login", "scan qr",
                     "starting", "unknown", "setup required",
-                    "incomplete", "missing", "error", "failed")
+                    "incomplete", "missing", "error", "failed",
+                    "inactive", "unlinked", "unhealthy",
+                    "not ready", "not active", "not online",
+                    "not enabled", "not linked", "not healthy",
+                    "not listening")
             alive = ("connected", "linked", "paired", "running",
                      "online", "active", "ready", "configured",
                      "enabled", "healthy", "listening")
+
+            def _alive_word(low):
+                # Bark 2026-12-23: substring matching read
+                # "not ready", "inactive", and "unlinked" as
+                # live, so live_ready was true with every
+                # channel dead. An alive word counts only as
+                # a whole word not negated just before it.
+                for word in alive:
+                    for m in re.finditer(
+                            r"(?<![a-z])" + word + r"(?![a-z])",
+                            low):
+                        before = low[:m.start()].rstrip(" -:")
+                        if before.endswith(("not", "no", "never")):
+                            continue
+                        return True
+                return False
+
             lines = [ln.strip("- ").strip()
                      for ln in out.splitlines()
                      if ln.strip().startswith("-")]
             live = [ln for ln in lines
                     if ln and not any(m in ln.lower()
                                       for m in dead)
-                    and any(m in ln.lower() for m in alive)]
+                    and _alive_word(ln.lower())]
             if live:
                 return self.check("Chat channel connected", True,
                                   "; ".join(live)[:200])
@@ -537,12 +559,18 @@ class Wizard:
         if store.is_file():
             rc, out = run([sys.executable, str(engine),
                            "--store", str(store), "verify"])
+            detail = "verify failed"
+            if rc != 0 and out.strip():
+                detail = out.strip().splitlines()[-1][:200]
+                try:
+                    detail = json.loads(detail).get("error", detail)
+                except (ValueError, AttributeError):
+                    pass
             return self.check("Store file", rc == 0,
                               f"{store} exists and verifies"
                               if rc == 0 else
                               f"{store} exists but does not verify: "
-                              + out.strip().splitlines()[-1][:160]
-                              if out.strip() else "verify failed")
+                              + detail)
         empty = {"people": [], "deals": [], "questions": [], "seq": 0,
                  "seq_p": 0, "seq_d": 0, "applied_events": [],
                  "undo_stack": []}
@@ -706,8 +734,8 @@ def main(argv=None):
                     help="store file path (default: "
                          "nextaction-store.json in the OpenClaw "
                          "workspace root, the store the chat agent "
-                         "uses; current folder if no workspace "
-                         "is known yet)")
+                         "uses; beside wizard.py, matching "
+                         "setup.sh, if no workspace is known yet)")
     ap.add_argument("--timezone", help="IANA timezone for the "
                     "morning digest, for example Asia/Jakarta")
     ap.add_argument("--skip-install", action="store_true",

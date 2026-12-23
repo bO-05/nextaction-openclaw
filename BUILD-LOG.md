@@ -3116,3 +3116,375 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   before, 0 of those after; open bark none named. Q10/Q7
   strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 11:05 WIB CSV source-id separator round-trip (Q10/Q12 adversarial export)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+ rising;
+  decisive adversarial export lane. Expert persona: solo seller
+  restoring from CSV after a store loss, then re-forwarding chat
+  updates; judge checking duplicate truth. Would they be
+  impressed? Formula guard, markdown escaping, company and
+  quote/comma round-trips yes; source-id provenance no.
+- Bark 1 (severity high, trust/money): source_msg_id "a;b"
+  exported raw into the semicolon-joined sources cell, so CSV
+  restore split it into phantom ids "a" and "b". A genuinely new
+  $999 message with source "a" was swallowed as
+  duplicate/restored_from_export, while exact re-forward of
+  "a;b" was not recognised (relay said Stored, drastic-change
+  question queued).
+- Fix at the root: export percent-encodes "%" then ";" in each
+  source id ("a;b" -> "a%3Bb", "x%3By" -> "x%253By"),
+  _deal_source_ids decodes on read; plain legacy ids unchanged.
+  Regression test covers exact duplicates, phantom-half storage,
+  and stable re-export.
+- Re-dogfooded exact path: exact "a;b" re-forward reports
+  duplicate/restored_from_export, phantom "a" stores. Tests
+  396/396 root, engine 346, copies identical, README count
+  gated. Spend $0/$0.05. Bark count 1 before, 0 of those after;
+  open bark none named. Q10/Q12 strengthened, grades unchanged;
+  lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live. Stacked locally per
+  push batching; next batch window 14:00 WIB, no per-unit push.
+
+## 2026-12-23 11:15 WIB loop: cross-currency part payment
+- Priority gate: lowest PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+
+  rising, decisive lane Q10/Q8 multi-currency pro-seller journey
+  (IDR book, USD payment forward), not a repeat class. Expert
+  persona: solo seller in Jakarta invoicing in rupiah, client pays
+  in dollars; judge checking money truth. Would they be impressed?
+  Currency-conflict queue, IDR totals, correct-in-IDR yes;
+  part-payment arithmetic no.
+- Bark 1 (severity high, money lie): won IDR 60,000,000 invoiced,
+  forward "paid $1,000" queued a question subtracting across
+  currencies ("IDR 59,999,000 still owed", duplicate "currency
+  (USD), the currency (USD)"), and answer part-payment recorded
+  IDR 1,000 collected, outstanding IDR 59,999,000.
+- Fix at the root: question offers no part-payment arithmetic when
+  held currency differs from deal currency (yes only if price
+  changed and settles, else dismiss and forward amount in deal
+  currency, no invented conversion); answer part-payment refuses
+  cross-currency held amount, question stays; duplicate field
+  phrases deduped. Same-currency part payment unchanged.
+- Re-dogfooded exact path fresh CLI store: question names
+  different currency once, part-payment answer refuses plainly,
+  collected IDR 0, outstanding IDR 60,000,000, question waiting.
+  Tests 397/397 root, engine 347, six engine copies identical
+  (md5 5a0fdf68), README count gated. Spend $0/$0.05. Bark count
+  1 before, 0 of those after; open bark none named. Q10/Q8
+  strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp
+  and in-channel draft-approve-send still unproven live. Stacked
+  locally per push batching; batch window 14:00 WIB Dec 23, no
+  per-unit push, no approval card.
+
+## 2026-12-23 11:24 WIB loop: negated/future won and paid gate
+- Priority gate: lowest PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+
+  rising, decisive lane Q10/Q7 adversarial unseen gate journey
+  (negation/future wording), not a repeat class. Expert persona:
+  solo seller whose client has not signed or paid yet; judge
+  checking money truth. Would they be impressed? Evidence gate,
+  amount-in-quote, deposit guard yes; negation reading no.
+- Bark 1 (severity high, money lie): "contract not signed yet"
+  with no pending next-action phrase stored won $3,000; "signed,
+  not paid yet" and "signed, will pay next week" extracted as
+  paid stored collected $3,000, outstanding $0, chase gone.
+- Fix at the root: negated signing/payment wording is itself
+  premature-won proof (negotiation, owner words still bypass);
+  maybe/might/will-sign likewise. New clause-wise paid gate:
+  negated or future payment clause with no affirmative past
+  payment clause rejects the paid claim plainly, re-apply
+  without it; deposit-then-balance-paid-in-full still collects.
+- Re-dogfooded exact paths fresh CLI store: not-signed lands
+  negotiation $4,500 won $0; will-pay paid claim refused, nothing
+  stored; signed paid-in-full then collects $4,500 exactly.
+  Tests 399/399 root, engine 349, six engine copies identical
+  (md5 e77a532d), README count gated. Spend $0/$0.05. Bark count
+  1 before, 0 of those after; open bark none named. Q10/Q7
+  strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp
+  and in-channel draft-approve-send still unproven live. Stacked
+  locally per push batching; batch window 14:00 WIB Dec 23, no
+  per-unit push, no approval card.
+
+## 2026-12-23 11:37 WIB loop: blank stage in sync import states nothing
+- Priority gate: lowest PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+
+  rising, decisive lane Q4/Q10 pro import-to-restore journey
+  (messy incumbent CSV, backup, corrupt, restore, undo all held;
+  bark in the --update re-export), not a repeat class. Expert
+  persona: solo seller switching off HubSpot; judge checking
+  pipeline truth. Would they be impressed? Import/restore guards
+  yes; a blank cell demoting a deal no.
+- Bark 1 (severity high, pipeline lie): --update re-export with a
+  blank Deal Stage regressed proposal to the discovery default,
+  weighted pipeline $2,250 to $450, while blank amount and dates
+  were preserved; a blank stage on a won deal read as reopening
+  and skipped the whole sync row.
+- Fix at the root: stage_stated tracking like the existing
+  payment_status_stated guard. An unstated stage merges as the
+  stage on file, duplicate-row disagreement needs both rows to
+  state a stage, and a genuinely new blank-stage deal still
+  starts at discovery.
+- Re-dogfooded exact path fresh CLI store: blank-stage sync keeps
+  Maya proposal weighted $2,250 and lands Tom won amount
+  $2,000 to $2,500. Tests 400/400 root, engine 350, six engine
+  copies identical (md5 e371bfb7), README count gated. Spend
+  $0/$0.05. Bark count 1 before, 0 of those after; open bark none
+  named. Q4/Q10 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send still
+  unproven live. Stacked locally per push batching; batch window
+  14:00 WIB Dec 23, no per-unit push, no approval card.
+
+## 2026-12-23 11:44 WIB loop: draft packet names its waiting question
+- Priority gate: lowest PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+
+  rising, decisive lane Q10/Q5 draft-approve boundary journey
+  (lost refused, paid-in-full guarded, nothing-owed drafts only
+  on owner ask; bark in the pending-question state), not a repeat
+  class. Expert persona: solo seller approving a chase draft;
+  judge checking draft truth. Would they be impressed? Guards
+  yes; drafting on a flagged-unsure amount no.
+- Bark 1 (severity high, money-truth lie): drastic-change
+  question held $900 unconfirmed against on-file $4,500, but the
+  draft packet was silent, so the agent drafted a $4,500 chase
+  resting on an amount the engine itself refused to store.
+- Fix at the root: draft_packet collects waiting questions for
+  this deal (including which-deal candidates naming it) into
+  pending_questions JSON and a relay section, with a guard that
+  on-file values are not confirmed current and the question is
+  answered before drafting; held values never named as current.
+- Re-dogfooded exact path fresh store: relay now lists the $900
+  waiting question above the rules; clean deal packet unchanged.
+  Tests 401/401 root, engine 351, six engine copies identical
+  (md5 2b133b25), README count gated. Spend $0/$0.05. Bark count
+  1 before, 0 of those after; open bark none named. Q10/Q5
+  strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp
+  and in-channel draft-approve-send still unproven live. Stacked
+  locally per push batching; batch window 14:00 WIB Dec 23, no
+  per-unit push, no approval card.
+
+## 2026-12-23 11:53 WIB loop: wizard negated channel states
+- Bark: fake OpenClaw channels "not ready" / "inactive" /
+  "unlinked" read live_ready true, --strict exit 0 (substring
+  alive matching). Fix: whole-word, negation-aware alive check
+  plus negated dead forms. Re-dogfood: live_ready false,
+  strict exit 2, exact owner step. Tests 402/402 root.
+  Stacked locally, batch push 14:00 WIB, spend $0/$0.05.
+
+## 2026-12-23 12:00 WIB loop: mockup saved-state crash
+- Bark: malformed saved mock state (deals ["x",42,null] or
+  outbox [null] under nextaction-mockup-v3) threw TypeError in
+  Chromium, totals $0, digest empty, 13 buttons. Clean state:
+  83 visible buttons mobile+desktop, no overflow, no sub-44px
+  targets, no JS errors.
+- Fix at the root: loadState validates deal/outbox/undo entry
+  shapes and string fields; invalid saved state falls back to
+  the seed story. Old minimal-shape deals still load.
+- Re-dogfooded exact seeds: seed story restored ($31,600 open,
+  84 buttons, zero errors). Tests 403/403 root. Spend $0/$0.05.
+  Bark count 1 before, 0 of those after; open bark none named.
+  Q2/Q13 strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send unproven live.
+  Stacked locally; batch window 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 12:08 WIB loop: setup timezone owner word beats host
+- Bark: fresh-copy first run, TZ/NEXTACTION_TZ=Asia/Jakarta on a
+  UTC host still printed cron --tz Etc/UTC (setup read only
+  /etc/timezone, no --timezone option), so the copy-paste morning
+  digest would land 15:00 WIB. Demo 0.22s, empty setup and
+  corrupt-store plain error clean.
+- Fix at the root: --timezone option (typo fails plainly, exit 2,
+  before anything is created), resolution --timezone >
+  NEXTACTION_TZ > TZ > /etc/timezone > /etc/localtime, IANA
+  validation, zone and source named with correction line.
+- Re-dogfooded exact path: env zone prints Asia/Jakarta, flag
+  beats env, typo exit 2, POSIX TZ falls through to host named
+  as this machine. Tests 404/404 root. Spend $0/$0.05.
+  Bark count 1 before, 0 of those after; open bark none named.
+  Q2/Q10 strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send unproven live.
+  Stacked locally; batch window 14:00 WIB Dec 23, no push.
+
+2026-12-23 12:19 WIB done-date truth: done with a past replacement
+due date (2026-12-01 on 2026-12-23) was accepted and read overdue
+immediately, while reschedule refuses past dates; due-only done
+stored 2026-12-30 while its note claimed no new date. Now past
+replacement due is refused before snapshot, nothing changed, and
+the due-only note names the stored date. Regression test added,
+engine 352, tests 405/405 root, spend $0.
+Expert bark: solo seller/judge not impressed before, impressed on
+this path after. Bark count 1 before, 0 of those after; open none.
+Q10/Q7 strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+WhatsApp and in-channel draft-approve-send unproven live.
+Stacked locally; batch window 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 12:28 WIB loop: compact hot-path store save
+- Bark: 3000-deal book, every apply re-saved the store
+  pretty-printed indent=1; dump 0.21s vs 0.04s compact
+  in-process, file 5,586,283 vs 4,095,231 bytes, every command
+  re-read the bloat. Digest/queue/review caps and totals held.
+- Fix at the root: save() writes compact JSON; backup stays
+  pretty for disaster inspection. Re-dogfooded exact path:
+  first re-save 5.59MB -> 4.40MB despite added undo snapshot,
+  totals exact. Tests 406/406 root, engine 353. Spend $0/$0.05.
+  Bark count 1 before, 0 of those after; open bark none named.
+  Q3/Q10 strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send unproven live.
+  Stacked locally; batch window 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 12:38 WIB loop: five-second proof strip
+- Bark: README first screen was simulated digest only; live
+  Telegram proof at char 9,232, WhatsApp-unproven at 13,730,
+  measured paragraph one 2,097-char wall. Judge could leave
+  thinking nothing ran live.
+- Fix: Try/Live/Measured strip directly under hero (Telegram
+  proven 2026-12-22, WhatsApp unproven, 353/353, nothing
+  sends), all inside first 1,600 chars; regression test locks
+  the needles there and hero lines still match fresh demo.
+  Tests 406/406 root. Spend $0/$0.05.
+  Expert bark: judge/solo seller not impressed before,
+  impressed on this path after. Bark count 1 before, 0 after;
+  open none. Q13/Q3 strengthened, grades unchanged PARTIAL
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft unproven live.
+  Stacked locally; batch window 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 12:48 WIB loop, refund question dead end
+- Bark reproduced fresh CLI store: won+paid $3,000, refund forward
+  extracted payment_status "refunded", question asked "Can you
+  confirm?", answer --yes failed still-unstored, collected stayed
+  $3,000, and answer had no --payment-status route (stage had
+  one), so only dismiss existed and the refund was lost.
+- Fix: answer --payment-status/--invoice-due-date corrected
+  values (validated, plain errors), question names reply
+  uninvoiced/invoiced/paid. Re-dogfood exact path: answer
+  invoiced due 2027-01-15, collected $3,000 -> $0, outstanding
+  $3,000, digest invoices-waiting due 15 Jan, undo restores
+  question and collected. Tests 407/407 root, engine 354.
+  Spend $0/$0.05.
+  Expert bark: solo seller/judge checking money truth after a
+  chargeback not impressed before, impressed on this path after.
+  Bark count 1 before, 0 after; open none named. Q10/Q7
+  strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft unproven live.
+  Stacked locally; batch window 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 13:00 WIB loop, parked/next-period target cover
+- Bark reproduced fresh CLI stores: $90,000 proposal snoozed
+  until 2027-02-01 read as 2.25x cover for a December $40,000
+  target while digest said nothing needs you; win dated
+  2027-01-15 read December target reached at 100%.
+- Fix: coverage excludes open deals parked past the target
+  date and wins dated after it, both named in line and JSON;
+  parked until inside the window still counts. Re-dogfood
+  exact CLI paths: cover 0x with $90,000 parked named,
+  attainment 0% with $40,000 next-period win named.
+  Tests 408/408 root, engine 355. Spend $0/$0.05.
+  Expert bark: pro seller/judge not impressed before,
+  impressed on this path after. Bark count 1 class before,
+  0 after; open none named. Q10/Q7 strengthened, grades
+  unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft unproven live. Stacked locally; batch 14:00 WIB.
+
+## 2026-12-23 13:10 WIB loop, draft money purpose
+- Bark reproduced fresh CLI stores: digest said chase payment
+  22d late ($4,000 balance of $6,000) and won-not-invoiced
+  send the invoice, but draft packets dropped purpose and
+  lateness, so the money draft read as a generic follow-up.
+- Fix: packet carries purpose (chase payment / payment
+  reminder / send the invoice), invoice_days_overdue, and
+  guards naming balance and lateness; not-yet-due invoice
+  must never be called late. Re-dogfood exact CLI paths all
+  three. Tests 409/409 root, engine 356. Spend $0/$0.05.
+  Expert bark: solo seller/judge chasing overdue money not
+  impressed before, impressed on this path after. Bark count
+  1 class before, 0 after; open none named. Q10/Q7
+  strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft unproven live.
+  Stacked locally; batch 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 13:18 WIB loop, returning-customer roster identity
+- Bark reproduced fresh CLI store: Maya Chen won+paid vanished
+  from roster (excluded_terminal 1) while Maya Ortiz proposal
+  stayed, so intake saw exactly one Maya and its expand-if-unique
+  rule would attach a returning Maya Chen forward to Ortiz.
+- Fix: terminal-only contacts ride roster identity-only
+  (closed_only, name/aliases/company, no deal context); intake
+  prompt counts them for ambiguity and reuses no deal facts.
+  Re-dogfood exact path: roster shows both Mayas, ambiguous
+  apply queues which-Maya question, nothing stored. Tests
+  410/410 root, engine 357. Spend $0/$0.05.
+  Expert bark: solo seller/judge with repeat buyers not
+  impressed before, impressed on this path after. Bark count
+  1 class before, 0 after; open none named. Q10/Q7
+  strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft unproven live. Stacked
+  locally; batch 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 13:28 WIB loop, same-quote fuller extraction
+- Bark reproduced fresh CLI store: proposal $6,000 stored from
+  evidence "budget is $6000, contract signed and paid in full
+  today"; fuller re-extraction same verbatim evidence with
+  stage won + payment paid returned duplicate "Already stored,
+  nothing changed", won/collected $0, digest still chasing
+  "Send proposal". Undo interleavings all held.
+- Fix: evidence-quote dedupe yields when a material field
+  (stage/payment/amount/paid/invoice/close/lost/champion/
+  buyer/currency) differs from the stored deal; a finished
+  next action riding along is stripped, never resurrected.
+  Re-dogfood exact CLI: won $6,000 collected $6,000, digest
+  quiet; plain re-forward still duplicate. Tests 411/411
+  root, engine 358. Spend $0/$0.05.
+  Expert bark: (1) solo seller/judge whose won+paid retry
+  vanishes: not impressed before, impressed on this path
+  after; (2) bark was collected money dropped by dedupe.
+  Bark count 1 class before, 0 after; open none named.
+  Q10/Q7 strengthened, grades unchanged PARTIAL
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft unproven
+  live. Stacked locally; batch 14:00 WIB Dec 23, no push.
+
+## 2026-12-23 13:38 WIB loop, Q2 noob first-run decisive lane
+- Bark reproduced fresh copy, no OpenClaw: setup.sh from another
+  folder anchored its store beside setup.sh; wizard.py from that
+  folder created and verified a second empty store in the caller
+  folder, both reported ok. Corrupt store also printed raw engine
+  JSON from setup and wizard.
+- Fix: wizard no-workspace fallback anchors beside wizard.py,
+  matching setup.sh (workspace-root and explicit --store paths
+  unchanged); setup/wizard print the plain error sentence inside
+  the verify JSON, never the raw object. Re-dogfood exact path:
+  one store, no caller-folder store, corrupt store plain sentence
+  with restore/move-aside instruction. Tests 412/412 root,
+  wizard 18/18, engine 358 unchanged. Spend $0/$0.05.
+  Expert bark: (1) solo seller/judge first run from the wrong
+  folder: not impressed before, impressed on this path after;
+  (2) bark was split-brain store plus JSON wall. Bark count
+  2 classes before, 0 after; open none named. Q2 strengthened,
+  grades unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp and
+  in-channel draft unproven live. Stacked locally; batch
+  14:00 WIB Dec 23, no push this run.
+
+## 2026-12-23 13:48 WIB loop, snoozed cross-surface truth
+- Bark reproduced fresh CLI store, same deals read through
+  digest, queue, review, totals, search, timeline, export:
+  snoozed $7,000 proposal (no due date, parked to 15 Jan)
+  counted in export totals (Open USD $11,500) but absent
+  from markdown export tables entirely, so rows could not
+  sum to totals; digest footer claimed "every open deal
+  has a due date" beside that undated parked deal. Review
+  already suppressed such clear claims while snoozed;
+  digest did not, and export partitioned queue plus
+  unscheduled plus closed, both excluding snoozed.
+- Fix: markdown export gains a Snoozed deals section so
+  every deal partitions exactly once, row naming
+  snoozed-until and its due date when it has one; digest
+  clear labels for overdue, waiting, due today, due soon,
+  stale, and no-due-date stay out while anything is
+  snoozed. Re-dogfood exact CLI store: Sue Snooze row
+  present snoozed until 15 Jan, digest footer now only
+  "No questions waiting." Tests 413/413 root, engine 359.
+  Spend $0/$0.05.
+  Expert bark: (1) solo seller/judge reconciling export
+  rows to totals: not impressed before, impressed on this
+  path after; (2) bark was parked money vanishing from
+  the reading export plus a false all-clear. Bark count
+  1 class before, 0 after; open none named. Q10/Q7
+  strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft unproven live. Stacked
+  locally; batch 14:00 WIB Dec 23, no push this run.
+
+2026-12-23 13:58 WIB buyer-moved-jobs draft truth: fresh store, Rina Putri OldCorp->NewCorp confirmed same person, but old $6,000 Website draft packet still listed rina@oldcorp.example as current with no warning. Now packet carries contact_company/contact_email/contact_moved, markdown "Contact now: NewCorp" line, guard forbids old company/email as current and asks whether deal followed buyer or stayed; new-deal packet unchanged. Tests 414/414 root, engine 360, six copies identical md5 f357203a. Stacked locally, batch 14:00 next run, spend $0.

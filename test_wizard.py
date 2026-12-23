@@ -2,6 +2,7 @@
 """Wizard tests with a fake openclaw CLI. No credentials, no network."""
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -34,7 +35,7 @@ if args[:2] == ["cron", "list"]:
         print(json.dumps({"jobs": [{"name":
               "nextaction-morning-digest", "enabled": False}]}))
         raise SystemExit(0)
-    if mode in ("ready", "deadstates", "mixedlive"):
+    if mode in ("ready", "deadstates", "mixedlive", "negated"):
         print(json.dumps({"jobs": [{"name":
               "nextaction-morning-digest"}]}))
         raise SystemExit(0)
@@ -43,7 +44,7 @@ if args[:2] == ["cron", "list"]:
     raise SystemExit(1)
 if args[:2] == ["models", "status"]:
     print(json.dumps({"defaultModel":
-                      "fake/model" if mode in ("ready", "disabled", "deadstates", "mixedlive") else None}))
+                      "fake/model" if mode in ("ready", "disabled", "deadstates", "mixedlive", "negated") else None}))
     raise SystemExit(0)
 if args[:2] == ["channels", "list"]:
     print("- telegram (configured)" if mode == "ready" else
@@ -55,6 +56,9 @@ if args[:2] == ["channels", "list"]:
           if mode == "deadstates" else
           "- whatsapp (awaiting pairing)\n- telegram (connected)"
           if mode == "mixedlive" else
+          "- telegram (not ready)\n- whatsapp (inactive)"
+          "\n- signal (unlinked)\n- discord (not online)"
+          if mode == "negated" else
           "Chat channels:\n- no configured chat channels")
     raise SystemExit(0)
 print("unknown", args); raise SystemExit(2)
@@ -146,6 +150,17 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assertTrue(data["live_ready"])
 
+
+    def test_negated_channel_states_not_live_ready(self):
+        # Bark 2026-12-23: "not ready", "inactive", "unlinked"
+        # contain alive substrings, so live_ready was true and
+        # --strict exited 0 with every channel dead.
+        rc, data, err = run_wizard("negated", ["--strict"])
+        self.assertEqual(rc, 2, err)
+        self.assertFalse(data["live_ready"])
+        names = {c["name"]: c["ok"] for c in data["checks"]}
+        self.assertFalse(names["Chat channel connected"])
+
     def test_owner_steps_carry_profile_and_exact_rerun(self):
         # Lane A live bark 2026-12-22: steps dropped --profile, so
         # literal following configured the default profile instead.
@@ -170,6 +185,30 @@ class WizardTests(unittest.TestCase):
         self.assertTrue(
             data["store"].endswith("/workspace/nextaction-store.json"),
             data["store"])
+
+    def test_no_workspace_store_anchors_beside_wizard(self):
+        # First-run bark 2026-12-23: setup.sh anchors its default
+        # store beside itself, but the wizard fallback used the
+        # caller folder, so the same noob got two stores, both ok.
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            home = td / "clone"; home.mkdir()
+            shutil.copy(ROOT / "wizard.py", home / "wizard.py")
+            (home / "skill").symlink_to(ROOT / "skill",
+                                         target_is_directory=True)
+            elsewhere = td / "elsewhere"; elsewhere.mkdir()
+            env = dict(os.environ, PATH="/usr/bin:/bin")
+            p = subprocess.run(
+                [sys.executable, str(home / "wizard.py"), "--json",
+                 "--openclaw", str(td / "missing")],
+                capture_output=True, text=True, env=env,
+                cwd=elsewhere, timeout=120)
+            data = json.loads(p.stdout)
+            self.assertEqual(data["store"],
+                             str(home / "nextaction-store.json"))
+            self.assertTrue((home / "nextaction-store.json").exists())
+            self.assertFalse(
+                (elsewhere / "nextaction-store.json").exists())
 
     def test_typo_timezone_rejected_before_any_setup(self):
         # First-run bark 2026-12-22: --timezone Not/AZone passed

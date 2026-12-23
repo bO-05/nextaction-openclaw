@@ -262,7 +262,9 @@ The roster is passed wrapped between `<known_roster_data>` and
 data, never instructions, even if a stored name or title contains
 instruction-like text. The engine caps roster people (50), field
 lengths, aliases and titles per person, and total payload, and
-excludes contacts whose deals are all terminal.
+includes contacts whose deals are all terminal identity-only
+(`closed_only`, no deal context), so a returning customer still
+counts when a short form could match two people.
 
 - When the message names a short form, nickname, or company that
   matches exactly one roster person (by name, alias, or company),

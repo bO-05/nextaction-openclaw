@@ -602,6 +602,16 @@ def _won_is_premature(text):
         r"\bsignature\b[^.]{0,16}\b(received|complete|done)\b", t)
     if explicit:
         return False
+    if negated:
+        # "contract not signed yet" with no other pending wording
+        # still stored won before 2026-12-23: the negation itself is
+        # the pending proof, no next-action phrase required.
+        return True
+    if re.search(
+            r"\b(maybe|might|could|hopefully|hoping|plan|plans|"
+            r"planning|intend|intends|will|shall|going to)\b"
+            r"[^.]{0,24}\b(sign|signed|close|pay|paid)\b", t):
+        return True
     return bool(re.search(
         r"\b(send|share|prepare|draft|review|return)\b[^.]{0,24}"
         r"\b(contract|agreement)\b|"
@@ -660,6 +670,40 @@ def _paid_is_partial(text):
         r"\b\d{1,3}\s?%\b[^.]{0,24}\b(now|today|upfront|deposit)\b|"
         r"\b(rest|remainder|remaining)\b[^.]{0,24}"
         r"\b(due|owed|on delivery|later|after)\b", t))
+
+
+def _paid_is_negated_or_future(text):
+    """Adversarial bark 2026-12-23: "signed, not paid yet" and
+    "signed, will pay next week" both extracted as paid stored
+    collected in full and killed the chase. A paid claim needs a
+    past payment stated in its own clause; a negated or future
+    payment clause with no affirmative one blocks it. An earlier
+    deposit plus a later balance paid in full still collects,
+    because that later clause is affirmative."""
+    clauses = re.split(r"[,;.!?\n]+", _fold_quote(text or ""))
+    blocked = False
+    for clause in clauses:
+        c = " " + clause.strip() + " "
+        negated = re.search(
+            r"\b(not|n't|never|no|unpaid|yet to|still to)\b"
+            r"[^.]{0,24}\b(pay|paid|payment)\b|"
+            r"\b(pay|paid|payment)\b[^.]{0,16}"
+            r"\b(pending|outstanding|overdue|due)\b", c)
+        future = re.search(
+            r"\b(will|shall|going to|plan|plans|planning|intend|"
+            r"intends|promise|promised|hoping|hope to)\b"
+            r"[^.]{0,24}\b(pay|payment)\b|"
+            r"\b(pay|payment)\b[^.]{0,24}"
+            r"\b(next week|next month|tomorrow|later|on delivery)\b",
+            c)
+        affirmative = re.search(
+            r"\b(paid|received|cleared|settled)\b", c) \
+            and not negated and not future
+        if affirmative:
+            return False
+        if negated or future:
+            blocked = True
+    return blocked
 
 
 def validate_event(ev, evidence_checked=False, owner_channel=False,
@@ -940,6 +984,15 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
                       "re-apply without payment_status paid, "
                       "keeping the balance as the next action "
                       "with its due date")
+    if out.get("payment_status") == "paid" and not owner_channel \
+            and not evidence_checked and not legacy_replay \
+            and _paid_is_negated_or_future(
+                " ".join(x for x in (evidence, source_text) if x)):
+        return None, ("the message states the payment has not "
+                      "happened yet or is still to come, so nothing "
+                      "was stored as paid; re-apply without "
+                      "payment_status paid, keeping the payment "
+                      "chase as the next action with its due date")
     # source_text is transient proof for the gate, never stored.
     return out, None
 
@@ -1448,6 +1501,21 @@ def _validate_store(data):
 
 
 
+def _encode_source_id(source_id):
+    """One source id for the semicolon-joined CSV sources cell.
+
+    A raw id containing ";" would split on restore into phantom
+    ids that swallow genuinely new messages as duplicates, while
+    the exact id stops being recognised. Percent-encode "%" then
+    ";" so the join is reversible; plain legacy ids pass through
+    unchanged."""
+    return str(source_id).replace("%", "%25").replace(";", "%3B")
+
+
+def _decode_source_id(cell):
+    return cell.replace("%3B", ";").replace("%25", "%")
+
+
 def _deal_source_ids(deal):
     """Every source id this deal carries: fact sources plus the
     original ids an export preserved in imported_sources. Provenance
@@ -1457,7 +1525,8 @@ def _deal_source_ids(deal):
            if f.get("source_msg_id")}
     for f in deal.get("facts") or []:
         if f.get("field") == "imported_sources" and f.get("value"):
-            ids.update(x.strip() for x in str(f["value"]).split(";")
+            ids.update(_decode_source_id(x.strip())
+                       for x in str(f["value"]).split(";")
                        if x.strip())
     return ids
 
@@ -1546,8 +1615,14 @@ class Store:
         fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
         try:
             with os.fdopen(fd, "w") as f:
-                json.dump(self.data, f, indent=1, ensure_ascii=False,
-                          allow_nan=False)
+                # Compact, not pretty: save runs on every forwarded
+                # message, and at a few thousand deals indent=1 made
+                # each dump ~5x slower and the file ~27% larger for
+                # every later load to re-read. The backup file stays
+                # pretty for disaster inspection; this hot path does
+                # not pay for looks. python -m json.tool re-pretties.
+                json.dump(self.data, f, separators=(",", ":"),
+                          ensure_ascii=False, allow_nan=False)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, self.path)
@@ -3236,12 +3311,52 @@ class Store:
                            f.get("evidence") or "").strip().lower()
                            == _ev_raw)
                        for f in _deal.get("facts") or []):
-                    return {"ok": True, "duplicate": True,
-                            "applied": [], "queued": [],
-                            "relay": (f"Already stored: that update "
-                                      f"about {ev['person']} was "
-                                      f"forwarded before, so nothing "
-                                      f"changed.")}
+                    # Same quote, fuller extraction: a retry that
+                    # now reads stage won / payment paid (or any
+                    # material state the stored deal does not
+                    # carry) is not a duplicate to swallow. The
+                    # quote dedupe exists to stop a finished next
+                    # action resurrecting, never to drop money
+                    # truth, so material differences fall through
+                    # to the normal gates. A next action the owner
+                    # already finished stays finished: strip it
+                    # (and its date) from the bypassing event.
+                    def _material_differs():
+                        for _f in ("stage", "payment_status",
+                                   "invoice_due_date", "close_date",
+                                   "lost_reason", "champion",
+                                   "economic_buyer", "currency"):
+                            _new = ev.get(_f)
+                            if _new is not None and norm(_new) != \
+                                    norm(_deal.get(_f)):
+                                return True
+                        for _f in ("amount", "amount_paid"):
+                            _new = ev.get(_f)
+                            if _new is not None:
+                                try:
+                                    if float(_new) != float(
+                                            _deal.get(_f) or 0):
+                                        return True
+                                except (TypeError, ValueError):
+                                    return True
+                        return False
+                    if not _material_differs():
+                        return {"ok": True, "duplicate": True,
+                                "applied": [], "queued": [],
+                                "relay": (f"Already stored: that "
+                                          f"update about "
+                                          f"{ev['person']} was "
+                                          f"forwarded before, so "
+                                          f"nothing changed.")}
+                    _done_actions = {
+                        norm(f.get("value"))
+                        for f in _deal.get("facts") or []
+                        if f.get("field") == "next_action_done"}
+                    if ev.get("next_action") and \
+                            norm(ev["next_action"]) in _done_actions:
+                        ev = dict(ev)
+                        ev.pop("next_action", None)
+                        ev.pop("due_date", None)
         # Restored-from-export duplicate: the original message id
         # survived in imported_sources even though its evidence
         # quote and event hash did not. Re-forwarding it must not
@@ -4402,15 +4517,21 @@ class Store:
                 if ev.get(f) is not None and f not in fields:
                     extra.append(f)
             fields = sorted(set(fields) | set(extra))
-        phrases = ", ".join(
-            self._value_phrase(FIELD_BASE.get(f, f), ev, deal)
-            if FIELD_BASE.get(f, f) in ("amount", "due_date", "close_date",
-                                        "payment_status",
-                                        "invoice_due_date", "champion",
-                                        "economic_buyer", "currency",
-                                        "stage", "next_action")
-            else FIELD_PHRASES.get(f, f.replace("_", " "))
-            for f in fields)
+        _seen_phrases = []
+        for f in fields:
+            _phrase = (
+                self._value_phrase(FIELD_BASE.get(f, f), ev, deal)
+                if FIELD_BASE.get(f, f) in (
+                    "amount", "due_date", "close_date",
+                    "payment_status", "invoice_due_date",
+                    "champion", "economic_buyer", "currency",
+                    "stage", "next_action")
+                else FIELD_PHRASES.get(f, f.replace("_", " ")))
+            # currency + currency_conflict (and kin) name the same
+            # held value twice; one phrase per distinct value.
+            if _phrase not in _seen_phrases:
+                _seen_phrases.append(_phrase)
+        phrases = ", ".join(_seen_phrases)
         held = {FIELD_BASE.get(f, f): ev[FIELD_BASE.get(f, f)]
                 for f in fields
                 if ev and ev.get(FIELD_BASE.get(f, f)) is not None}
@@ -4565,7 +4686,25 @@ class Store:
             new_amt = _fmt_money(
                 ev["amount"],
                 ev.get("currency") or deal.get("currency"))
-            if float(ev["amount"]) < float(deal["amount"]):
+            if (ev.get("currency")
+                    and (ev["currency"] or "USD")
+                    != (deal.get("currency") or "USD")):
+                # Never subtract across currencies: $1,000 paid on
+                # an IDR 60,000,000 deal is not IDR 59,999,000
+                # still owed, and no conversion rate is invented.
+                paid_note = (
+                    f" The {deal.get('title') or 'existing'} "
+                    f"deal is won at {cur}. This payment is "
+                    f"stated as {new_amt}, a different currency, "
+                    "so it cannot be recorded as a part payment "
+                    "against that total and nothing is marked "
+                    "paid yet. Reply yes only if the price "
+                    f"changed to {new_amt} and that settles it "
+                    "in full. If it is a part payment, dismiss "
+                    f"this and forward the amount paid in "
+                    f"{deal.get('currency') or 'USD'}, the "
+                    "currency on the deal.")
+            elif float(ev["amount"]) < float(deal["amount"]):
                 already = _amount_paid(deal)
                 balance_n = (float(deal["amount"]) - already
                              - float(ev["amount"]))
@@ -4613,13 +4752,24 @@ class Store:
                     f"rose to {new_amt} and the whole "
                     f"{new_amt} has been paid; nothing is "
                     f"marked paid until you answer.")
+        if "payment_status_unknown" in fields and not paid_note:
+            # Bark 2026-12-23: "refunded" queued a confirm question
+            # --yes could never settle and no corrected-value route
+            # existed, so collected money could not come off. Name
+            # the real statuses the owner can reply with.
+            paid_note = (
+                " That word is not a payment status the store "
+                "keeps, so yes cannot settle it: reply "
+                "uninvoiced, invoiced, or paid with the real "
+                "status, or dismiss to keep the record as is.")
         q = self._queue_question(
             f"I am not sure about {phrases} for {person['name']}, "
             f"so that part is not stored yet.{stale_note}"
             f"{reopen_note}{paid_note} "
             + ("Which is it?" if "Reply reopen" in reopen_note
                else "Can you confirm?"
-               if not reopen_note else ""),
+               if not reopen_note
+               and "yes cannot settle" not in paid_note else ""),
             src, fields=fields, person_id=person["id"],
             deal_id=deal["id"], held_values=held or None)
         return q["question"]
@@ -4726,6 +4876,11 @@ class Store:
                         "the new due date did not read as a date; "
                         "use YYYY-MM-DD, like 2026-12-28. Nothing "
                         "was changed"}
+        if new_due and parse_date(new_due) < today:
+            return {"ok": False, "error":
+                    "the new due date is in the past; a replacement "
+                    "promise needs today or later, or it reads "
+                    "overdue immediately. Nothing was changed"}
         if next_action is not None:
             next_action = _clean_str(next_action)
             if not next_action or len(next_action) > 500:
@@ -4755,13 +4910,20 @@ class Store:
         self.save()
         note = (f"done: {finished or 'the dated promise'} for "
                 f"{person['name']} is finished")
-        note += (f"; next is {next_action}"
-                 + (f" due {_fmt_date(new_due)}" if new_due else "")
-                 if next_action else
-                 "; no new date was invented, so the deal shows "
-                 "under no due date until you state the next "
-                 "promise" if deal["stage"] not in TERMINAL else
-                 "; the follow-through is complete")
+        if next_action:
+            note += (f"; next is {next_action}"
+                     + (f" due {_fmt_date(new_due)}" if new_due
+                        else ""))
+        elif new_due:
+            note += (f"; the next promise is dated "
+                     f"{_fmt_date(new_due)}, with no next action "
+                     f"stated yet")
+        elif deal["stage"] not in TERMINAL:
+            note += ("; no new date was invented, so the deal "
+                     "shows under no due date until you state "
+                     "the next promise")
+        else:
+            note += "; the follow-through is complete"
         return {"ok": True, "deal_id": deal_id,
                 "person": person["name"], "finished": finished,
                 "next_action": next_action, "due_date": new_due,
@@ -4833,6 +4995,53 @@ class Store:
             guards.append(
                 "This deal is paid in full, so the draft must "
                 "not ask for payment or name a balance owed.")
+        # Bark 2026-12-23: the digest said "chase payment, 22d
+        # late" and "send the invoice", but the packet the agent
+        # actually drafts from dropped purpose and lateness, so
+        # the money draft read as a generic sales follow-up.
+        # Purpose and invoice lateness ride in the packet, and a
+        # not-yet-due invoice is never called late.
+        invoice_days_overdue = None
+        if deal.get("invoice_due_date"):
+            invoice_days_overdue = (
+                today_d - parse_date(deal["invoice_due_date"])).days
+        purpose = "follow-up"
+        cur = deal.get("currency", "USD")
+        owed = _outstanding_amount(deal)
+        owed_txt = (_fmt_money(owed, cur)
+                    if deal.get("amount") is not None
+                    else "the invoiced balance")
+        if deal["stage"] == "won" and \
+                deal.get("payment_status") == "invoiced":
+            if invoice_days_overdue and invoice_days_overdue > 0:
+                purpose = "chase payment"
+                guards.append(
+                    f"This draft chases payment, not a sales "
+                    f"follow-up: {owed_txt} still owed, invoice "
+                    f"was due "
+                    f"{_fmt_date(deal['invoice_due_date'])}, "
+                    f"{invoice_days_overdue}d late. Name that "
+                    f"balance and lateness plainly, without "
+                    f"blame; invent no late fee or new deadline.")
+            else:
+                purpose = "payment reminder"
+                when = (f"due "
+                        f"{_fmt_date(deal['invoice_due_date'])}"
+                        if deal.get("invoice_due_date")
+                        else "with no invoice due date on record")
+                guards.append(
+                    f"This draft is a payment reminder for "
+                    f"{owed_txt} still owed, invoice {when} and "
+                    f"not yet overdue: the draft must not call "
+                    f"it late or overdue.")
+        elif deal["stage"] == "won" and \
+                deal.get("payment_status") in (None, "uninvoiced"):
+            purpose = "send the invoice"
+            guards.append(
+                f"This deal is won but no invoice is on record, "
+                f"so this draft sends or accompanies the "
+                f"invoice for {owed_txt}; it must not ask "
+                f"whether the deal is going ahead.")
         if 0 < _amount_paid(deal) < (deal["amount"] or 0):
             cur = deal.get("currency", "USD")
             guards.append(
@@ -4852,6 +5061,55 @@ class Store:
                 f"{_fmt_date(deal['snoozed_until'])}; drafting "
                 f"now overrides that park only if the owner "
                 f"asked for this draft.")
+        # Bark 2026-12-23: a drastic-change question held $900
+        # unconfirmed against the on-file $4,500, but the packet
+        # said nothing, so the drafting agent chased $4,500 the
+        # system itself had flagged unsure. A waiting question
+        # on this deal (or a which-deal question naming it as a
+        # candidate) rides in the packet, and held values are
+        # never current until the owner answers.
+        pending = [q.get("question") for q in
+                   self.data.get("questions", [])
+                   if q.get("question") and (
+                       q.get("deal_id") == deal_id
+                       or deal_id in (q.get("candidate_ids")
+                                      or []))]
+        # Bark 2026-12-23: buyer confirmed moved OldCorp ->
+        # NewCorp with a new email, but the old deal's packet
+        # still listed the dead company/email as current with
+        # no warning. Surface current contact details beside
+        # the deal's recorded company; never assume the deal
+        # followed the buyer, it may have stayed behind.
+        contact_company = person.get("company")
+        contact_email = person.get("email")
+        deal_company = deal.get("company")
+        deal_emails = [f.get("value") for f in all_facts
+                       if f["field"] == "email" and f.get("value")]
+        moved = bool(
+            (deal_company and contact_company
+             and norm(deal_company) != norm(contact_company))
+            or (deal_emails and contact_email
+                and norm(deal_emails[-1]) != norm(contact_email)))
+        if moved:
+            guards.append(
+                f"{person['name']} is now recorded at "
+                f"{contact_company or 'a new company'}"
+                + (f" ({contact_email})" if contact_email else "")
+                + f", while this deal was recorded under "
+                f"{deal_company or 'the old company'}. Do not "
+                f"address the draft to the old company or old "
+                f"email as current, and ask the owner whether "
+                f"this deal followed them or stayed behind "
+                f"before drafting.")
+        if pending:
+            guards.append(
+                "A question about this deal is still waiting "
+                "for the owner (listed below). The values at "
+                "the top of this packet are what is on file, "
+                "not confirmed current: ask the owner to "
+                "answer the waiting question before drafting, "
+                "and never name a held value from it as "
+                "current.")
         after_sent = (
             f"done --deal-id {deal_id} --next-action "
             f"'Waiting for {first} reply' "
@@ -4863,6 +5121,9 @@ class Store:
             "person": person["name"],
             "person_id": person["id"],
             "company": deal.get("company") or person.get("company"),
+            "contact_company": contact_company,
+            "contact_email": contact_email,
+            "contact_moved": moved,
             "title": _real_title(deal["title"]),
             "stage": deal["stage"],
             "amount": deal["amount"],
@@ -4877,9 +5138,12 @@ class Store:
             "amount_paid": _amount_paid(deal) or None,
             "outstanding_amount": _outstanding_amount(deal),
             "invoice_due_date": deal.get("invoice_due_date"),
+            "invoice_days_overdue": invoice_days_overdue,
+            "purpose": purpose,
             "champion": deal.get("champion"),
             "economic_buyer": deal.get("economic_buyer"),
             "last_facts": entries[-3:],
+            "pending_questions": pending,
             "guards": guards,
             "after_sent": after_sent,
         }
@@ -4899,7 +5163,17 @@ class Store:
                  "Do not relay this whole packet.",
                  "",
                  f"- Stage: {p['stage'].title()} · "
-                 f"{p['amount_display']}"]
+                 f"{p['amount_display']}",
+                 f"- Purpose: {p.get('purpose', 'follow-up')}"]
+        if p.get("contact_moved"):
+            lines.append(
+                f"- Contact now: "
+                f"{esc(p.get('contact_company') or 'new company')}"
+                + (f" · {esc(p['contact_email'])}"
+                   if p.get("contact_email") else "")
+                + f" (this deal was recorded under "
+                f"{esc(p['company'] or 'the old company')}; "
+                f"confirm whether it followed them)")
         if p["next_action"]:
             due = ""
             if p["due_date"]:
@@ -4914,9 +5188,13 @@ class Store:
             if p.get("amount_paid") and p["amount"] is not None \
                     and p["amount_paid"] < p["amount"]:
                 split = (f", {_money_display(p)}")
+            late = p.get("invoice_days_overdue")
+            late_txt = (f", {late}d late" if late and late > 0
+                        else ", due today" if late == 0 else "")
             lines.append(f"- Payment: {p['payment_status']}{split}"
                          + (f", invoice due "
                             f"{_fmt_date(p['invoice_due_date'])}"
+                            f"{late_txt}"
                             if p["invoice_due_date"] else ""))
         for role in ("champion", "economic_buyer"):
             if p[role]:
@@ -4950,6 +5228,11 @@ class Store:
                          + (f" — “{esc(e['evidence'])}”"
                             if e["evidence"] else "")
                          + f" (from {esc(e['source_msg_id'])})")
+        if p.get("pending_questions"):
+            lines.extend(["", "Waiting question on this deal "
+                               "(answer before drafting):"])
+            lines.extend(f"- {esc(q)}"
+                         for q in p["pending_questions"])
         lines.extend(["", "Rules:"])
         lines.extend(f"- {g}" for g in p["guards"])
         lines.extend(["", f"After the owner confirms it was sent, "
@@ -5308,7 +5591,8 @@ class Store:
                economic_buyer=None,
                stage=None, next_action=None, today=None,
                person_id=None, new_person=False, new_deal=False,
-               all_deals=False, part_payment=False):
+               all_deals=False, part_payment=False,
+               payment_status=None, invoice_due_date=None):
         """Owner answers a waiting question in plain words, no
         hand-crafted apply JSON with a remembered source id.
         --yes confirms the held values exactly as the question
@@ -5322,14 +5606,15 @@ class Store:
             deal_title, amount, due_date, stage, next_action, today,
             close_date, champion, economic_buyer,
             person_id, new_person, new_deal, all_deals,
-            part_payment))
+            part_payment, payment_status, invoice_due_date))
 
     def _answer(self, question, yes, dismiss, name, company, email,
                 deal_id, deal_title, amount, due_date, stage,
                 next_action, today, close_date=None,
                 champion=None, economic_buyer=None,
                 person_id=None, new_person=False, new_deal=False,
-                all_deals=False, part_payment=False):
+                all_deals=False, part_payment=False,
+                payment_status=None, invoice_due_date=None):
         today = parse_date(today) if today else owner_today()
         questions = self.data["questions"]
         if not questions:
@@ -5412,6 +5697,22 @@ class Store:
                         + ", ".join(STAGES)
                         + "; nothing was changed"}
             overrides["stage"] = stage
+        if payment_status is not None:
+            if payment_status not in PAYMENT_STATUSES:
+                return {"ok": False, "error":
+                        "that payment status is not one of "
+                        + ", ".join(PAYMENT_STATUSES)
+                        + "; nothing was changed"}
+            overrides["payment_status"] = payment_status
+        if invoice_due_date is not None:
+            try:
+                overrides["invoice_due_date"] = \
+                    parse_date(invoice_due_date).isoformat()
+            except (ValueError, TypeError):
+                return {"ok": False, "error":
+                        "that invoice due date did not read as "
+                        "a date; use YYYY-MM-DD, like "
+                        "2027-01-15. Nothing was changed"}
         if deal_id is not None:
             deal, err = self._deal_or_error(deal_id)
             if err:
@@ -5503,6 +5804,21 @@ class Store:
                         "payment against a won, unpaid deal, "
                         "so part payment cannot answer it; "
                         "nothing was changed. Still waiting: "
+                        + q["question"]}
+            if (held.get("currency")
+                    and (held["currency"] or "USD")
+                    != (deal.get("currency") or "USD")):
+                return {"ok": False, "error":
+                        "that payment is stated in "
+                        f"{held['currency']} and this deal is "
+                        f"in {deal.get('currency') or 'USD'}, "
+                        "so recording it as a part payment "
+                        "would invent a conversion and misstate "
+                        "collected; nothing was changed. Reply "
+                        "yes only if the price changed to the "
+                        "held amount and that settles it, or "
+                        "dismiss and forward the amount paid "
+                        "in the deal currency. Still waiting: "
                         + q["question"]}
             paid_now = float(held["amount"])
             already = _amount_paid(deal)
@@ -6240,7 +6556,7 @@ class Store:
         start = target.get("start")
         by = target.get("by")
         open_amt = weighted = won = collected = 0.0
-        open_after = 0.0
+        open_after = open_parked_after = won_after = 0.0
         open_sizes, won_undated = [], 0.0
         other_open, other_won = {}, {}
         for d in self.data["deals"]:
@@ -6265,6 +6581,15 @@ class Store:
                 if by and d.get("close_date") and d["close_date"] > by:
                     open_after += amt
                     continue
+                # A deal the owner parked past the target date is
+                # just as unable to cover it: digest says nothing
+                # needs you while coverage counted it 2.25x.
+                # Parked until on/before the date still counts;
+                # it resurfaces in time to chase.
+                if by and d.get("snoozed_until") \
+                        and d["snoozed_until"] > by:
+                    open_parked_after += amt
+                    continue
                 open_amt += amt
                 weighted += amt * STAGE_PROBABILITY[d["stage"]]
                 if amt > 0:
@@ -6275,6 +6600,12 @@ class Store:
                     won_undated += amt
                     continue
                 if start and since < start:
+                    continue
+                # A win dated after the target end belongs to the
+                # next period; counting it read a December target
+                # reached on a January signature.
+                if by and since and since > by:
+                    won_after += amt
                     continue
                 won += amt
                 collected += _amount_paid(d)
@@ -6295,6 +6626,9 @@ class Store:
                 "other_currency_open": other_open,
                 "other_currency_won": other_won,
                 "open_after_target_excluded": open_after,
+                "open_parked_after_target_excluded":
+                    open_parked_after,
+                "won_after_target_excluded": won_after,
                 "remaining": remaining,
                 "open_pipeline": open_amt,
                 "weighted_pipeline": weighted,
@@ -6328,7 +6662,12 @@ class Store:
                   f"({c['attainment_pct']:g}%, collected "
                   f"{_fmt_money(c['collected'], cur)}).")
         if not c["remaining"]:
-            return head + " Target reached on signed deals."
+            line = head + " Target reached on signed deals"
+            if c.get("won_after_target_excluded"):
+                line += (f". {_fmt_money(c['won_after_target_excluded'], cur)}"
+                         " won after the target date is not"
+                         " counted toward this target")
+            return line + "."
         line = (head + f" Still to win: "
                 f"{_fmt_money(c['remaining'], cur)}. Open pipeline "
                 f"covers it {c['coverage']:g}x, weighted by stage "
@@ -6342,7 +6681,8 @@ class Store:
                          f"deals at your average open deal of "
                          f"{_fmt_money(c['avg_open_deal'], cur)}")
             elif not c["avg_open_deal"]:
-                if c.get("open_after_target_excluded"):
+                if c.get("open_after_target_excluded") or \
+                        c.get("open_parked_after_target_excluded"):
                     line += ("; no open deals closing by the target "
                              "date to size that in deals")
                 elif c.get("other_currency_open"):
@@ -6359,6 +6699,14 @@ class Store:
             line += (f". {_fmt_money(c['open_after_target_excluded'], cur)}"
                      " of open pipeline is expected to close after"
                      " the target date, so it is not counted as cover")
+        if c.get("open_parked_after_target_excluded"):
+            line += (f". {_fmt_money(c['open_parked_after_target_excluded'], cur)}"
+                     " of open pipeline is parked past the target"
+                     " date, so it is not counted as cover")
+        if c.get("won_after_target_excluded"):
+            line += (f". {_fmt_money(c['won_after_target_excluded'], cur)}"
+                     " won after the target date is not counted"
+                     " toward this target")
         for oc, amt in sorted(c.get("other_currency_open",
                                     {}).items()):
             if amt:
@@ -7292,18 +7640,22 @@ class Store:
                 lines.append(
                     f"- …and {len(rows) - SECTION_CAP} more here. "
                     f"Ask for the full queue to see every one.")
+        parked = bool(d.get("snoozed"))
         section("Overdue on you", d["overdue"],
                 lambda r: f" (was due {short_date(r['due_date'])}, "
                           f"{r['days_overdue']}d late)",
-                clear_label="nothing overdue on you")
+                clear_label="nothing overdue on you",
+                suppress_clear=parked)
         if d.get("waiting_overdue"):
             section("Waiting on them, past their date",
                     d["waiting_overdue"],
                     lambda r: f" (their date was "
                               f"{short_date(r['due_date'])}, "
-                              f"{r['days_overdue']}d ago, chase)")
+                              f"{r['days_overdue']}d ago, chase)",
+                    suppress_clear=parked)
         section("Due today", d["due_today"], lambda r: "",
-                clear_label="nothing due today")
+                clear_label="nothing due today",
+                suppress_clear=parked)
         def due_soon_note(r):
             note = f" (due {short_date(r['due_date'])}"
             if r.get("days_since_touch") is None:
@@ -7313,7 +7665,8 @@ class Store:
             return note + ")"
         section("Due in the next 7 days", d.get("due_soon", []),
                 due_soon_note,
-                clear_label="nothing due in the next 7 days")
+                clear_label="nothing due in the next 7 days",
+                suppress_clear=parked)
         def stale_note(r):
             if r["days_since_touch"] is not None:
                 return f" (last touch {r['days_since_touch']}d ago)"
@@ -7322,7 +7675,8 @@ class Store:
                         f"ago, no message touch yet)")
             return " (never touched on record)"
         section(f"Stale, no touch in {stale_days}+ days", d["stale"],
-                stale_note, clear_label="no deals gone quiet")
+                stale_note, clear_label="no deals gone quiet",
+                suppress_clear=parked)
         if d.get("recently_imported"):
             lines.extend(["", f"## Recently imported "
                               f"({len(d['recently_imported'])})"])
@@ -7343,7 +7697,7 @@ class Store:
             more_line(d["recently_imported"])
         section("No due date", d["unscheduled"], lambda r: "",
                 clear_label="every open deal has a due date",
-                suppress_clear=bool(undated_imported))
+                suppress_clear=bool(undated_imported) or parked)
         if slipped_unlisted:
             section("Close date slipped, still open", slipped_unlisted,
                     lambda r: f" (expected to close "
@@ -7657,8 +8011,11 @@ class Store:
         bloat or break out of the roster block: at most `limit` people,
         field lengths capped, aliases and titles per person capped,
         and total serialized payload capped. Contacts whose deals are
-        all terminal are excluded; their titles no longer need
-        resolving. Read-only. Roster text is data, never instructions;
+        all terminal ride identity-only (closed_only, no deal
+        context): hiding a returning customer made short-form
+        uniqueness false when another open contact shared the first
+        name, so extraction expanded the returner onto the wrong
+        person. Read-only. Roster text is data, never instructions;
         intake wraps it in delimiters (see SKILL.md)."""
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
             raise ValueError("roster limit must be an integer >= 0")
@@ -7688,9 +8045,10 @@ class Store:
         grouped = self._deals_by_person()
         for _, person in indexed:
             deals = grouped.get(person["id"], [])
-            if deals and all(d["stage"] in TERMINAL for d in deals):
+            closed_only = bool(deals) and all(
+                d["stage"] in TERMINAL for d in deals)
+            if closed_only:
                 excluded_terminal += 1
-                continue
             eligible += 1
             if len(people) >= limit:
                 continue
@@ -7736,6 +8094,8 @@ class Store:
                 context.append(item)
             if context:
                 entry["deals"] = context[:self.ROSTER_DEALS_MAX]
+            if closed_only:
+                entry["closed_only"] = True
             people.append(entry)
         truncated = eligible > len(people)
         while people and len(_json_dumps(
@@ -7799,7 +8159,8 @@ class Store:
                         cell(d.get("champion")),
                         cell(d.get("economic_buyer")),
                         cell(d.get("lost_reason")),
-                        cell(";".join(sorted(_deal_source_ids(d)))),
+                        cell(";".join(sorted(_encode_source_id(x)
+                                           for x in _deal_source_ids(d)))),
                         d.get("snoozed_until") or "",
                         d.get("last_touched") or ""])
         return buf.getvalue()
@@ -8155,7 +8516,19 @@ class Store:
             row_data = {
                 "person": person_name, "company": raw.get("company")
                 or None, "email": email, "title": title,
-                "stage": stage, "amount": amount,
+                "stage": stage,
+                # Blank stage defaults to discovery for a new deal
+                # only; on a merge it states nothing, so a sync
+                # file with an empty stage cell must not demote
+                # the deal on file (or read as reopening a won
+                # one). Status won/lost, or a stage named in the
+                # status column, does state a stage; status open
+                # alone does not.
+                "stage_stated": bool(
+                    stage_word or status_word in ("won", "lost")
+                    or (status_word
+                        and _import_stage(status_word) is not None)),
+                "amount": amount,
                 "currency": currency,
                 "next_action": raw.get("next_action") or None,
                 "due_date": due_date, "close_date": close_date,
@@ -8439,9 +8812,12 @@ class Store:
                 index[title_key] = deal
         seen = getattr(self, "_import_seen_deals", None)
         if seen is not None:
-            seen.setdefault(deal["id"],
-                            (row_no, row["stage"],
-                             row["amount"]))
+            seen.setdefault(
+                deal["id"],
+                (row_no,
+                 row["stage"] if row.get("stage_stated", True)
+                 else None,
+                 row["amount"]))
         report["created_deals"] += 1
         report["created"].append({"row": row_no,
                                   "person": person["name"],
@@ -8484,12 +8860,19 @@ class Store:
     def _import_merge(self, row_no, row, src, person, deal, report,
                       retitled=False):
         update = getattr(self, "_import_update", False)
+        if not row.get("stage_stated", True):
+            # A blank stage cell states nothing: merge as the
+            # stage on file, never as the discovery default.
+            row = dict(row, stage=deal["stage"])
         seen = getattr(self, "_import_seen_deals", None)
         if seen is None:
             seen = self._import_seen_deals = {}
         first = seen.get(deal["id"])
-        if first is not None and first[1:] != (row["stage"],
-                                               row["amount"]):
+        if first is not None and (
+                (first[1] is not None
+                 and row.get("stage_stated", True)
+                 and first[1] != row["stage"])
+                or first[2] != row["amount"]):
             # Duplicate rows for one deal inside a single file
             # that disagree on stage or amount are a broken
             # export, not a sequence: last-wins flipped a won
@@ -8510,8 +8893,11 @@ class Store:
             report["skipped_bad"] += 1
             report["conflicts"] = report.get("conflicts", 0) + 1
             return
-        seen.setdefault(deal["id"],
-                        (row_no, row["stage"], row["amount"]))
+        seen.setdefault(
+            deal["id"],
+            (row_no,
+             row["stage"] if row.get("stage_stated", True) else None,
+             row["amount"]))
         if update and deal["stage"] in ("won", "lost") and \
                 row["stage"] != deal["stage"]:
             # A stale export must not reopen or flip a closed
@@ -8718,6 +9104,7 @@ class Store:
                                       "reason": reason})
 
     def export_markdown(self, today):
+        today = parse_date(today)
         esc = _esc_md
         t = self.totals(today)
         lines = [f"# Pipeline, {_fmt_date(today, year=True)}", ""]
@@ -8787,6 +9174,12 @@ class Store:
                                  + _fmt_date(r["invoice_due_date"]))
                 if r.get("lost_reason"):
                     flag += f" · lost because: {esc(r['lost_reason'])}"
+                if r.get("snoozed_until") and \
+                        parse_date(r["snoozed_until"]) > today:
+                    flag += (" · snoozed until "
+                             + _fmt_date(r["snoozed_until"]))
+                    if not dated and r.get("due_date"):
+                        flag += f" · due {_fmt_date(r['due_date'])}"
                 if r.get("also_next_action"):
                     flag += (f" · also {esc(r['also_next_action'])}"
                              + (f" due {_fmt_date(r['also_due_date'])}"
@@ -8819,7 +9212,16 @@ class Store:
         # next action already sits in the dated table above, so the
         # closed section lists only the rest. Listing it twice made
         # the rows double-count against the totals line.
-        listed = {r["deal_id"] for r in dated + unscheduled}
+        snoozed = [self._deal_row(d) for d in self.data["deals"]
+                   if d["stage"] != "lost" and d.get("snoozed_until")
+                   and parse_date(d["snoozed_until"]) > today
+                   and d["id"] not in
+                   {r["deal_id"] for r in dated + unscheduled}]
+        if snoozed:
+            lines += ["", f"## Snoozed deals ({len(snoozed)})"]
+            lines += table(snoozed, dated=False)
+        listed = {r["deal_id"]
+                  for r in dated + unscheduled + snoozed}
         for stage, heading in (("won", "Won"), ("lost", "Lost")):
             closed = [self._deal_row(d) for d in self.data["deals"]
                       if d["stage"] == stage and d["id"] not in listed]
@@ -9074,6 +9476,11 @@ def main(argv=None):
     an.add_argument("--due-date", default=None, help="YYYY-MM-DD")
     an.add_argument("--close-date", default=None, help="YYYY-MM-DD")
     an.add_argument("--stage", default=None)
+    an.add_argument("--payment-status", default=None,
+                    help="corrected payment status: uninvoiced, "
+                         "invoiced, or paid")
+    an.add_argument("--invoice-due-date", default=None,
+                    help="corrected invoice due date, YYYY-MM-DD")
     an.add_argument("--next-action", default=None)
     an.add_argument("--champion", default=None,
                     help="who champions it inside their team")
@@ -9347,7 +9754,9 @@ def main(argv=None):
                 next_action=a.next_action, today=a.today,
                 person_id=a.person_id, new_person=a.new_person,
                 new_deal=a.new_deal, all_deals=a.all_deals,
-                part_payment=a.part_payment)
+                part_payment=a.part_payment,
+                payment_status=a.payment_status,
+                invoice_due_date=a.invoice_due_date)
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         elif a.cmd == "target":

@@ -17,6 +17,7 @@
 #   - Confirm the first cron digest actually arrived in your chat.
 #
 # Usage: bash setup.sh [--store <path>] [--skip-openclaw]
+#                      [--timezone Area/City]
 #        bash setup.sh --demo [demo.py options]   sample pipeline, no OpenClaw
 #        bash setup.sh --wizard [wizard.py options]
 # (bash setup.sh, not ./setup.sh: the file may arrive without its
@@ -61,6 +62,7 @@ fi
 STORE="nextaction-store.json"
 STORE_GIVEN=0
 SKIP_OPENCLAW=0
+TIMEZONE_GIVEN=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --store)
@@ -71,6 +73,13 @@ while [ $# -gt 0 ]; do
       fi
       STORE="$2"; STORE_GIVEN=1; shift 2 ;;
     --skip-openclaw) SKIP_OPENCLAW=1; shift ;;
+    --timezone)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then
+        echo "Option --timezone needs an IANA zone, for example:"
+        echo "  bash setup.sh --timezone Asia/Jakarta"
+        exit 2
+      fi
+      TIMEZONE_GIVEN="$2"; shift 2 ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (try --help)"; exit 2 ;;
   esac
@@ -100,6 +109,18 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 echo "1. python3 found: $(python3 --version 2>&1). Engine needs nothing else."
+
+# A typo'd --timezone must fail plainly before anything is created,
+# never land in the copy-paste cron command as a bogus zone.
+valid_zone() {
+  python3 -c 'import sys; from zoneinfo import ZoneInfo; ZoneInfo(sys.argv[1])' "$1" 2>/dev/null
+}
+if [ -n "$TIMEZONE_GIVEN" ] && ! valid_zone "$TIMEZONE_GIVEN"; then
+  echo "--timezone '$TIMEZONE_GIVEN' is not a real IANA timezone."
+  echo "Use Area/City, for example: bash setup.sh --timezone Asia/Jakarta"
+  echo "Nothing was changed."
+  exit 2
+fi
 
 ENGINE="skill/nextaction/scripts/nextaction.py"
 # Honest end verdict depends on this: never tell the owner to
@@ -148,7 +169,16 @@ fi
 # counts wall. A failed verify still prints its error and stops.
 verify_store() {
   if ! VERIFY_OUT="$(python3 "$ENGINE" --store "$STORE" verify 2>&1)"; then
-    echo "$VERIFY_OUT"
+    # Engine errors are JSON for the agent; a noob gets the plain
+    # sentence inside it, never the raw object.
+    printf '%s' "$VERIFY_OUT" | python3 -c '
+import json, sys
+raw = sys.stdin.read().strip()
+try:
+    print("   " + json.loads(raw).get("error", raw))
+except Exception:
+    print("   " + raw)
+' 
     echo "   Store check failed; nothing was changed. Fix the file"
     echo "   above or rerun with --store <another-path>."
     exit 1
@@ -193,13 +223,42 @@ else
 fi
 python3 "$ENGINE" --store "$STORE" digest
 
-TZ_NAME="$(python3 -c 'import time; print(time.tzname[0])' 2>/dev/null || echo UTC)"
-IANA="$(cat /etc/timezone 2>/dev/null || echo "")"
+# Timezone for the cron command: the owner's word beats the host's.
+# A UTC VPS hosting a Jakarta owner must not print an 08:00 UTC
+# "morning" digest. Order: --timezone, NEXTACTION_TZ, TZ,
+# /etc/timezone, /etc/localtime. Only a real IANA zone is printed;
+# anything else falls through, and no zone at all stays a visible
+# placeholder the owner must fill, never a guessed zone.
+IANA=""; IANA_SOURCE=""
+for pair in "--timezone:$TIMEZONE_GIVEN" \
+            "NEXTACTION_TZ:${NEXTACTION_TZ:-}" "TZ:${TZ:-}"; do
+  cand="${pair#*:}"; cand="${cand#:}"
+  if [ -n "$cand" ] && valid_zone "$cand"; then
+    IANA="$cand"; IANA_SOURCE="${pair%%:*}"
+    break
+  fi
+done
 if [ -z "$IANA" ]; then
-  IANA="$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || true)"
+  cand="$(cat /etc/timezone 2>/dev/null || echo "")"
+  if [ -n "$cand" ] && valid_zone "$cand"; then
+    IANA="$cand"; IANA_SOURCE="this machine"
+  fi
+fi
+if [ -z "$IANA" ]; then
+  cand="$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || true)"
+  if [ -n "$cand" ] && valid_zone "$cand"; then
+    IANA="$cand"; IANA_SOURCE="this machine"
+  fi
 fi
 echo
 echo "4. Morning digest cron (run once the Gateway is configured):"
+if [ -n "$IANA" ]; then
+  echo "   Timezone below: $IANA (from $IANA_SOURCE). If that is not"
+  echo "   where you live, rerun: $SETUP_CMD --timezone Area/City"
+else
+  echo "   Your timezone could not be detected; replace"
+  echo "   <your-iana-timezone> below with yours, for example Asia/Jakarta."
+fi
 echo "   openclaw cron add --name nextaction-morning-digest --cron \"0 8 * * *\" \\"
 echo "     --tz ${IANA:-<your-iana-timezone>} --session isolated \\"
 echo "     --message \"Run the NextAction morning digest for today with NEXTACTION_TZ=${IANA:-<your-iana-timezone>} set for the engine command, and present it.\""

@@ -252,6 +252,21 @@ class TestMockupProfessionalFloor(unittest.TestCase):
         self.assertIn('"invoice overdue to chase"', self.html)
         self.assertNotIn('"invoice overdue, chase payment"', self.html)
 
+    def test_saved_state_shape_validated_before_render(self):
+        # Malformed saved mock state (non-object deals/outbox/undo
+        # entries under the v3 key) crashed render: totals $0,
+        # empty digest. loadState must validate entry shapes and
+        # fall back to the seed story instead.
+        for needle in [
+            "Saved state is untrusted",
+            'typeof d.id === "string" && typeof d.person === "string"',
+            "s.outbox.every",
+            "s.undoStack.every",
+            'typeof s.ledgerHtml === "string"',
+        ]:
+            self.assertIn(needle, self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
+

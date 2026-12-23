@@ -51,7 +51,10 @@ class DemoTest(unittest.TestCase):
         self.assertIsNotNone(readme)
         first_screen = readme[:1600]
         for needle in ("Maya Chen", "$4,500", "Start here",
-                       "simulated sample"):
+                       "simulated sample", "python3 demo.py",
+                       "nothing sends", "Telegram intake",
+                       "WhatsApp intake remains unproven",
+                       "358 of 358"):
             self.assertIn(needle, first_screen)
         code, out = run(["--store", self.store,
                          "--today", "2026-12-23"])
@@ -260,6 +263,53 @@ class DemoTest(unittest.TestCase):
                       proc.stdout)
         self.assertIn(os.path.join(work, "wizard.py"), proc.stdout)
         self.assertIn(os.path.join(work, "setup.sh"), proc.stdout)
+
+
+    def test_setup_timezone_owner_word_beats_host(self):
+        # First-run bark 2026-12-23: TZ/NEXTACTION_TZ=Asia/Jakarta
+        # on a UTC host still printed cron --tz Etc/UTC, so the
+        # copy-paste morning digest landed 15:00 WIB. Owner's zone
+        # must win, be named, and a typo must fail plainly.
+        here = os.path.dirname(os.path.abspath(__file__))
+        work = tempfile.mkdtemp()
+        shutil.copy(os.path.join(here, "setup.sh"),
+                    os.path.join(work, "setup.sh"))
+        engine_dir = os.path.join(work, "skill", "nextaction",
+                                  "scripts")
+        os.makedirs(engine_dir)
+        shutil.copy(os.path.join(here, "skill", "nextaction",
+                                 "scripts", "nextaction.py"),
+                    os.path.join(engine_dir, "nextaction.py"))
+
+        def run(args, extra_env):
+            env = dict(os.environ, **extra_env)
+            return subprocess.run(
+                ["bash", "setup.sh", "--skip-openclaw", *args],
+                cwd=work, capture_output=True, text=True,
+                timeout=60, env=env)
+
+        proc = run([], {"NEXTACTION_TZ": "Asia/Jakarta",
+                        "TZ": "Asia/Jakarta"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("--tz Asia/Jakarta", proc.stdout)
+        self.assertIn("Timezone below: Asia/Jakarta "
+                      "(from NEXTACTION_TZ)", proc.stdout)
+        self.assertNotIn("--tz Etc/UTC", proc.stdout)
+
+        proc = run(["--timezone", "Europe/London"],
+                   {"NEXTACTION_TZ": "Asia/Jakarta"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("--tz Europe/London", proc.stdout)
+
+        proc = run(["--timezone", "Jakarta"], {})
+        self.assertEqual(proc.returncode, 2, proc.stdout)
+        self.assertIn("not a real IANA timezone", proc.stdout)
+        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+
+        proc = run(["--timezone"], {})
+        self.assertEqual(proc.returncode, 2, proc.stdout)
+        self.assertIn("--timezone needs an IANA zone", proc.stdout)
+
 
 
 if __name__ == "__main__":

@@ -557,6 +557,18 @@ function loadState(){
   try {
     var s = JSON.parse(raw);
     if (!s || !Array.isArray(s.deals) || !s.deals.length) return false;
+    /* Saved state is untrusted: an older or corrupted shape must
+       fall back to the seed story, never crash the page to $0. */
+    var plain = function (x) { return !!x && typeof x === "object" && !Array.isArray(x); };
+    if (!s.deals.every(function (d) {
+      return plain(d) && typeof d.id === "string" && typeof d.person === "string";
+    })) return false;
+    if (s.outbox !== undefined && (!Array.isArray(s.outbox) ||
+        !s.outbox.every(function (o) { return plain(o) && typeof o.person === "string"; })))
+      return false;
+    if (s.undoStack !== undefined && (!Array.isArray(s.undoStack) ||
+        !s.undoStack.every(function (u) { return plain(u) && typeof u.label === "string"; })))
+      return false;
     deals = s.deals;
     selectedId = s.selectedId || deals[0].id;
     undoStack = Array.isArray(s.undoStack) ? s.undoStack : [];
@@ -566,11 +578,11 @@ function loadState(){
     searchQuery = s.searchQuery || "";
     outbox = Array.isArray(s.outbox) ? s.outbox : [];
     extractedTexts = s.extractedTexts || {};
-    if (s.ledgerHtml){
+    if (typeof s.ledgerHtml === "string" && s.ledgerHtml){
       $("ledger").innerHTML = s.ledgerHtml;
       $("ledgerEmpty").hidden = true;
     }
-    $("draftText").value = s.draftText || "";
+    $("draftText").value = typeof s.draftText === "string" ? s.draftText : "";
     draftDealId = s.draftDealId || null;
     $("draftState").innerHTML = s.draftState || "";
     $("approveBtn").disabled = s.approveDisabled !== false;
