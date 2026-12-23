@@ -818,3 +818,10 @@ ranking no longer compares raw amounts: IDR 9,000,000 no longer
 outranks $6,000 at Start here/queue or any amount tiebreak;
 lateness and dates rank, amount only inside one currency, no
 invented FX. Tests 380/380 root, engine 336, spend $0.
+2026-12-23 06:58 WIB: Q10/Q12/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Pro journey
+import-to-restore timed with world-state assertions; provenance now
+survives export cycles: confirm verifies restored source ids,
+re-forwarding a processed message stays a duplicate instead of
+resurrecting finished work, second export keeps original ids.
+Tests 381/381 root, engine 337, spend $0.

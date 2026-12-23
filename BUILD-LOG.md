@@ -2774,3 +2774,30 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   copies identical, README count claim updated. Spend $0/$0.05.
   Q10/Q8 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 06:58 WIB pro journey import-to-restore: provenance survives export (big lane Q10/Q12/Q7)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro seller journey timed end to end: HubSpot-style import
+  (dry-run then real, same first names, won unpaid, lost, IDR),
+  forwarded amount raise, draft packet, done, backup, corrupt store
+  (plain error naming the exact restore command), restore, export,
+  re-import into a fresh store. World state held: totals and digest
+  identical after restore and after export/re-import, 5.1s.
+- Bark reproduced: provenance and idempotency died across the
+  export restore. `confirm --source-msg-id wa-1` in the re-imported
+  store said not stored, re-forwarding wa-1 resurrected the next
+  action the owner had finished, and a second export dropped wa-1
+  from sources entirely. A pro switching machines would duplicate
+  work the digest said was done.
+- Fix at the root: one _deal_source_ids helper (fact sources plus
+  imported_sources). Export unions both, so original ids survive
+  repeated cycles; confirm recognises restored ids and says
+  restored_from_export; apply treats a restored source id for the
+  same person as a duplicate (owner corrections exempt). Timeline
+  now reads "last touched 23 Dec", not the raw field name.
+- Dogfooded the same journey: confirm wa-1 stored true
+  restored_from_export, re-forward duplicate with relay, finished
+  action stays finished, second export keeps wa-1. Regression test
+  added. Spend $0/$0.05. Q10/Q12/Q7 strengthened, grades unchanged;
+  lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
+  still unproven live.

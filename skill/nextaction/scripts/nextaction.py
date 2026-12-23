@@ -1443,6 +1443,20 @@ def _validate_store(data):
 
 
 
+def _deal_source_ids(deal):
+    """Every source id this deal carries: fact sources plus the
+    original ids an export preserved in imported_sources. Provenance
+    must survive export -> import -> export, or confirm and the
+    re-forward duplicate guard forget messages already processed."""
+    ids = {f["source_msg_id"] for f in deal.get("facts") or []
+           if f.get("source_msg_id")}
+    for f in deal.get("facts") or []:
+        if f.get("field") == "imported_sources" and f.get("value"):
+            ids.update(x.strip() for x in str(f["value"]).split(";")
+                       if x.strip())
+    return ids
+
+
 def _stage_odds_note():
     odds = ", ".join(
         f"{stage} {int(STAGE_PROBABILITY[stage] * 100)}%"
@@ -2255,15 +2269,24 @@ class Store:
         facts = [f for d in self.data["deals"]
                  for f in d.get("facts", [])
                  if f.get("source_msg_id") == source_msg_id]
+        # A store restored from a CSV export carries the original
+        # message ids in imported_sources, not as fact sources.
+        # Those messages were processed; saying "not stored" would
+        # invite a duplicate re-forward.
+        restored = [d for d in self.data["deals"]
+                    if not any(f.get("source_msg_id") == source_msg_id
+                               for f in d.get("facts", []))
+                    and source_msg_id in _deal_source_ids(d)]
         deals = sorted({d["id"] for d in self.data["deals"]
-                        for f in d.get("facts", [])
-                        if f.get("source_msg_id") == source_msg_id})
+                        if source_msg_id in _deal_source_ids(d)})
         questions = [q for q in self.data["questions"]
                      if q.get("source_msg_id") == source_msg_id]
-        ok = bool(facts or questions)
+        ok = bool(facts or questions or restored)
         return {"ok": ok, "stored": ok,
                 "source_msg_id": source_msg_id,
                 "facts": len(facts), "deal_ids": deals,
+                **({"restored_from_export": True} if restored
+                   and not facts else {}),
                 "questions_waiting": len(questions),
                 "store": os.path.abspath(self.path),
                 **({} if ok else {"error":
@@ -3128,6 +3151,29 @@ class Store:
                             "relay": (f"Already stored: that update "
                                       f"about {ev['person']} was "
                                       f"forwarded before, so nothing "
+                                      f"changed.")}
+        # Restored-from-export duplicate: the original message id
+        # survived in imported_sources even though its evidence
+        # quote and event hash did not. Re-forwarding it must not
+        # resurrect a next action the owner already finished.
+        if not owner_channel and not ev.get("correction"):
+            _people = {q["id"] for q in self.data["people"]
+                       if norm(q.get("name")) == norm(ev["person"])
+                       or norm(ev["person"]) in
+                       [norm(a) for a in q.get("aliases") or []]}
+            for _deal in self.data["deals"]:
+                if _deal.get("person_id") not in _people:
+                    continue
+                if src in _deal_source_ids(_deal) and not any(
+                        f.get("source_msg_id") == src
+                        for f in _deal.get("facts") or []):
+                    return {"ok": True, "duplicate": True,
+                            "applied": [], "queued": [],
+                            "restored_from_export": True,
+                            "relay": (f"Already stored: that update "
+                                      f"about {ev['person']} was "
+                                      f"forwarded before and restored "
+                                      f"from an export, so nothing "
                                       f"changed.")}
         today = parse_date(today) if today else owner_today()
         self._snapshot(f"apply {src} ({ev['person']})", today)
@@ -5776,7 +5822,9 @@ class Store:
                   "snooze_cleared": "woke from snooze",
                   "champion": "champion",
                   "economic_buyer": "economic buyer",
-                  "imported_sources": "imported sources"}
+                  "imported_sources": "imported sources",
+                  "last_touched": "last touched",
+                  "amount_paid": "amount paid"}
         lines = [f"# {esc(r['person'])}"
                  + (f" ({esc(r['company'])})" if r["company"] else ""),
                  ""]
@@ -5826,7 +5874,7 @@ class Store:
                         value = value.title()
                     if field in ("due_date", "close_date",
                                  "invoice_due_date",
-                                 "snoozed_until") \
+                                 "snoozed_until", "last_touched") \
                             and isinstance(value, str):
                         value = _fmt_date(value)
                     if field == "amount" and isinstance(
@@ -7499,8 +7547,7 @@ class Store:
                         cell(d.get("champion")),
                         cell(d.get("economic_buyer")),
                         cell(d.get("lost_reason")),
-                        cell(";".join(sorted(
-                            {f["source_msg_id"] for f in d["facts"]}))),
+                        cell(";".join(sorted(_deal_source_ids(d)))),
                         d.get("snoozed_until") or "",
                         d.get("last_touched") or ""])
         return buf.getvalue()

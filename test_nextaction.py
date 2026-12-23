@@ -5531,6 +5531,40 @@ class TestConfirmSourceVerifyAfterClaim(unittest.TestCase):
             self.assertFalse(c["stored"])
             self.assertIn("do not say stored", c["error"])
 
+    def test_confirm_and_duplicate_survive_export_restore(self):
+        # Pro journey bark 2026-12-23: after export -> fresh import,
+        # confirm said wa-1 was not stored, re-forwarding it
+        # resurrected a finished next action, and a second export
+        # dropped wa-1 from sources entirely.
+        with tempfile.TemporaryDirectory() as td:
+            s = self._store(td)
+            text = "budget is now $5,200, send quote v2 tomorrow"
+            ev = {"source_msg_id": "wa-1", "person": "Maya Chen",
+                  "company": "Northwind", "amount": 5200,
+                  "stage": "proposal",
+                  "next_action": "Send revised quote v2",
+                  "due_date": "2026-12-24",
+                  "evidence": text, "source_text": text}
+            r = s.apply_event(ev, today="2026-12-23")
+            self.assertTrue(r["ok"], r)
+            s.done(r["deal_id"], today="2026-12-23")
+            fresh = EngineStore(os.path.join(td, "fresh.json"))
+            imp = fresh.import_csv(s.export_csv(), "export.csv",
+                                   today="2026-12-23")
+            self.assertTrue(imp["ok"], imp)
+            c = fresh.confirm_source("wa-1")
+            self.assertTrue(c["ok"], c)
+            self.assertTrue(c["stored"], c)
+            self.assertEqual(c["deal_ids"], [r["deal_id"]])
+            again = fresh.apply_event(dict(ev), today="2026-12-23")
+            self.assertTrue(again.get("duplicate"), again)
+            deal = fresh.data["deals"][0]
+            self.assertIsNone(deal["next_action"], deal)
+            self.assertIn("wa-1", fresh.export_csv())
+            self.assertIn("last touched 23 Dec",
+                          fresh.timeline_markdown("Maya Chen",
+                                                  "2026-12-23"))
+
     def test_confirm_missing_store_names_workspace(self):
         with tempfile.TemporaryDirectory() as td:
             s = EngineStore(os.path.join(td, "nope.json"))
