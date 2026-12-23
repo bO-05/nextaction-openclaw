@@ -1159,3 +1159,54 @@ sequential OpenClaw calls, one 5-32s live call saved per rerun,
 progress line before every probe instead of silent half-minutes).
 Q2 stays PARTIAL, grade unchanged, unchanged count 3+ rising;
 live chat still needs owner Gateway/model/channel setup.
+
+2026-12-23 18:08 WIB: 18:00 batch push public at 0b12432, cloneable head now matches claimed 445 tests. Q2/Q3/Q10/Q13 PARTIAL unchanged, unchanged count 3+ rising, WhatsApp unproven.
+
+2026-12-23 18:18 WIB Q2/Q10: unscheduled deals ranked by close
+urgency, queue rows show close date (500-import bark above).
+Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+
+rising, scored at local stack md5 d08ab516, engine 383, full
+446 ran OK 1 skipped. Open barks: token burn, 41s/110k inbound,
+WhatsApp/draft unproven live.
+
+2026-12-23 18:28 WIB Q3/Q10: draft packet next-action lateness
+no longer borrows invoice lateness (8d invoice vs 3d chase
+conflated in packet, now separate). Grade PARTIAL
+Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising, scored at
+local stack md5 14e67745, engine 384, full 447 ran OK
+1 skipped. Open barks: token burn, 41s/110k inbound,
+WhatsApp/draft unproven live.
+
+2026-12-23 18:38 WIB Q10/Q2: sample isolation enforced on the
+restore path (demo store over real store presented $32,300 of
+invented pipeline as real; now refused, CSV export names the
+simulated sample). Grade PARTIAL Q2/Q3/Q10/Q13 unchanged,
+unchanged count 3+ rising, scored at local stack md5 21893500,
+engine 385, full 448 ran OK 1 skipped. Open barks: token burn,
+41s/110k inbound, WhatsApp/draft unproven live.
+
+Fixed in 2026-12-23 18:48 loop run: snoozed won invoice chase
+now restores from its own CSV export (import refused the row,
+won money lost); snoozed lost still refused. Suite 449 ran
+OK 1 skipped, engine 386. Q10 restore journey strengthened;
+Q2/Q3/Q10/Q13 stay PARTIAL, unchanged count 3+ rising.
+
+Run 18:58 WIB done locally: Q10/Q8 decisive weekly-review money lane. Bark: won $0 free pilot read digest Start here "send invoice ($0)"; won $0 invoiced due 20 Dec read "chase payment ($0), 3d late" in digest/review/draft, beside totals $0 outstanding. Fix root: money-chase lens (uninvoiced/overdue/waiting) and draft purpose require known amount with outstanding > 0; amount-not-set win still chases; review Won row/clear line and draft payment line say nothing owed, never late. Exact CLI re-dogfood fresh store: digest "Nothing needs you today", review 1 won $0 no chase. Expert bark two answers, persona solo seller with free pilot / judge scanning money actions: (1) not impressed before, impressed on this path after; (2) bark was a $0 balance as top money chase forever. Bark count 1 class before, 0 after; open barks: WhatsApp intake + in-channel draft-approve-send unproven live (owner-gated), 41s/110k-token inbound (OpenClaw base). Tests full root 450 ran OK 1 skipped, engine 387. Grade before/after PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ and rising; next unit decisive lane specific to lowest PARTIAL, not zero-money/review repeat. Spend $0/$0.05. Timeouts: 0.
+Next resume: decisive Q2/Q13 lane or WhatsApp boundary proof; stack locally, next batch 22:00 WIB Dec 23, no card. Do not duplicate zero-amount money-chase lane.
+Stacked locally, NOT pushed; batch window 22:00 WIB Dec 23. Files: nextaction.py x6 md5 bcc1716b, test_nextaction.py x2 md5 54586018, test_demo.py x2 count 387, repo/README.md count 387, BUILD-LOG/AUDIT-RUBRIC/LOOP-CHECKPOINT x2. Spend $0/$0.05.
+
+2026-12-23 19:08 WIB Q10/Q2: queue and digest now agree on
+whose miss it is (waiting-on-them ranked as owner overdue #1,
+now owner-owed first, waiting labelled chase). Grade PARTIAL
+Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising, scored at
+local stack md5 a8d7b65e, engine 388, full 451 ran OK
+1 skipped. Open barks: 41s/110k inbound, WhatsApp/draft
+unproven live.
+
+2026-12-23 19:22 WIB: Q10/Q2 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Same-stage champion move no longer overwrites old-account deal before answer; held whole, answer splits, $4,500 + $6,000 both in digest. Tests full root 452 ran OK 1 skipped, engine 389, spend $0.
+
+2026-12-23 19:32 WIB: Q13/Q10 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Queue paging makes digest full-queue promise keepable at 61-deal scale (offset page #21, limit 0 to #61). Tests full root 453 ran OK 1 skipped, engine 390, spend $0.
+
+2026-12-23 19:38 WIB: Q10/Q2 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Undated waiting done crashed digest (KeyError days_overdue); fixed at Start-here root, regression test, engine 391, full root 454 ran OK 1 skipped. WhatsApp unproven.
+
+2026-12-23 19:48 WIB: Q10/Q2 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Malformed intake email queues email_invalid instead of storing as sourced fact (rename already refused it); corrected answer lands. Tests full root 455 ran OK 1 skipped, engine 392, scored at local stack md5 bdf1a7d5. WhatsApp unproven.

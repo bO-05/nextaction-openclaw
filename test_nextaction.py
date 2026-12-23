@@ -953,15 +953,45 @@ class TestDigestSearchUndo(unittest.TestCase):
         r2 = fresh.import_csv(s.export_csv(), "nextaction-export.csv",
                               today="2026-12-22")
         self.assertEqual(r2["created_deals"], 0)
-        # A closed deal carrying a park date is a broken row.
+        # A lost deal carrying a park date is a broken row.
         bad = Store()
         rb = bad.import_csv(
             "person,title,stage,amount,snoozed_until\n"
-            "Maya Chen,Website,won,12000,2027-01-10\n",
+            "Maya Chen,Website,lost,12000,2027-01-10\n",
             "bad.csv", today="2026-12-22")
         self.assertEqual(rb["created_deals"], 0)
-        self.assertIn("closed deal cannot be snoozed",
+        self.assertIn("lost deal cannot be snoozed",
                       rb["bad_rows"][0]["reason"])
+
+    def test_csv_round_trip_keeps_snoozed_won_invoice_chase(self):
+        # Bark 2026-12-23 pro restore journey: snoozing a won,
+        # invoiced deal (chase after the holidays) then exporting
+        # CSV made its own export unrestorable; fresh import
+        # refused the row as a snoozed closed deal and the won
+        # money vanished. Won may park; lost may not.
+        s = Store()
+        s.apply_event(ev(person="Budi Santoso", company="PT Maju",
+                         amount=5000, stage="won",
+                         payment_status="invoiced",
+                         invoice_due_date="2026-12-10",
+                         next_action="chase invoice",
+                         due_date="2026-12-21"),
+                      today="2026-12-23")
+        self.assertTrue(s.snooze("d001", until="2027-01-15",
+                                 today="2026-12-23")["ok"])
+        before = s.digest_markdown("2026-12-23")
+        fresh = Store()
+        r = fresh.import_csv(s.export_csv(),
+                             "nextaction-export.csv",
+                             today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["created_deals"], 1)
+        deal = fresh.data["deals"][0]
+        self.assertEqual(deal["stage"], "won")
+        self.assertEqual(deal["snoozed_until"], "2027-01-15")
+        self.assertEqual(fresh.digest_markdown("2026-12-23"),
+                         before)
+        self.assertIn("## Snoozed (1)", before)
 
     def test_csv_round_trip_keeps_stage_age_and_close_dating(self):
         # Pro journey 2026-12-23: export -> fresh import reset
@@ -2990,6 +3020,49 @@ class TestDailyWeekBarks(unittest.TestCase):
                 Store(path).restore(bad)
             self.assertEqual(Store(path).totals()["open_pipeline"], 1200)
 
+    def test_demo_sample_never_restores_over_real_store(self):
+        # Owner bark 2026-12-23: restoring the shipped demo store
+        # over a real store presented six invented people as the
+        # owner's pipeline, no simulated label. Restore must refuse
+        # a demo-marked backup into a non-demo store (real, fresh,
+        # or corrupt alike), demo into demo still works, and a CSV
+        # export of the sample names itself simulated.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            demo_path = os.path.join(d, "demo.json")
+            demo = Store(demo_path)
+            demo.data["nextaction_demo"] = True
+            demo.apply_event({"source_msg_id": "demo-001",
+                              "person": "Maya Chen", "amount": 4500},
+                             today="2026-12-20")
+            demo.save()
+            self.assertIn("simulated sample",
+                          " ".join(Store(demo_path).csv_restore_gaps()))
+            real_path = os.path.join(d, "real.json")
+            real = Store(real_path)
+            real.apply_event({"source_msg_id": "m1",
+                              "person": "Real Client", "amount": 9999},
+                             today="2026-12-23")
+            r = Store(real_path).restore(demo_path, today="2026-12-23")
+            self.assertFalse(r["ok"], r)
+            self.assertIn("simulated sample", r["error"])
+            self.assertEqual(Store(real_path).totals()["open_pipeline"],
+                             9999)
+            fresh_path = os.path.join(d, "fresh.json")
+            r = Store(fresh_path).restore(demo_path, today="2026-12-23")
+            self.assertFalse(r["ok"], r)
+            self.assertFalse(os.path.exists(fresh_path))
+            r = Store(demo_path).restore(demo_path, today="2026-12-23")
+            self.assertFalse(r["ok"], r)  # itself, refused as before
+            demo2_path = os.path.join(d, "demo2.json")
+            demo2 = Store(demo2_path)
+            demo2.data["nextaction_demo"] = True
+            demo2.save()
+            r = Store(demo2_path).restore(demo_path, today="2026-12-23")
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(Store(demo2_path).totals()["open_pipeline"],
+                             4500)
+
     def test_restore_over_newer_work_names_what_it_replaced(self):
         # Pro backup/restore bark: backup, correct $12,000 to
         # $99,000, restore the old backup, and the correction
@@ -4305,6 +4378,30 @@ class HumanSurfaceTests(unittest.TestCase):
         self.assertIn("## No due date (1)", md)
         self.assertIn("**Tom Wu** — Send price list", md)
         self.assertIn("$900 · Qualified", md)
+
+    def test_unscheduled_ranked_by_close_urgency_not_store_order(self):
+        # Pro import bark 2026-12-23: 500-deal import, 333 past
+        # expected close, queue No-due-date top 8 were the smallest
+        # deals in store order with no close date shown.
+        s = Store()
+        s.apply_event({"source_msg_id": "u1", "person": "Small Later",
+                       "amount": 1000, "stage": "proposal",
+                       "close_date": "2026-12-28"}, today="2026-12-23")
+        s.apply_event({"source_msg_id": "u2", "person": "Big Slipped",
+                       "amount": 9000, "stage": "proposal",
+                       "close_date": "2026-12-20"}, today="2026-12-23")
+        s.apply_event({"source_msg_id": "u3", "person": "Small Slipped",
+                       "amount": 2000, "stage": "proposal",
+                       "close_date": "2026-12-20"}, today="2026-12-23")
+        s.apply_event({"source_msg_id": "u4", "person": "No Close",
+                       "amount": 50000, "stage": "proposal"},
+                      today="2026-12-23")
+        self.assertEqual(
+            [r["person"] for r in s.unscheduled("2026-12-23")],
+            ["Big Slipped", "Small Slipped", "Small Later", "No Close"])
+        md = s.queue_markdown("2026-12-23")
+        self.assertLess(md.index("Big Slipped"), md.index("Small Later"))
+        self.assertIn("closes 20 Dec", md)
 
     def test_review_no_none_wall_and_summary_first(self):
         # Owner bark 2026-12-22: empty-store review printed nine
@@ -7139,6 +7236,37 @@ class TestDraftPacket20261222(unittest.TestCase):
         self.assertIn("Acme Foods", s.export_csv())
         self.assertIn("Beta Retail", s.export_csv())
 
+    def test_same_stage_move_holds_then_splits(self):
+        # Same stage, different amount at the new company used
+        # to salvage past the identity question: the update
+        # overwrote the old deal ($4,500 overdue became $6,000
+        # under the old label) before any answer, and answering
+        # relabelled it so the old account vanished.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", amount=4500,
+                         stage="proposal",
+                         next_action="Send revised quote",
+                         due_date="2026-12-20"), today="2026-12-23")
+        r = s.apply_event(ev(source_msg_id="m2",
+                             company="Brightpath Clinics",
+                             amount=6000, stage="proposal",
+                             next_action="Send Brightpath quote",
+                             due_date="2026-12-28"),
+                          today="2026-12-23")
+        self.assertEqual(r["queued"], ["person_ambiguous"])
+        self.assertEqual(s.totals()["open_pipeline"], 4500)
+        self.assertIn("Send revised quote",
+                      s.digest_markdown("2026-12-23"))
+        a = s.answer(question=1, person_id="p001",
+                     today="2026-12-23")
+        self.assertTrue(a["ok"], a)
+        deals = {d["company"]: d for d in s.data["deals"]}
+        self.assertEqual(set(deals),
+                         {"Northwind Bakery", "Brightpath Clinics"})
+        self.assertEqual(deals["Northwind Bakery"]["amount"], 4500)
+        self.assertEqual(deals["Brightpath Clinics"]["amount"], 6000)
+        self.assertEqual(s.totals()["open_pipeline"], 10500)
+
 
 
 
@@ -8553,6 +8681,174 @@ class TestIdentityFactProvenance(unittest.TestCase):
         self.assertIn("maya@northwindbakery.example",
                       email_facts[0]["evidence"])
 
+
+class TestDraftPacketLateness20261223(unittest.TestCase):
+    def test_next_action_lateness_is_not_invoice_lateness(self):
+        # Bark 2026-12-23 18:28: won+invoiced deal, invoice due
+        # 15 Dec (8d late), chase next action due 20 Dec (3d
+        # late); packet read "was due 20 Dec, 8d late" because
+        # days_overdue came from the queue row's earliest
+        # obligation. Each lateness must match its own date.
+        s = Store()
+        r = s.apply_event(ev(
+            source_msg_id="m1", person="Ivy Invoice",
+            company="InvCo", stage="won", amount=5000,
+            payment_status="invoiced",
+            invoice_due_date="2026-12-15",
+            next_action="chase invoice",
+            due_date="2026-12-20"),
+            today="2026-12-23")
+        p = s.draft_packet(r["deal_id"], today="2026-12-23")
+        self.assertTrue(p["ok"])
+        self.assertEqual(p["days_overdue"], 3)
+        self.assertEqual(p["invoice_days_overdue"], 8)
+        self.assertIn("was due 20 Dec, 3d late", p["relay"])
+        self.assertIn("invoice due 15 Dec, 8d late", p["relay"])
+        self.assertNotIn("was due 20 Dec, 8d late", p["relay"])
+
+
+    def test_zero_amount_win_is_not_a_money_chase(self):
+        # Bark 2026-12-23: won $0 free pilot read "Start here:
+        # send invoice ($0)"; $0 invoiced read "chase payment
+        # ($0), 3d late", beside $0 outstanding in totals.
+        for kw in (dict(amount=0, stage="won"),
+                   dict(amount=0, stage="won",
+                        payment_status="invoiced",
+                        invoice_due_date="2026-12-20")):
+            s = Store()
+            s.apply_event(ev(**kw), today="2026-12-22")
+            md = s.digest_markdown("2026-12-23")
+            self.assertNotIn("send invoice", md)
+            self.assertNotIn("chase payment", md)
+            self.assertIn("Nothing needs you today", md)
+            rv = s.review_markdown("2026-12-23")
+            self.assertNotIn("won but not invoiced", rv)
+            self.assertNotIn("invoice overdue, chase", rv)
+            pkt = s.draft_packet(s.data["deals"][0]["id"],
+                                 today="2026-12-23")
+            self.assertEqual(pkt["purpose"], "follow-up")
+            self.assertIn("nothing owed", pkt["relay"])
+            self.assertNotIn("3d late", pkt["relay"])
+        # Amount not set still chases: owner must set it.
+        s = Store()
+        s.apply_event(ev(stage="won"), today="2026-12-22")
+        self.assertIn("send invoice",
+                      s.digest_markdown("2026-12-23"))
+
+
+    def test_queue_owner_owed_before_waiting_on_them(self):
+        # Bark 2026-12-23: digest separated waiting-on-them from
+        # owner-owed, but queue ranked "Waiting for A reply (3d
+        # overdue)" above the owner's own late promises, calling
+        # their lateness the owner's miss.
+        s = Store()
+        for mid, person, action in (
+                ("m1", "A One", "Waiting for A reply"),
+                ("m2", "B Two", "waiting on finance approval"),
+                ("m3", "C Three", "Chase if no reply"),
+                ("m4", "D Four", "Send revised quote")):
+            s.apply_event(ev(source_msg_id=mid, person=person,
+                             company=person + "Co", amount=5000,
+                             stage="proposal", next_action=action,
+                             due_date="2026-12-20"),
+                          today="2026-12-23")
+        rows = s.queue("2026-12-23")
+        self.assertEqual([r["person"] for r in rows],
+                         ["C Three", "D Four", "A One", "B Two"])
+        md = s.queue_markdown("2026-12-23")
+        self.assertIn("their date 3d ago, chase", md)
+        self.assertNotIn("Waiting for A reply (3d overdue)", md)
+        self.assertIn("Chase if no reply (3d overdue)", md)
+
+
+    def test_full_queue_promise_is_reachable_by_paging(self):
+        # Pro bark 2026-12-23: digest said "Ask for the full queue
+        # to see every one" over 61 overdue deals, but queue
+        # markdown capped at 20 dated + 8 undated with no paging,
+        # so rows 21+ were unreachable in the chat surface.
+        s = Store()
+        for i in range(25):
+            s.apply_event(ev(source_msg_id=f"q{i}", person=f"P{i:02d}",
+                             company=f"Co{i:02d}", amount=1000 + i,
+                             stage="proposal", next_action="Send quote",
+                             due_date="2026-12-20"), today="2026-12-23")
+        for i in range(10):
+            s.apply_event(ev(source_msg_id=f"u{i}", person=f"U{i:02d}",
+                             company=f"UCo{i:02d}", amount=500 + i,
+                             stage="proposal", next_action="Call them"),
+                          today="2026-12-23")
+        first = s.queue_markdown("2026-12-23")
+        self.assertIn("…and 5 more dated follow-ups", first)
+        self.assertIn("Ask for the next 20, or the full queue", first)
+        self.assertIn("…and 2 more with no due date", first)
+        nxt = s.queue_markdown("2026-12-23", offset=20)
+        self.assertIn("21. **", nxt)
+        self.assertIn("25. **", nxt)
+        self.assertNotIn("more dated follow-ups", nxt)
+        full = s.queue_markdown("2026-12-23", limit=0)
+        self.assertIn("25. **", full)
+        self.assertIn("U09", full)
+        self.assertNotIn("more dated follow-ups", full)
+        self.assertNotIn("more with no due date", full)
+        past = s.queue_markdown("2026-12-23", offset=99)
+        self.assertIn("No dated follow-ups from #100", past)
+        self.assertIn("25 dated follow-ups", past)
+
+    def test_digest_undated_waiting_done_does_not_crash(self):
+        # Bark 2026-12-23: done with a waiting next action and no
+        # chase date (the exact no-date path the draft packet
+        # instructs) crashed the morning digest with KeyError
+        # days_overdue, exit 1, no digest at all. A waiting deal
+        # due today also read "Needs you: 1" with no Start here.
+        s = Store()
+        s.apply_event(ev(amount=10000, stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-20"), today="2026-12-23")
+        s.done("d001", next_action="Wait for reply",
+               today="2026-12-23")
+        digest = s.digest_markdown("2026-12-23")
+        self.assertIn("Start here: chase Maya Chen ($10,000) — "
+                      "Wait for reply, no chase date set.", digest)
+        s2 = Store()
+        s2.apply_event(ev(amount=10000, stage="proposal",
+                          next_action="Waiting for Maya reply",
+                          due_date="2026-12-23"), today="2026-12-23")
+        digest2 = s2.digest_markdown("2026-12-23")
+        self.assertIn("Start here: chase Maya Chen ($10,000) — "
+                      "Waiting for Maya reply, their date is today.",
+                      digest2)
+
+
+class TestMalformedEmailIntake(unittest.TestCase):
+    def test_malformed_email_queues_deal_still_stores(self):
+        # 2026-12-23 bark: intake stored "maya@" and
+        # "maya@@northwind.example" as sourced contact facts while
+        # rename --email refused the same shapes as malformed.
+        for bad in ("maya@", "maya@@northwind.example",
+                    "maya northwind.example"):
+            s = Store()
+            r = s.apply_event(ev(amount=4500, stage="proposal",
+                                 next_action="Send quote",
+                                 due_date="2026-12-20", email=bad),
+                              today="2026-12-23")
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(r["queued"], ["email_invalid"], r)
+            self.assertIn(bad, r["queued_question"])
+            self.assertIsNone(s.data["people"][0].get("email"))
+            self.assertEqual(s.totals()["open_pipeline"], 4500)
+            # Yes cannot bless the broken address; a corrected
+            # address lands, a malformed correction refuses.
+            self.assertFalse(s.answer(yes=True,
+                                      today="2026-12-23")["ok"])
+            self.assertFalse(s.answer(
+                email="maya@@northwind.example",
+                today="2026-12-23")["ok"])
+            ok = s.answer(email="Maya@Northwind.example",
+                          today="2026-12-23")
+            self.assertTrue(ok["ok"], ok)
+            self.assertEqual(s.data["people"][0]["email"],
+                             "maya@northwind.example")
+            self.assertEqual(s.data["questions"], [])
 
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):

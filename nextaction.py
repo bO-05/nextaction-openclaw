@@ -197,7 +197,9 @@ FIELD_PHRASES = {
     "is not one of the pipeline stages)",
     "stage_reopen_terminal": "reopening a closed deal",
     "next_action": "the next action", "company": "the company",
-    "email": "the email address", "aliases": "the alternate name",
+    "email": "the email address",
+    "email_invalid": "the email address (it did not read as an "
+    "email address)", "aliases": "the alternate name",
     "person": "who this is about", "lost_reason": "the reason it was lost",
     "lost_reason_without_lost": "the lost reason (the deal is not "
     "marked lost)", "currency": "the currency",
@@ -245,6 +247,7 @@ FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
               "stage_unknown": "stage",
               "stage_reopen_terminal": "stage",
               "currency_invalid": "currency",
+              "email_invalid": "email",
               "currency_conflict": "currency",
               "lost_reason_without_lost": "lost_reason",
               "terminal_deal_change": "stage",
@@ -313,6 +316,20 @@ def _clean_str(v):
     # stored field is one line; collapse all whitespace runs.
     v = " ".join(v.split())
     return v or None
+
+
+def _email_shape_ok(email):
+    """One address shape on every path: intake, owner correction,
+    and question answers agree on what reads as an email. Intake
+    used to accept "maya@" and "maya@@x.example" as sourced facts
+    while rename refused the same shapes as malformed."""
+    return (isinstance(email, str) and len(email) <= 200
+            and email.count("@") == 1
+            and bool(email.split("@")[0])
+            and "." in email.split("@")[1]
+            and not email.split("@")[1].startswith(".")
+            and not email.split("@")[1].endswith(".")
+            and not any(c.isspace() for c in email))
 
 
 def _esc_md(v):
@@ -1055,14 +1072,20 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
                     r"|after\s+the\s+break|next\s+week|tomorrow|today)"
                     r"\s*$", "", v, flags=re.I).strip() or v
             out[key] = v
+    email_invalid = False
     if ev.get("email") is not None:
         email = _clean_str(ev["email"])
         if email is None and isinstance(ev["email"], str):
             pass  # empty email means absent, never reject whole event
-        elif email is None or "@" not in email or any(c.isspace() for c in email):
+        elif email is None:
             return None, "email must be a string containing @"
         if email:
             out["email"] = email.lower()
+            # A malformed address queues like an invalid amount:
+            # the deal still stores, the broken address never
+            # lands as a contact fact, and the owner can answer
+            # with the corrected address.
+            email_invalid = not _email_shape_ok(out["email"])
     if ev.get("aliases") is not None:
         if not isinstance(ev["aliases"], list) or \
                 any(not isinstance(a, str) for a in ev["aliases"]):
@@ -1089,6 +1112,11 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
                      else "unknown fields")
             return None, f"uncertain_fields names {named}: {', '.join(bad)}"
         out["uncertain_fields"] = list(dict.fromkeys(uf))
+    if email_invalid:
+        uf = list(out.get("uncertain_fields") or [])
+        if "email" not in uf:
+            uf.append("email")
+        out["uncertain_fields"] = uf
     if ev.get("confidence") is not None:
         c = ev["confidence"]
         if isinstance(c, bool) or not isinstance(c, (int, float)) \
@@ -2902,6 +2930,28 @@ class Store:
                 f"(no people/deals lists), so nothing was restored")
         backup = Store(from_path)
         backup._load()  # raises plainly if not a valid store
+        if backup.data.get("nextaction_demo") is True:
+            # Sample isolation (owner bark 2026-12-23): restoring
+            # the shipped demo store over a real store turned six
+            # invented people into the owner's pipeline with no
+            # simulated label. The sample only ever restores into
+            # a store that is itself the marked sample.
+            dest_demo = False
+            try:
+                with open(self.path, encoding="utf-8") as f:
+                    dest = _json_load(f)
+                dest_demo = (isinstance(dest, dict)
+                             and dest.get("nextaction_demo") is True)
+            except (OSError, ValueError):
+                dest_demo = False
+            if not dest_demo:
+                return {"ok": False, "error":
+                        f"{from_path} is the simulated sample "
+                        "pipeline (invented people), so nothing was "
+                        "restored; restoring it would replace your "
+                        "real deals with sample data. Pick a backup "
+                        "of your real store, or run demo.py for the "
+                        "sample."}
         restored = _json_loads(_json_dumps(backup.data))
         def fact_dates(data):
             return [f["on"] for d in data.get("deals", [])
@@ -3101,7 +3151,7 @@ class Store:
                      "no invoice is overdue"),
                     ("Won, not invoiced yet",
                      _uninvoiced,
-                     "every won deal is invoiced or paid"),
+                     "no won deal needs an invoice sent"),
                     ("Invoices waiting on them",
                      _waiting_inv,
                      "no invoice is waiting"),
@@ -3305,6 +3355,8 @@ class Store:
                     bits.append("invoiced" + (
                         f", due {_fmt_date(x['invoice_due_date'])}"
                         if x.get("invoice_due_date") else ""))
+                elif x["stage"] == "won" and x.get("amount") == 0:
+                    bits.append("nothing owed")
                 elif x["stage"] == "won":
                     bits.append("won, not invoiced yet")
                 if x["stage"] == "lost" and x.get("lost_reason"):
@@ -3559,8 +3611,36 @@ class Store:
             belongs_elsewhere = any(
                 q["id"] != person["id"] and q.get("company")
                 and norm(q["company"]) == norm(company) for q in people)
-            corroborated = belongs_elsewhere
-            if not corroborated:
+            # Champion-move shape is not cross-contamination: same
+            # titled deal at the old account, but a different
+            # amount or an earlier stage at the new company.
+            # Salvaging here nulls the company and the update
+            # overwrites the old deal's money and promise before
+            # the owner answers (2026-12-23 bark: Northwind
+            # $4,500 overdue became Brightpath $6,000 under the
+            # Northwind label, then vanished on answer). Hold
+            # the whole update for the same/new-person answer;
+            # confirming splits a second deal at the new account.
+            moved = False
+            for d in self.data["deals"]:
+                if d["person_id"] != person["id"] \
+                        or not ev.get("deal_title") \
+                        or norm(d["title"]) != norm(ev["deal_title"]):
+                    continue
+                acct = d.get("company") or person.get("company")
+                if not acct or norm(acct) == norm(company):
+                    continue
+                amt = ev.get("amount")
+                if amt is not None and d.get("amount") is not None \
+                        and float(amt) != float(d["amount"]):
+                    moved = True
+                if ev.get("stage") in STAGES \
+                        and d.get("stage") in STAGES \
+                        and STAGES.index(ev["stage"]) \
+                        < STAGES.index(d["stage"]):
+                    moved = True
+            corroborated = belongs_elsewhere and not moved
+            if not corroborated and not moved:
                 for d in self.data["deals"]:
                     if d["person_id"] != person["id"]:
                         continue
@@ -4349,6 +4429,9 @@ class Store:
                             a in person["aliases"] for a in ev["aliases"]))
                 if known:
                     confirmed.add(f)
+                elif f == "email" and not _email_shape_ok(
+                        ev.get("email")):
+                    queued.append("email_invalid")
                 else:
                     queued.append(f)
         if conflicts:
@@ -5043,6 +5126,11 @@ class Store:
             return f"the stage ({value})"
         if field == "currency":
             return f"the currency ({value})"
+        if field == "email":
+            if _email_shape_ok(str(value)):
+                return f"the email address ({value})"
+            return (f"the email address ({value}, which did not "
+                    f"read as an email address)")
         if field == "next_action":
             return f"the next action ({value!r})"
         if field == "champion":
@@ -5082,7 +5170,7 @@ class Store:
                     "amount", "due_date", "close_date",
                     "payment_status", "invoice_due_date",
                     "champion", "economic_buyer", "currency",
-                    "stage", "next_action")
+                    "stage", "next_action", "email")
                 else FIELD_PHRASES.get(f, f.replace("_", " ")))
             # currency + currency_conflict (and kin) name the same
             # held value twice; one phrase per distinct value.
@@ -5565,13 +5653,29 @@ class Store:
         if deal.get("invoice_due_date"):
             invoice_days_overdue = (
                 today_d - parse_date(deal["invoice_due_date"])).days
+        # Bark 2026-12-23: packet paired the queue row's
+        # days_overdue (earliest dated obligation, here the
+        # invoice 8d late) with the deal's own next-action due
+        # date (chase due 20 Dec, 3d late), so the packet read
+        # "was due 20 Dec, 8d late". Packet lateness is computed
+        # from the date it sits beside; invoice lateness stays
+        # in its own field.
+        next_action_days_overdue = (
+            (today_d - parse_date(deal["due_date"])).days
+            if deal.get("due_date") else None)
         purpose = "follow-up"
         cur = deal.get("currency", "USD")
         owed = _outstanding_amount(deal)
         owed_txt = (_fmt_money(owed, cur)
                     if deal.get("amount") is not None
                     else "the invoiced balance")
-        if deal["stage"] == "won" and \
+        nothing_owed = deal.get("amount") is not None and owed == 0
+        if nothing_owed and deal["stage"] == "won":
+            guards.append(
+                "Nothing is owed on this deal (the amount on "
+                "record is fully covered), so the draft must "
+                "not ask for payment or send an invoice.")
+        if deal["stage"] == "won" and not nothing_owed and \
                 deal.get("payment_status") == "invoiced":
             if invoice_days_overdue and invoice_days_overdue > 0:
                 purpose = "chase payment"
@@ -5594,7 +5698,7 @@ class Store:
                     f"{owed_txt} still owed, invoice {when} and "
                     f"not yet overdue: the draft must not call "
                     f"it late or overdue.")
-        elif deal["stage"] == "won" and \
+        elif deal["stage"] == "won" and not nothing_owed and \
                 deal.get("payment_status") in (None, "uninvoiced"):
             purpose = "send the invoice"
             guards.append(
@@ -5692,7 +5796,7 @@ class Store:
                 deal["amount"], deal.get("currency", "USD")),
             "next_action": deal.get("next_action"),
             "due_date": deal.get("due_date"),
-            "days_overdue": row.get("days_overdue"),
+            "days_overdue": next_action_days_overdue,
             "waiting_on_them": row["waiting_on_them"],
             "payment_status": deal.get("payment_status"),
             "amount_paid": _amount_paid(deal) or None,
@@ -5749,13 +5853,20 @@ class Store:
                     and p["amount_paid"] < p["amount"]:
                 split = (f", {_money_display(p)}")
             late = p.get("invoice_days_overdue")
-            late_txt = (f", {late}d late" if late and late > 0
-                        else ", due today" if late == 0 else "")
-            lines.append(f"- Payment: {p['payment_status']}{split}"
-                         + (f", invoice due "
-                            f"{_fmt_date(p['invoice_due_date'])}"
-                            f"{late_txt}"
-                            if p["invoice_due_date"] else ""))
+            # Nothing outstanding: an old invoice date is
+            # history, never "3d late" beside a $0 balance.
+            if p.get("amount") is not None and \
+                    not p.get("outstanding_amount"):
+                lines.append(f"- Payment: {p['payment_status']}"
+                             f"{split}, nothing owed")
+            else:
+                late_txt = (f", {late}d late" if late and late > 0
+                            else ", due today" if late == 0 else "")
+                lines.append(f"- Payment: {p['payment_status']}{split}"
+                             + (f", invoice due "
+                                f"{_fmt_date(p['invoice_due_date'])}"
+                                f"{late_txt}"
+                                if p["invoice_due_date"] else ""))
         for role in ("champion", "economic_buyer"):
             if p[role]:
                 lines.append(f"- {role.replace('_', ' ').title()}: "
@@ -6355,6 +6466,13 @@ class Store:
                             f"was empty or too long; nothing was "
                             f"changed"}
                 overrides[key] = cleaned
+        if "email" in overrides:
+            overrides["email"] = overrides["email"].lower()
+            if not _email_shape_ok(overrides["email"]):
+                return {"ok": False, "error":
+                        "that email did not read as an email "
+                        "address; nothing was changed. Still "
+                        "waiting: " + q["question"]}
         if amount is not None:
             try:
                 parsed = float(str(amount).replace(",", "")
@@ -7755,8 +7873,12 @@ class Store:
         # Overdue: most days late first, amount breaks ties. Upcoming:
         # soonest promise first, amount only breaks same-date ties, so
         # a big deal due next week never jumps a promise due tomorrow.
+        # Owner-owed promises rank before waiting-on-them rows inside
+        # each due bucket, matching digest Start here: their lateness
+        # is a chase, never the owner's miss at the top of the queue.
         amt = self._amount_order(rows)
         rows.sort(key=lambda r: (0 if r["days_overdue"] > 0 else 1 if r["days_overdue"] == 0 else 2,
+                                 1 if r.get("waiting_on_them") else 0,
                                  -r["days_overdue"] if r["days_overdue"] > 0 else 0,
                                  r["due_date"] if r["days_overdue"] < 0 else "",
                                  *amt(r), r["deal_id"]))
@@ -7768,7 +7890,7 @@ class Store:
         leaves this list until it resurfaces."""
         people = self._people_by_id()
         today = parse_date(today) if today else None
-        return [{"deal_id": d["id"], "person": people[d["person_id"]]["name"],
+        rows = [{"deal_id": d["id"], "person": people[d["person_id"]]["name"],
                  "company": people[d["person_id"]].get("company"),
                  "title": d["title"], "stage": d["stage"], "amount": d["amount"],
                  "currency": d.get("currency", "USD"),
@@ -7787,6 +7909,15 @@ class Store:
                 if d["stage"] not in TERMINAL and not d["due_date"]
                 and not (today and d.get("snoozed_until")
                          and parse_date(d["snoozed_until"]) > today)]
+        # Ranked, never store order: an imported pipeline's queue led
+        # with its smallest arbitrary deals while slipped close dates
+        # sat invisible below the fold. Earliest close first (slipped
+        # before closing-soon before no close date), amount breaks
+        # same-date ties inside one currency only.
+        amt = self._amount_order(rows)
+        rows.sort(key=lambda r: (r["close_date"] or "9999-12-31",
+                                 *amt(r), r["deal_id"]))
+        return rows
 
 
     @staticmethod
@@ -8086,6 +8217,15 @@ class Store:
         for d in self.data["deals"]:
             if d["stage"] == "lost" or d.get("payment_status") == "paid":
                 continue
+            # Bark 2026-12-23: a won $0 free pilot read "Start
+            # here: send invoice ($0)", and a $0 invoiced deal
+            # read "chase payment ($0), 3d late", beside totals
+            # showing $0 outstanding. A known amount with
+            # nothing outstanding is not a money chase; an
+            # amount-not-set win still is, the owner must set it.
+            if d.get("amount") is not None and \
+                    _outstanding_amount(d) == 0:
+                continue
             if d.get("snoozed_until") and \
                     parse_date(d["snoozed_until"]) > today:
                 continue
@@ -8273,7 +8413,10 @@ class Store:
                 if not r.get("waiting_on_them")]
         first = (mine or d["stale"] or d["unscheduled"]
                  or undated_imported
-                 or d.get("waiting_overdue"))
+                 or d.get("waiting_overdue")
+                 or [r for r in (d["due_today"]
+                                 + d.get("due_soon", []))
+                     if r.get("waiting_on_them")])
         inv0 = d["overdue_invoices"][0] \
             if d.get("overdue_invoices") else None
         # Amount breaks the lateness tie only in one currency;
@@ -8305,12 +8448,23 @@ class Store:
         elif first:
             r = first[0]
             if r.get("waiting_on_them"):
+                # An undated waiting row (done with a waiting next
+                # action and no chase date, the exact path the draft
+                # packet instructs) reaches Start here through the
+                # unscheduled/stale fallthrough and carries no
+                # days_overdue; naming a lateness there crashed the
+                # whole digest. Dated waiting keeps its days past.
+                late = r.get("days_overdue")
+                when = (f"{late}d past their date" if late
+                        else "their date is today" if late == 0
+                        else f"chase by {short_date(r['due_date'])}"
+                        if late is not None and r.get("due_date")
+                        else "no chase date set")
                 lines.append(
                     f"Start here: chase {esc(r['person'])}"
                     + (f" ({money(r)})" if r["amount"] is not None
                        else "")
-                    + f" — {esc(r['next_action'])}, "
-                      f"{r['days_overdue']}d past their date.")
+                    + f" — {esc(r['next_action'])}, {when}.")
             else:
                 lines.append(
                     f"Start here: {esc(r['next_action']) or 'follow up'}"
@@ -8578,9 +8732,12 @@ class Store:
             lines.extend(["", sentence[0].upper() + sentence[1:] + "."])
         return "\n".join(lines) + "\n"
 
-    def queue_markdown(self, today):
+    def queue_markdown(self, today, limit=20, offset=0):
         """Ranked follow-ups as chat-readable text, same order as
-        queue(): overdue first, then due today, then upcoming."""
+        queue(): overdue first, then due today, then upcoming.
+        limit=0 shows every dated row; offset pages past the first
+        screen, so the digest promise "ask for the full queue to
+        see every one" is a call the agent can actually make."""
         esc = _esc_md
         rows = self.queue(today)
         lines = [f"# Follow-up queue, {parse_date(today).strftime('%d %b')}",
@@ -8588,11 +8745,22 @@ class Store:
         if not rows:
             lines.append("No dated follow-ups. Forward a message with a "
                          "promise and it will rank here.")
-        for i, r in enumerate(rows[:20], 1):
+        elif offset >= len(rows):
+            lines.append(
+                f"No dated follow-ups from #{offset + 1}; the queue "
+                f"has {_count(len(rows), 'dated follow-up')}. Ask "
+                f"for the full queue to see every one.")
+        page = rows[offset:] if limit == 0 else rows[offset:offset + limit]
+        for i, r in enumerate(page, offset + 1):
             late = r["days_overdue"]
-            when = (f"{late}d overdue" if late > 0 else
-                    "due today" if late == 0 else
-                    f"due {parse_date(r['due_date']).strftime('%d %b')}")
+            if r.get("waiting_on_them") and late > 0:
+                when = f"their date {late}d ago, chase"
+            elif r.get("waiting_on_them") and late == 0:
+                when = "their date is today, chase"
+            else:
+                when = (f"{late}d overdue" if late > 0 else
+                        "due today" if late == 0 else
+                        f"due {parse_date(r['due_date']).strftime('%d %b')}")
             amt = _money_display(r)
             lines.append(
                 f"{i}. **{esc(r['person'])}**"
@@ -8610,17 +8778,21 @@ class Store:
                             + (f" due {_fmt_date(r['also_due_date'])}"
                                if r.get("also_due_date") else "")
                             if r.get("also_next_action") else ""))
-        if len(rows) > 20:
+        shown_to = offset + len(page)
+        if shown_to < len(rows):
             lines.append(
-                f"…and {len(rows) - 20} more dated follow-ups "
-                f"below these. Ask for a name or a stage to narrow "
-                f"the list.")
+                f"…and {len(rows) - shown_to} more dated follow-ups "
+                f"below these. Ask for the next {limit}, or the full "
+                f"queue, to see every one.")
         unsched = self.unscheduled(today)
+        unsched_page = unsched
         if unsched:
             # Names alone give the owner nothing to act on; show the
             # promise and money, same two lines as dated rows.
             lines.extend(["", f"## No due date ({len(unsched)})"])
-            for r in unsched[:8]:
+            unsched_page = (unsched if limit == 0 or offset >= len(rows)
+                            else unsched[:8])
+            for r in unsched_page:
                 lines.append(
                     f"- **{esc(r['person'])}**"
                     + (f" ({esc(r['company'])})" if r.get("company")
@@ -8628,14 +8800,17 @@ class Store:
                     + f" — {esc(r['next_action']) or 'no next action set'}")
                 lines.append(f"  {_fmt_money(r['amount'], r['currency'])}"
                              f" · {r['stage'].title()}"
+                             + (f" · closes {_fmt_date(r['close_date'])}"
+                                if r.get("close_date") else "")
                              + self._risk_bits(r)
                              + (f" · {esc(r['title'])}"
                                 if r.get("title") and
                                 r["title"] != "Untitled deal" else ""))
-        if len(unsched) > 8:
+        if len(unsched_page) < len(unsched):
             lines.append(
-                f"- …and {len(unsched) - 8} more with no due date. "
-                f"Ask for a name or a stage to narrow the list.")
+                f"- …and {len(unsched) - len(unsched_page)} more "
+                f"with no due date. Ask for the full queue to see "
+                f"every one.")
         return "\n".join(lines) + "\n"
 
     def search_markdown(self, query, today=None):
@@ -8959,6 +9134,11 @@ class Store:
         something would actually be lost. The store JSON (backup)
         remains the full restore."""
         gaps = []
+        if self.data.get("nextaction_demo") is True:
+            # Sample isolation: a CSV of invented people must never
+            # read as a restore of the owner's real pipeline.
+            gaps.append("your real pipeline (this store is the "
+                        "simulated sample, invented people)")
         if self.data.get("target"):
             gaps.append("your sales target")
         n_q = len(self.data.get("questions", []))
@@ -9359,13 +9539,17 @@ class Store:
                     f"the stage since date {stage_since} is in "
                     f"the future, so the deal cannot have entered "
                     f"its stage then")
-            if snoozed_until and stage in ("won", "lost"):
-                # A closed deal has no park date; carrying one
-                # would hide a kickoff/invoice chase or revive a
-                # lost deal in the snoozed list.
+            if snoozed_until and stage == "lost":
+                # A lost deal has no park date; carrying one
+                # would revive it in the snoozed list. A won
+                # deal may be parked on purpose (invoice chase
+                # after the holidays): the snooze command allows
+                # it and digest lists it under Snoozed, so its
+                # own CSV export must restore it, never refuse
+                # the row and lose the won money.
                 problems.append(
                     f"the deal is {stage} but the file parks it "
-                    f"until {snoozed_until}; a closed deal cannot "
+                    f"until {snoozed_until}; a lost deal cannot "
                     f"be snoozed")
             if stage == "won" and payment_status is None \
                     and not payment_word:
@@ -10280,6 +10464,10 @@ def main(argv=None):
                    help="md (default) is the chat-readable queue; "
                         "relay wraps it for verbatim copy; json is "
                         "the full structured queue")
+    q.add_argument("--limit", type=int, default=20,
+                   help="dated rows to show; 0 shows the full queue")
+    q.add_argument("--offset", type=int, default=0,
+                   help="skip this many dated rows (next page)")
     dg = sub.add_parser("digest", help="one-screen morning digest")
     dg.add_argument("--today", default=owner_today().isoformat())
     dg.add_argument("--stale-days", type=int, default=14)
@@ -10498,12 +10686,18 @@ def main(argv=None):
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
         if a.cmd == "queue":
+            if a.limit < 0 or a.offset < 0:
+                print(_json_dumps({"ok": False, "error":
+                    "--limit and --offset cannot be negative; "
+                    "--limit 0 shows the full queue"}))
+                return 2
             if a.format == "relay":
                 print(_json_dumps({"ok": True, "relay":
-                    store.queue_markdown(a.today)}))
+                    store.queue_markdown(a.today, a.limit, a.offset)}))
                 return 0
             if a.format == "md":
-                sys.stdout.write(store.queue_markdown(a.today))
+                sys.stdout.write(
+                    store.queue_markdown(a.today, a.limit, a.offset))
                 return 0
             print(_json_dumps({"queue": store.queue(a.today),
                               "unscheduled": store.unscheduled(),

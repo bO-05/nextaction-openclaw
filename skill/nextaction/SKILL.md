@@ -135,6 +135,8 @@ with the `relay` field exactly.
 python3 skills/nextaction/scripts/nextaction.py --store nextaction-store.json digest --today <YYYY-MM-DD> --format relay
 ```
 
+Owner asks for the next page or the full queue: same call with `queue --today <YYYY-MM-DD> --format relay --offset <rows already shown>` for the next page, or `--limit 0` for every row; relay exactly, never hand-render rows from JSON.
+
 Never soften a stuck, overdue, or nobody-named-to-sign flag; that warning
 is the point. Surface every waiting question. Relay engine errors in
 their plain wording, never internal field codes. Cron setup for the

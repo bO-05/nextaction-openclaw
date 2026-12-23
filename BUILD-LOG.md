@@ -3681,3 +3681,68 @@ fresh re-probe, progress line before every probe; stub rerun
 5 calls 11.06s). Tests wizard 25/25, full root 445 ran 1 skipped.
 Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising.
 Stacked locally for 18:00 batch, not pushed. Spend $0/$0.05.
+
+2026-12-23 18:08 WIB: 18:00 batch push landed, live head 0b12432d586543bfe5f846be0433db06f40e092e (18 paths, units 14:27-17:58 public). Full suite re-run before push 445 ran OK 1 skipped, engine 382, wizard 25. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Spend $0/$0.05.
+
+2026-12-23 18:18 WIB: unscheduled queue ranked by close urgency
+(pro import bark: 500-deal import, 333 past expected close, queue
+No-due-date top 8 were smallest deals in store order, close dates
+hidden; now earliest close first, amount same-date tiebreak inside
+one currency, queue rows show closes date; re-dogfood top Person
+499 $1,499 closes 20 Dec). Tests full root 446 ran OK 1 skipped,
+engine 383. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged
+count 3+ rising. Stacked locally for 22:00 batch, not pushed.
+Spend $0/$0.05.
+
+2026-12-23 18:28 WIB: draft packet lateness matches its date
+(won+invoiced bark: invoice due 15 Dec 8d late, chase due
+20 Dec 3d late, packet read "was due 20 Dec, 8d late" because
+packet days_overdue came from the queue row's earliest dated
+obligation; now packet lateness is computed from its own due
+date and invoice lateness stays separate; re-dogfood reads 3d
+and 8d beside their own dates). Tests full root 447 ran OK
+1 skipped, engine 384. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged,
+unchanged count 3+ rising. Stacked locally for 22:00 batch,
+not pushed. Spend $0/$0.05.
+
+2026-12-23 18:38 WIB: demo sample can no longer restore over a
+real store (bark: shipped demo store restored over real store,
+digest presented 6 invented people / $32,300 open as real
+pipeline, no simulated label; now restore refuses demo-marked
+backup into non-demo store, CSV export note names the simulated
+sample; re-dogfood real $9,999 digest intact). Tests full root
+448 ran OK 1 skipped, engine 385. Grade PARTIAL Q2/Q3/Q10/Q13
+unchanged, unchanged count 3+ rising. Stacked locally for 22:00
+batch, not pushed. Spend $0/$0.05.
+
+2026-12-23 18:48 WIB: snoozed won deal restores from own CSV
+(bark: won+invoiced $5,000 parked to 15 Jan, export, fresh
+import refused the row as a snoozed closed deal, won money
+lost on restore; now import refuses only snoozed lost, won
+restores parked under Snoozed; re-dogfood digest Won $5,000
+outstanding). Tests full root 449 ran OK 1 skipped, engine
+386. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count
+3+ rising. Stacked locally for 22:00 batch, not pushed.
+Spend $0/$0.05.
+
+Run 18:58 WIB done locally: Q10/Q8 decisive weekly-review money lane. Bark: won $0 free pilot read digest Start here "send invoice ($0)"; won $0 invoiced due 20 Dec read "chase payment ($0), 3d late" in digest/review/draft, beside totals $0 outstanding. Fix root: money-chase lens (uninvoiced/overdue/waiting) and draft purpose require known amount with outstanding > 0; amount-not-set win still chases; review Won row/clear line and draft payment line say nothing owed, never late. Exact CLI re-dogfood fresh store: digest "Nothing needs you today", review 1 won $0 no chase. Expert bark two answers, persona solo seller with free pilot / judge scanning money actions: (1) not impressed before, impressed on this path after; (2) bark was a $0 balance as top money chase forever. Bark count 1 class before, 0 after; open barks: WhatsApp intake + in-channel draft-approve-send unproven live (owner-gated), 41s/110k-token inbound (OpenClaw base). Tests full root 450 ran OK 1 skipped, engine 387. Grade before/after PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ and rising; next unit decisive lane specific to lowest PARTIAL, not zero-money/review repeat. Spend $0/$0.05. Timeouts: 0.
+Next resume: decisive Q2/Q13 lane or WhatsApp boundary proof; stack locally, next batch 22:00 WIB Dec 23, no card. Do not duplicate zero-amount money-chase lane.
+Stacked locally, NOT pushed; batch window 22:00 WIB Dec 23. Files: nextaction.py x6 md5 bcc1716b, test_nextaction.py x2 md5 54586018, test_demo.py x2 count 387, repo/README.md count 387, BUILD-LOG/AUDIT-RUBRIC/LOOP-CHECKPOINT x2. Spend $0/$0.05.
+
+2026-12-23 19:08 WIB: queue no longer ranks waiting-on-them as
+owner overdue (bark: "Waiting for A reply (3d overdue)" sat #1
+above owner-owed promises while digest separated them; now
+owner-owed first inside each due bucket, waiting rows read
+"their date 3d ago, chase"; concurrency/scale/multi-stakeholder/
+injection probed clean first). Tests full root 451 ran OK
+1 skipped, engine 388. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged,
+unchanged count 3+ rising. Stacked locally for 22:00 batch,
+not pushed. Spend $0/$0.05.
+
+2026-12-23 19:22 WIB: same-stage champion move holds then splits (bark: Northwind $4,500 overdue overwritten by Brightpath $6,000 before answer, old account vanished on answer; now whole update holds, answer opens Brightpath deal, open $10,500 across 2). Tests full root 452 ran OK 1 skipped, engine 389. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Stacked locally for 22:00 batch, not pushed. Spend $0/$0.05.
+
+2026-12-23 19:32 WIB: full-queue promise now reachable (bark: digest said ask full queue over 61 overdue, queue markdown capped 20+8 no paging, rows 21-61 unreachable in chat; now queue --offset/--limit 0=full, numbering continues, SKILL maps next/full words). Tests full root 453 ran OK 1 skipped, engine 390. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Stacked locally for 22:00 batch, not pushed. Spend $0/$0.05.
+
+2026-12-23 19:38 WIB: undated waiting done no longer crashes digest (bark: done --next-action "Wait for reply" with no chase date, digest KeyError days_overdue exit 1, no morning digest; waiting due today had no Start here; now Start here names no chase date set / their date is today, exact CLI re-dogfood exit 0). Tests full root 454 ran OK 1 skipped, engine 391. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Stacked locally for 22:00 batch, not pushed. Spend $0/$0.05.
+
+2026-12-23 19:48 WIB: malformed intake email no longer stores as contact fact (bark: "maya@" / "maya@@northwind.example" landed silently in draft facts while rename --email refused same shapes; now queues email_invalid naming the address, deal stores, answer --yes/malformed correction refuse, corrected address lands). Tests full root 455 ran OK 1 skipped, engine 392. Grade PARTIAL Q2/Q3/Q10/Q13 unchanged, unchanged count 3+ rising. Stacked locally for 22:00 batch, not pushed. Spend $0/$0.05.
