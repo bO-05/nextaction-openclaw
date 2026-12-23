@@ -32,9 +32,22 @@ ROOT = Path(__file__).resolve().parent
 SKILL_DIR = ROOT / "skill" / "nextaction"
 CRON_NAME = "nextaction-morning-digest"
 CRON_MESSAGE = "Run the NextAction morning digest for today and present it."
+
+
+def cron_message(tz=None):
+    """Cron prompt carrying the owner zone: the job fires at 08:00
+    owner time, but the engine defaults "today" to the host zone
+    (a UTC VPS is a day off at the edges) unless NEXTACTION_TZ
+    names the owner zone in the command the agent runs."""
+    if tz and valid_timezone(tz):
+        return ("Run the NextAction morning digest for today "
+                f"with NEXTACTION_TZ={tz} set for the engine "
+                "command, and present it.")
+    return CRON_MESSAGE
 ROUTING_BEGIN = "<!-- nextaction-routing:begin -->"
 ROUTING_END = "<!-- nextaction-routing:end -->"
-ROUTING_BLOCK = ROUTING_BEGIN + """
+def routing_block(tz=None):
+    block = ROUTING_BEGIN + """
 ## NextAction routing (installed by the NextAction wizard)
 
 Customer or deal messages always go through NextAction, never
@@ -51,9 +64,20 @@ never answer NO_REPLY or stay silent on one, even when it reads
 like a quote from someone else. Always reply with the engine
 relay line after confirm.
 """ + ROUTING_END
+    if tz and valid_timezone(tz):
+        block = block.replace(
+            "relay line after confirm.",
+            "relay line after confirm. The owner timezone is "
+            f"{tz}: run every engine command with "
+            f"NEXTACTION_TZ={tz} set, so today, due dates, and "
+            "overdue read in owner time, not host time.")
+    return block
 
 
-def install_routing_line(workspace_dir):
+ROUTING_BLOCK = routing_block()
+
+
+def install_routing_line(workspace_dir, tz=None):
     """Idempotently put the NextAction routing block in the
     workspace AGENTS.md, the file the agent reads every session.
     Live bark 2026-12-22: skill eligible and model-visible, yet
@@ -66,15 +90,16 @@ def install_routing_line(workspace_dir):
             if agents.is_file() else ""
     except OSError as e:
         return False, f"could not read {agents}: {e}"
-    if ROUTING_BLOCK in current:
+    block = routing_block(tz)
+    if block in current:
         return True, "routing block already current in AGENTS.md"
     if ROUTING_BEGIN in current and ROUTING_END in current:
         head, rest = current.split(ROUTING_BEGIN, 1)
         _, tail = rest.split(ROUTING_END, 1)
-        updated = head + ROUTING_BLOCK + tail
+        updated = head + block + tail
     else:
         updated = current.rstrip() + ("\n\n" if current.strip()
-                                      else "") + ROUTING_BLOCK + "\n"
+                                      else "") + block + "\n"
     try:
         if agents.is_file():
             backup = agents.with_name("AGENTS.md.nextaction-backup")
@@ -296,7 +321,9 @@ class Wizard:
                 "workspace not known yet; it comes from "
                 "`openclaw skills check`, so routing waits on "
                 "the skill check answering")
-        ok, detail = install_routing_line(self.workspace_dir)
+        ok, detail = install_routing_line(
+            self.workspace_dir,
+            self.args.timezone or detect_timezone())
         return self.check("Routing line in AGENTS.md", ok, detail)
 
     def step_gateway(self):
@@ -428,7 +455,7 @@ class Wizard:
         return (f"{self.oc_cmd()} cron add --name {CRON_NAME} "
                 f"--cron \"0 8 * * *\" --tz {shlex.quote(tz)} "
                 f"--session isolated "
-                f"--message {shlex.quote(CRON_MESSAGE)}")
+                f"--message {shlex.quote(cron_message(tz))}")
 
     def step_cron(self, gateway_ok):
         if not gateway_ok:
@@ -473,7 +500,7 @@ class Wizard:
             rc, out = self.oc("cron", "add", "--name", CRON_NAME,
                               "--cron", "0 8 * * *", "--tz", tz,
                               "--session", "isolated",
-                              "--message", CRON_MESSAGE)
+                              "--message", cron_message(tz))
             if rc == 0:
                 self.owner_step(
                     "Confirm the first morning digest actually "

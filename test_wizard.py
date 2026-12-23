@@ -273,5 +273,31 @@ class RoutingLineTests(unittest.TestCase):
             self.assertIn("NextAction routing",
                           (Path(td) / "AGENTS.md").read_text())
 
+    def test_owner_timezone_persists_into_routing_and_cron(self):
+        # Bark 2026-12-23: wizard knew --timezone for cron --tz
+        # but persisted it nowhere the engine reads, so on a UTC
+        # VPS today/due/overdue defaulted to host date.
+        sys.path.insert(0, str(ROOT))
+        import wizard
+        with tempfile.TemporaryDirectory() as td:
+            ok, _ = wizard.install_routing_line(td, "Asia/Jakarta")
+            self.assertTrue(ok)
+            text = (Path(td) / "AGENTS.md").read_text()
+            self.assertIn("NEXTACTION_TZ=Asia/Jakarta", text)
+            # Rerun with same zone is idempotent, one block.
+            ok, detail = wizard.install_routing_line(
+                td, "Asia/Jakarta")
+            self.assertIn("already current", detail)
+            self.assertEqual(
+                (Path(td) / "AGENTS.md").read_text().count(
+                    wizard.ROUTING_BEGIN), 1)
+        self.assertIn("NEXTACTION_TZ=Asia/Jakarta",
+                      wizard.cron_message("Asia/Jakarta"))
+        # Unknown zone never invents an env value.
+        self.assertEqual(wizard.cron_message("Not/AZone"),
+                         wizard.CRON_MESSAGE)
+        self.assertNotIn("NEXTACTION_TZ",
+                         wizard.routing_block("Not/AZone"))
+
 if __name__ == "__main__":
     unittest.main()

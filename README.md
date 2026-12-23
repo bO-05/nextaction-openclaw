@@ -93,7 +93,7 @@ Schedule the morning queue with cron. Flags verified against OpenClaw 2026.12.16
 ```bash
 openclaw cron add --name nextaction-morning-digest --cron "0 8 * * *" \
   --tz <owner-iana-timezone> --session isolated \
-  --message "Run the NextAction morning digest for today and present it."
+  --message "Run the NextAction morning digest for today with NEXTACTION_TZ=<owner-iana-timezone> set for the engine command, and present it."
 ```
 
 Cron runs via the Gateway, so the Gateway must be configured and stay running for the job to fire. A foreground Gateway dies with its terminal; install it as a persistent service with one command, `openclaw gateway install`, and restart it after config changes with `openclaw gateway restart`. Do not add `--no-deliver` to this job; that suppresses delivery of the queue. Confirm the delivery route and that the first run arrived.

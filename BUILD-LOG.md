@@ -3042,3 +3042,26 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   before, 0 of those after; open bark none named. Q10/Q7
   strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 10:28 WIB owner timezone persists into routing and cron (Q2/Q5)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+ rising;
+  decisive first-run lane. Expert persona: solo seller on a UTC
+  VPS, judge checking setup truth. Would they be impressed?
+  Demo/setup/wizard honesty yes, timezone wiring no.
+- Bark 1 (severity medium, reliability): wizard knew
+  --timezone Asia/Jakarta for cron --tz but persisted it nowhere
+  the engine reads; routing block and cron message carried no
+  NEXTACTION_TZ, so forwards and digest defaulted to host date
+  and due-today sat a day off at the edges. Fresh-copy demo
+  0.93s and setup/wizard not-live verdicts otherwise honest.
+- Fix at the root: wizard routing block and cron message carry
+  NEXTACTION_TZ=<owner zone> when the zone is valid (unknown
+  zone invents nothing), setup.sh cron example and README cron
+  example name it too. Regression test locks routing install
+  idempotence, cron message, and unknown-zone refusal.
+- Re-dogfooded exact path: cron message and routing block both
+  carry NEXTACTION_TZ=Asia/Jakarta. Tests 393/393 root, engine
+  343, copies identical. Spend $0/$0.05. Bark count 1 before,
+  0 of those after; open bark none named. Q2/Q5 strengthened,
+  grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp and
+  in-channel draft-approve-send still unproven live.

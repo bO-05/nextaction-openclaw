@@ -202,7 +202,7 @@ echo
 echo "4. Morning digest cron (run once the Gateway is configured):"
 echo "   openclaw cron add --name nextaction-morning-digest --cron \"0 8 * * *\" \\"
 echo "     --tz ${IANA:-<your-iana-timezone>} --session isolated \\"
-echo "     --message \"Run the NextAction morning digest for today and present it.\""
+echo "     --message \"Run the NextAction morning digest for today with NEXTACTION_TZ=${IANA:-<your-iana-timezone>} set for the engine command, and present it.\""
 echo "   The Gateway must stay running for cron to fire. One command"
  echo "   installs it as a persistent service: openclaw gateway install"
  echo "   Restart after config changes: openclaw gateway restart"
