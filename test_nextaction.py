@@ -597,6 +597,47 @@ class TestDroidReviewFixes(unittest.TestCase):
         self.assertEqual(s.data["deals"][0]["next_action"],
                          "Send revised terms")
 
+    def test_short_digit_quote_reforward_after_done_stays_done(self):
+        # Cross-channel re-forward whose verbatim evidence is short
+        # ("budget $4500", 12 chars) with rephrased extraction must
+        # not resurrect a finished next action; a purely verbal
+        # short quote in a genuinely new update still stores.
+        s = EngineStore()
+        e = {"source_msg_id": "tg-200", "person": "Maya Chen",
+             "company": "Northwind Bakery",
+             "deal_title": "Website redesign", "amount": 4500,
+             "currency": "USD", "stage": "proposal",
+             "next_action": "Send quote", "due_date": "2026-12-28",
+             "evidence": "budget $4500",
+             "source_text": "budget $4500, send quote friday"}
+        self.assertTrue(s.apply_event(dict(e), today="2026-12-23")["ok"])
+        s.done(s.data["deals"][0]["id"], today="2026-12-23")
+        self.assertEqual(s.queue(today="2026-12-23"), [])
+        r = s.apply_event(dict(e, source_msg_id="wa-9",
+                               next_action="Send the quote"),
+                          today="2026-12-23")
+        self.assertTrue(r["duplicate"], r)
+        self.assertEqual(s.queue(today="2026-12-23"), [])
+        fresh = dict(e, source_msg_id="wa-10", amount=None,
+                     stage="negotiation",
+                     next_action="Send revised terms",
+                     due_date="2026-12-30", evidence="sounds good",
+                     source_text="sounds good, send revised terms")
+        r2 = s.apply_event(fresh, today="2026-12-23")
+        self.assertTrue(r2["ok"] and not r2.get("duplicate"), r2)
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Send revised terms")
+        # The same verbal quote recurring later is a new update,
+        # not a re-forward: it must store, not dedupe.
+        s.done(s.data["deals"][0]["id"], today="2026-12-23")
+        r3 = s.apply_event(dict(fresh, source_msg_id="wa-11",
+                                next_action="Book kickoff call",
+                                due_date="2027-01-05"),
+                           today="2026-12-23")
+        self.assertTrue(r3["ok"] and not r3.get("duplicate"), r3)
+        self.assertEqual(s.data["deals"][0]["next_action"],
+                         "Book kickoff call")
+
     def test_alias_of_existing_person_not_poisoned(self):  # M3
         s = Store()
         s.apply_event({"source_msg_id": "m1", "person": "Jonah Park",

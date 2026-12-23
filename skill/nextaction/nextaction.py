@@ -3150,9 +3150,21 @@ class Store:
         # this person's deal is that message again, not a new
         # update, even if the owner has since finished the next
         # action it named. Owner corrections are exempt: fixing
-        # a value under the same quote is the owner's word.
+        # a value under the same quote is the owner's word. A
+        # short quote counts too when it carries a digit ("budget
+        # $4500"): that is a discriminating fact, and without this
+        # a cross-channel re-forward resurrects a finished next
+        # action. A purely verbal short quote ("sounds good")
+        # recurs in genuinely new updates, so it never dedupes.
+        # Short quotes must match raw-exact, not norm-folded:
+        # norm strips the minus sign, so "budget is $-500" would
+        # swallow the confirming "budget is $500" as a duplicate.
         _ev_quote = norm(ev.get("evidence"))
-        if _ev_quote and len(_ev_quote) >= 20 and not owner_channel \
+        _ev_raw = str(ev.get("evidence") or "").strip().lower()
+        _short_digit = (len(_ev_quote) < 20
+                        and any(c.isdigit() for c in _ev_quote))
+        if _ev_quote and (len(_ev_quote) >= 20 or _short_digit) \
+                and not owner_channel \
                 and not ev.get("correction"):
             _people = {q["id"] for q in self.data["people"]
                        if norm(q.get("name")) == norm(ev["person"])
@@ -3165,6 +3177,9 @@ class Store:
                         and norm(ev["deal_title"]) != norm(_deal["title"]):
                     continue
                 if any(norm(f.get("evidence")) == _ev_quote
+                       and (not _short_digit or str(
+                           f.get("evidence") or "").strip().lower()
+                           == _ev_raw)
                        for f in _deal.get("facts") or []):
                     return {"ok": True, "duplicate": True,
                             "applied": [], "queued": [],

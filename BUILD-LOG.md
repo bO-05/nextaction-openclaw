@@ -2964,3 +2964,30 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Maya $4,500 vs mockup hero Jonah $6,800 mismatch. Q3/Q13
   strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13, WhatsApp
   and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 10:05 WIB duplicate-forward replay: short quote resurrects done action (big lane Q10/Q7 adversarial)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+ rising,
+  decisive adversarial lane, not show/identity/money repeat.
+  Expert persona: solo seller forwarding the same customer chat
+  from Telegram then WhatsApp. Would they be impressed? Mostly
+  yes; identical content and duplicate payment already dedupe.
+- Bark 1 (severity high, trust): evidence quote "budget $4500"
+  (12 chars) re-forwarded cross-channel with rephrased next
+  action after the owner marked it done resurrects next_action
+  and due_date, queue 0 to 1 phantom chase. Long quote same
+  journey correctly duplicate. Root: quote guard required
+  length >= 20.
+- Fix at the root: digit-bearing short quote on the same
+  person+deal counts as the same message, matched raw-exact
+  (norm folds the minus sign, so "budget is $-500" must not
+  swallow the confirming "budget is $500"; that regression
+  failed first and is now covered by the existing confirm
+  test). Purely verbal short quotes ("sounds good") still
+  store as new updates, tested recurring.
+- Re-dogfooded exact path: queue 0 after done, re-forward
+  answers Already stored, queue stays 0. Tests 390/390 root
+  and repo, engine 342, README count updated, copies
+  identical. Spend $0/$0.05. Bark count 1 before, 0 of those
+  after; open bark: README Maya hero vs mockup Jonah hero.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send unproven live.
