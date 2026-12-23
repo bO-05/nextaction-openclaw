@@ -1378,6 +1378,31 @@ function parseTyped(text){
     due = d.toISOString().slice(0, 10);
   }
   if (/\btomorrow\b/.test(lower)) due = "2026-12-21";
+  /* Terminal words in a typed message mean what they mean in the
+     presets: paid in full collects, signed wins uninvoiced, and
+     cancelled/chose-a-competitor loses. Part payments, deposits,
+     future or negated payment, and cancelling a call do none of
+     that, and the ledger note says so instead of staying silent. */
+  var intent = null;
+  var partPaid = /\b(deposit|partial|part[- ]paid|paid part|half)\b/.test(lower) ||
+    (/\bpaid\b/.test(lower) && amount !== null && found &&
+     found.amount !== null && amount < found.amount &&
+     !/\bin full\b|\bfull payment\b|\bsettled\b/.test(lower));
+  if (/\b(not|hasn't|haven't|has not|have not|never|unpaid|will|going to|to be)\s+(yet\s+)?paid\b/.test(lower) ||
+      /\bpayment (is )?due\b|\bpay by\b/.test(lower)) partPaid = false;
+  else if (partPaid) intent = "part-paid";
+  else if (/\bpaid\b|\bpayment (received|complete|completed)\b|\bsettled in full\b/.test(lower))
+    intent = "paid";
+  if (!intent && /\b(signed|we won|deal won|closed won)\b/.test(lower) &&
+      !/\b(not|hasn't|haven't|yet to|will|going to)\b[^.]{0,20}\bsigned\b/.test(lower))
+    intent = "signed";
+  if (!intent &&
+      (/\b(chose|choosing|went with|picked)\b[^.]{0,40}\b(competitor|another|cheaper|other vendor|someone else)\b/.test(lower) ||
+       /\b(deal|project|pilot) (is )?(lost|cancelled|canceled|dead)\b/.test(lower) ||
+       /\bnot moving forward\b|\bpassed on (it|the|this)\b/.test(lower) ||
+       (/\b(cancelled|canceled)\b/.test(lower) &&
+        !/\b(cancelled|canceled)\b[^.]{0,30}\b(call|meeting|demo|appointment)\b/.test(lower))))
+    intent = "lost";
   var next = null;
   var nm = text.match(/\b(send|call|book|share|prepare|follow up|check|confirm|deliver|invoice)\b[^,.;]*/i);
   if (nm){
@@ -1385,7 +1410,8 @@ function parseTyped(text){
     next = next.charAt(0).toUpperCase() + next.slice(1);
   }
   return {deal: found, amount: amount, currency: currency,
-          person: person, company: company, due: due, next: next};
+          person: person, company: company, due: due, next: next,
+          intent: intent};
 }
 function snapshot(label){
   /* Carry the pending question too: undoing an answered question
@@ -1528,20 +1554,40 @@ function extract(){
   $("msgInput").value = ""; delete $("msgInput").dataset.preset;
   if (parsed.deal){
     var td = parsed.deal;
-    if (parsed.amount !== null){
+    if (parsed.amount !== null && parsed.intent !== "part-paid" &&
+        parsed.intent !== "lost"){
       td.amount = parsed.amount;
       td.currency = parsed.currency;
     }
     if (parsed.next) td.next = parsed.next;
     if (parsed.due) td.due = parsed.due;
+    var intentNote = "";
+    if (parsed.intent === "paid"){
+      td.stage = "Won"; td.stageSince = TODAY;
+      td.payment = "paid"; td.invoiceDue = null;
+      if (!parsed.next){ td.next = ""; td.due = null; }
+      intentNote = " Paid in their words, so the deal is Won and collected; the chase stops.";
+    } else if (parsed.intent === "signed"){
+      td.stage = "Won"; td.stageSince = TODAY;
+      if (td.payment !== "paid") td.payment = null;
+      if (!parsed.next){ td.next = ""; td.due = null; }
+      intentNote = " Signed, so the deal is Won and not invoiced yet; no payment is claimed.";
+    } else if (parsed.intent === "lost"){
+      td.stage = "Lost"; td.stageSince = TODAY;
+      td.next = ""; td.due = null; td.snoozedUntil = null;
+      td.lostReason = td.lostReason || "cancelled or chose another vendor, in their words";
+      intentNote = " Marked lost, so nothing is owed on it and it leaves the morning list.";
+    } else if (parsed.intent === "part-paid"){
+      intentNote = " That reads as a part payment or deposit, so collected does not move and the balance stays owed.";
+    }
     td.src = srcId;
     td.lastTouch = TODAY;
     selectedId = td.id;
     logEvent(td, srcId, text,
       "Typed message matched to " + td.person + " by name" +
       (parsed.amount !== null ? "; amount read as " + money(parsed.amount, parsed.currency) + "." :
-       "; no amount found, so none was invented."));
-    $("intakeStatus").textContent = "Entered as " + srcId + " on " + td.person + "’s deal.";
+       "; no amount found, so none was invented.") + intentNote);
+    $("intakeStatus").textContent = "Entered as " + srcId + " on " + td.person + "’s deal." + intentNote;
     renderAll(td.id);
     focusStatus("intakeStatus");
   } else {
@@ -1549,10 +1595,15 @@ function extract(){
     var nd2 = {id:"D" + String(n).padStart(2, "0"),
       person: parsed.person || "New contact",
       company: parsed.company || "Unknown company",
-      title:"From forwarded note", stage:"Discovery",
+      title:"From forwarded note",
+      stage: parsed.intent === "paid" || parsed.intent === "signed" ? "Won"
+        : parsed.intent === "lost" ? "Lost" : "Discovery",
+      payment: parsed.intent === "paid" ? "paid" : null,
       amount:parsed.amount, currency:parsed.currency,
-      next: parsed.next || "Identify and follow up",
-      due: parsed.due, src:srcId, lastTouch:TODAY};
+      next: parsed.intent === "lost" ? ""
+        : parsed.next || (parsed.intent ? "" : "Identify and follow up"),
+      due: parsed.intent === "lost" ? null : parsed.due,
+      src:srcId, lastTouch:TODAY};
     deals.push(nd2);
     selectedId = nd2.id;
     logEvent(nd2, srcId, text,

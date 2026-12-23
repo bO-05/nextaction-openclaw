@@ -193,6 +193,20 @@ class TestMockupProfessionalFloor(unittest.TestCase):
                        '"Search cleared so "']:
             self.assertIn(needle, self.html)
 
+    def test_typed_terminal_words_are_not_ignored(self):
+        # Typed own-message path, headless Chromium 2026-12-23:
+        # "Tom Becker invoice paid" and "Ana Ruiz cancelled, chose
+        # a competitor" both said Entered while the digest kept
+        # chasing Tom and Ana stayed open. Terminal words now land
+        # with part-payment, negation, and cancel-a-call guards.
+        for needle in ['intent = "paid"', 'intent = "signed"',
+                       'intent = "lost"', 'intent = "part-paid"',
+                       "the chase stops",
+                       "collected does not move",
+                       "nothing is owed on it",
+                       'parsed.intent !== "part-paid"']:
+            self.assertIn(needle, self.html)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2831,3 +2831,30 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   README count claim updated. Spend $0/$0.05.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 07:18 WIB first-run show surface: typed terminal words land (big lane Q3/Q2)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+, so a
+  decisive lane, not another engine money journey: fresh-copy demo
+  (0.46s) and setup without OpenClaw (0.50s, empty store, honest
+  not-live verdict), then the mockup in headless Chromium at
+  1280px and 390px, typing own messages as the page invites.
+- Bark: typed terminal words were ignored while the page said
+  Entered. "Tom Becker invoice paid" left the invoice-overdue
+  chase standing, "Ana Ruiz cancelled, chose a competitor" left
+  Ana open and due today, "Jonah Park paid $6,800 in full" moved
+  no total. The preset Nina-paid path already proved the intended
+  semantics; the typed path contradicted the show surface.
+- Fix at the root: parseTyped now reads paid-in-full, signed, and
+  lost intents with part-payment/deposit, negated/future payment,
+  and cancel-a-call guards. Paid collects and stops the chase,
+  signed wins uninvoiced with no payment claimed, lost leaves
+  the morning list, part payment moves no collected and does not
+  overwrite the deal amount. Ledger and status say what changed.
+- Re-dogfooded exact path both widths: Tom collected $2,500
+  outstanding $0 needs 9 to 8, Ana lost open $36,600 to $29,300
+  lost $5,200 to $12,500, Jonah $3,000 deposit collected unmoved,
+  Maya hasn't-paid not collected, Priya signed won-not-invoiced
+  $9,000 outstanding. No horizontal overflow either width.
+  Tests 383/383 root, engine 338 unchanged. Spend $0/$0.05.
+  Q3/Q2 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.

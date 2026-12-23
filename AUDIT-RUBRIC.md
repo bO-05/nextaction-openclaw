@@ -832,3 +832,9 @@ its own won, invoiced deal on new-deal answer (yes removes
 collected, dismiss stale), and a same-title payment lands on the
 unpaid cycle instead of the paid one. Tests 382/382 root+repo,
 engine 338, spend $0.
+2026-12-23 07:18 WIB: Q3/Q2 PARTIAL strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Fresh-copy
+demo/setup timed; mockup typed own-message path in Chromium
+desktop+mobile: paid/signed/lost words now land with part-pay
+and negation guards instead of saying Entered and changing
+nothing. Tests 383/383 root, engine 338, spend $0.
