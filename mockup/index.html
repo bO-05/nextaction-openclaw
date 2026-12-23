@@ -329,30 +329,28 @@
   <header class="top">
     <div class="brandrow">
       <h1><span class="next">Next</span>Action</h1>
-      <span class="sim-badge">Simulated data</span>
+      <span class="sim-badge">Preview · sample data</span>
     </div>
     <div class="hero">
       <div class="hero-copy">
         <p class="scene">Tuesday 9:40 pm. Maya Chen says, "Budget is $4,500.
           Send the revised quote by Thursday." You reply "Sure" and close the chat. Sunday comes,
           <b>the quote was never sent, three days late</b>.</p>
-        <p class="tagline">Forward that message to OpenClaw instead. It becomes a sourced deal record,
-          and every morning one list tells you who to follow up, what you promised, and what is overdue.
-          Drafts wait for your approval. The agent never sends.</p>
+        <p class="tagline">Forward a customer chat. Every morning, one list of who you promised what, and what is overdue. NextAction remembers who, how much, and what you promised. Drafts wait for your approval. Nothing sends without you.</p>
         <div class="cta-row">
-          <a class="cta primary" href="#sec-intake">Try forwarding a message</a>
+          <a class="cta primary" href="#sec-intake">Try a sample message</a>
           <a class="cta ghost" href="#sec-digest">See the morning list</a>
         </div>
-        <p class="trustline">No CRM form · one local file · every fact sourced · uncertainty asked, never guessed</p>
+        <p class="trustline">No forms to fill in. Your deals stay in one file on your machine, and when a message is unclear, NextAction asks instead of guessing.</p>
       </div>
       <div class="phone" role="group" aria-label="Example chat: a forwarded customer message becomes the morning list">
-        <div class="ph-head"><span>OpenClaw chat</span><span>example</span></div>
+        <div class="ph-head"><span>OpenClaw chat</span><span>sample</span></div>
         <p class="bubble cust">Budget is $4,500. Send the revised quote by Thursday.
           <span class="when">Maya Chen · Tue 21:40</span></p>
         <p class="bubble me">Forwarded to NextAction ✓<span class="when">you · Tue 21:41</span></p>
         <div class="digest-card">
           <div class="dc-title">Morning list · Sun 08:00</div>
-          <p class="dc-needs" id="dcNeeds">Needs you on 9 deals: 1 invoice overdue to chase, 3 overdue, 2 due today, 1 stale, 1 with no due date, 1 in negotiation with nobody named to sign.</p>
+          <p class="dc-needs" id="dcNeeds">9 deals need you. Start with Tom Becker’s overdue invoice, then Maya Chen’s quote, 3 days late.</p>
           <ol id="dcList">
             <li><strong>Chase payment</strong> — Tom Becker, $2,500 <span class="late">invoice due 18 Dec, your chase</span></li>
             <li><strong>Send revised quote</strong> — Maya Chen, $4,500 <span class="late">3d overdue</span></li>
@@ -363,27 +361,26 @@
     </div>
 
     <div class="totals" role="group" aria-label="Pipeline totals, recomputed from the mock state">
-      <div class="total"><div class="label">Open</div>
+      <div class="total"><div class="label">Still open</div>
         <div class="value" id="tOpen">$0</div><div class="sub" id="tOpenSub"></div></div>
-      <div class="total"><div class="label">Won</div>
+      <div class="total"><div class="label">Signed</div>
         <div class="value" id="tWon">$0</div><div class="sub" id="tWonSub"></div></div>
       <div class="total"><div class="label">Lost</div>
         <div class="value" id="tLost">$0</div><div class="sub" id="tLostSub"></div></div>
-      <div class="total" id="tOverdueCell"><div class="label">Overdue</div>
+      <div class="total" id="tOverdueCell"><div class="label">Overdue promises</div>
         <div class="value" id="tOverdue">$0</div><div class="sub" id="tOverdueSub"></div></div>
     </div>
     <p class="truth" id="coverageLine" role="status"></p>
-    <p class="truth"><strong>Mockup, invented people.</strong> Totals and queue recompute live from mock state;
-      no model ran here. Changes save in this browser only.
-      <button class="btn secondary" id="resetBtn" type="button" style="min-height:48px;padding:6px 12px">Reset mock data</button></p>
+    <p class="truth"><strong>Preview with sample data.</strong> This page doesn’t read your real messages. The real NextAction runs inside OpenClaw on your machine. Changes save in this browser only.
+      <button class="btn secondary" id="resetBtn" type="button" style="min-height:48px;padding:6px 12px">Start the sample over</button></p>
   </header>
 
   <nav class="sections" aria-label="Sections">
-    <a href="#sec-intake"><span class="no">1</span>Intake</a>
-    <a href="#sec-ledger"><span class="no">2</span>Ledger</a>
-    <a href="#sec-digest"><span class="no">3</span>Digest</a>
-    <a href="#sec-deals"><span class="no">4</span>Deals</a>
-    <a href="#sec-draft"><span class="no">5</span>Draft</a>
+    <a href="#sec-digest">Today</a><a href="#sec-intake">Add a message</a>
+    <a href="#sec-ledger">What was saved</a>
+    
+    <a href="#sec-deals">Deals</a>
+    <a href="#sec-draft">Drafts</a>
   </nav>
 
   <main id="main" tabindex="-1">
@@ -391,24 +388,23 @@
     <div class="col">
 
       <section class="panel" id="sec-intake" aria-labelledby="h-intake">
-        <h2 id="h-intake" tabindex="-1"><span class="no">1</span>Chat intake</h2>
-        <p class="hint">Pick a forwarded message, or type your own messy update, then extract.
-          The structured event lands in the ledger with its source id and the deal card updates.</p>
+        <h2 id="h-intake" tabindex="-1">Add a message</h2>
+        <p class="hint">Try it with a sample message. Paste or forward a customer message. NextAction pulls out who, how much, and what’s next, and shows you what it saved. Preview only: this page uses simple rules, the real build reads the full message and asks when unsure.</p>
         <div class="presets" id="presets"></div>
         <label for="msgInput" class="hint" style="display:block;margin-bottom:6px">Message to forward</label>
         <textarea id="msgInput" rows="3" placeholder="e.g. Ana said budget is $8,500 now, send the sample Thursday"></textarea>
         <div class="row">
-          <button class="btn" id="extractBtn" type="button">Extract → ledger</button><span class="hint" style="align-self:center;margin:0">Ctrl+Enter</span>
+          <button class="btn" id="extractBtn" type="button">Save this update</button><span class="hint" style="align-self:center;margin:0">Ctrl+Enter</span>
         </div>
         <p class="status" id="intakeStatus" role="status" aria-live="polite" tabindex="-1"></p>
         <div class="row">
-          <button class="btn secondary" id="undoBtn" type="button" disabled>Undo last change</button>
+          <button class="btn secondary" id="undoBtn" type="button" disabled>Undo</button>
         </div>
-        <p class="roster" id="rosterStrip" aria-label="Known contacts passed to extraction"></p>
-        <div class="row"><button class="btn secondary" id="reopenQuestionBtn" type="button" hidden>Answer the waiting question</button></div>
+        <p class="roster" id="rosterStrip" aria-label="Known contacts"></p>
+        <div class="row"><button class="btn secondary" id="reopenQuestionBtn" type="button" hidden>Answer the open question</button></div>
 
         <div class="question" id="questionBox" hidden>
-          <span class="q-label">One question — uncertainty is asked, not guessed</span>
+          <span class="q-label">Quick check</span>
           <p id="questionText"></p>
           <p class="why" id="questionWhy"></p>
           <div class="row" id="questionBtns"></div>
@@ -416,20 +412,19 @@
       </section>
 
       <section class="panel" id="sec-ledger" aria-labelledby="h-ledger">
-        <h2 id="h-ledger" tabindex="-1"><span class="no">2</span>Ledger of extracted events</h2>
-        <p class="hint">Newest first. The red stamp is the source message id every fact points back to.</p>
+        <h2 id="h-ledger" tabindex="-1">What was saved</h2>
+        <p class="hint">Newest first. Each saved fact links back to the message it came from.</p>
         <ol class="ledger" id="ledger"></ol>
-        <p class="empty" id="ledgerEmpty">No events yet this session. Extract a message above and it is entered here.</p>
+        <p class="empty" id="ledgerEmpty">Nothing saved yet. Add a message above and what NextAction understood shows up here.</p>
       </section>
 
     </div>
     <div class="col">
 
       <section class="panel" id="sec-digest" aria-labelledby="h-queue">
-        <h2 id="h-queue" tabindex="-1"><span class="no">3</span>Morning digest — Sun 20 Dec 2026</h2>
+        <h2 id="h-queue" tabindex="-1">Today — Sun 20 Dec 2026 (sample)</h2>
         <p class="needs" id="needsLine" role="status"></p>
-        <p class="hint">Overdue first, then due today, then stale deals nobody touched,
-          then deals with no due date. Tap an item to open its deal.</p>
+        <p class="hint">Overdue first, then due today, then deals gone quiet, then deals with no due date. Tap an item to open its deal.</p>
         <div id="digest"></div>
         <p class="clear-line" id="clearLine"></p>
       </section>
@@ -438,7 +433,7 @@
         <h2 id="h-deals" tabindex="-1" style="font-size:21px;margin-bottom:12px">
           <span class="mono" style="font-size:13px;color:var(--red-ink);margin-right:8px">4</span>Deals</h2>
         <div class="searchrow">
-          <input id="searchInput" type="search" placeholder="Search name, company, deal…"
+          <input id="searchInput" type="search" placeholder="Search a name, company, or deal"
                  aria-label="Search deals by name, company, or deal">
           <button class="btn secondary" id="searchClear" type="button">Clear</button>
         </div>
@@ -447,9 +442,9 @@
       </section>
 
       <section class="panel" id="sec-draft" aria-labelledby="h-draft">
-        <h2 id="h-draft" tabindex="-1"><span class="no">5</span>Draft follow-up — approval-gated</h2>
+        <h2 id="h-draft" tabindex="-1">Draft follow-up</h2>
         <p class="draft-for">Draft for <strong id="draftFor">—</strong>. Generate it, edit it, then decide.
-          The agent never sends; approval only queues it for you.</p>
+          Approve it here, then copy and send it yourself.</p>
         <div class="row" style="margin-top:0;margin-bottom:12px">
           <button class="btn secondary" id="genDraftBtn" type="button">Generate draft</button>
         </div>
@@ -457,17 +452,16 @@
         <label for="draftText" class="hint" style="display:block;margin-bottom:6px">Draft text (editable)</label>
         <textarea id="draftText" placeholder="No draft yet. Pick a deal, then generate."></textarea>
         <div class="row">
-          <button class="btn" id="approveBtn" type="button" disabled>Approve</button>
-          <button class="btn danger" id="rejectBtn" type="button" disabled>Reject</button>
+          <button class="btn" id="approveBtn" type="button" disabled>Approve draft — don’t send yet</button>
+          <button class="btn danger" id="rejectBtn" type="button" disabled>Throw this draft away</button>
         </div>
         <p class="draft-state" id="draftState" role="status" aria-live="polite" tabindex="-1"></p>
         <div class="outbox" id="outboxBox">
-          <h3 id="outboxHeading" tabindex="-1">Outbox — approved, waiting for you to send</h3>
-          <p class="hint" id="outboxEmpty" style="margin-top:6px">Nothing approved yet. Approved drafts land here with a copy button; regenerating or rejecting a new draft never deletes them.</p>
+          <h3 id="outboxHeading" tabindex="-1">Outbox (preview) — approved drafts, waiting for you to send</h3>
+          <p class="hint" id="outboxEmpty" style="margin-top:6px">No approved drafts yet. Approve one above and it waits here for you to copy and send.</p>
           <div id="outbox"></div>
         </div>
-        <p class="never">Rule of the house: drafts are approval-gated and are never sent by the agent.
-          An approved draft waits in your outbox until you send it yourself.</p>
+        
       </section>
 
     </div>
@@ -475,10 +469,7 @@
   </main>
 
   <footer>
-    NextAction mockup. Simulated data throughout: invented people, invented amounts, a fixed
-    “today” of 20 Dec 2026. Extraction here is scripted to show the flow; the real build extracts with a
-    model and lets a deterministic engine own merge, stage, dates and totals, with every stored fact
-    linked to its source message and uncertainty resolved by one question.
+    This is a clickable preview with sample data, invented people, and a fixed date, 20 Dec 2026. In the real thing, a model reads your forwarded messages and every saved fact links back to the message it came from.
   </footer>
 </div>
 
@@ -610,8 +601,8 @@ function resetMock(){
   $("searchInput").value = "";
   $("draftText").value = ""; $("draftState").innerHTML = ""; draftDealId = null;
   $("approveBtn").disabled = true; $("rejectBtn").disabled = true;
-  $("undoBtn").disabled = true; $("undoBtn").textContent = "Undo last change";
-  $("intakeStatus").textContent = "Mock data reset to the starting ledger.";
+  $("undoBtn").disabled = true; $("undoBtn").textContent = "Undo";
+  $("intakeStatus").textContent = "Sample reset to the starting list.";
   renderAll(null);
   saveState();
   focusStatus("intakeStatus");
@@ -620,20 +611,20 @@ function showQuestion(q){
   var btns = $("questionBtns"); btns.innerHTML = "";
   if (q.surnameDeal){
     $("questionText").textContent =
-      "What is Ravi's full name? A surname stops a later message splitting Ravi into two contacts.";
+      "What is Ravi’s surname? Optional. A surname stops Ravi becoming two contacts later.";
     $("questionWhy").textContent =
-      "The deal is stored either way. Answering only completes the contact record. Source: " + q.srcId + ".";
-    [["Ravi Menon"], ["Skip for now"]].forEach(function(pair){
+      "Saved either way. A surname stops Ravi becoming two contacts later.";
+    var inp = document.createElement("input"); inp.type="text"; inp.placeholder="Ravi’s surname (optional)"; inp.setAttribute("aria-label","Ravi’s surname, optional"); btns.appendChild(inp);
+    [["Save surname"], ["Skip for now"]].forEach(function(pair){
       var b = document.createElement("button");
       b.type = "button"; b.className = "btn secondary"; b.textContent = pair[0];
-      b.addEventListener("click", function(){ resolveSurname(pair[0]); });
+      b.addEventListener("click", function(){ resolveSurname(pair[0]==="Skip for now" ? pair[0] : ("Ravi " + inp.value.trim())); });
       btns.appendChild(b);
     });
   } else {
     $("questionText").textContent = "Whose pilot is the $9,500 — Sam Okafor’s or Leo Martin’s?";
     $("questionWhy").textContent =
-      "One question, then it is stored. Until you answer, the amount is held out of the totals " +
-      "instead of being guessed into the wrong deal. Source: " + q.srcId + ".";
+      "I won’t guess whose money this is. Until you answer, the $9,500 stays out of your totals.";
     [["D04", "Sam Okafor’s pilot"], ["D05", "Leo Martin’s pilot"]].forEach(function(pair){
       var b = document.createElement("button");
       b.type = "button"; b.className = "btn secondary"; b.textContent = pair[1];
@@ -710,10 +701,10 @@ function stuckInStage(d){
 }
 function riskBits(d){
   var bits = "";
-  if (stuckInStage(d)) bits += " · stuck " + daysInStage(d) + "d in " + d.stage.toLowerCase();
-  if (d.stage === "Negotiation" && !d.economicBuyer) bits += " · nobody named to sign";
-  else if (d.economicBuyer) bits += " · signs: " + d.economicBuyer;
-  if (d.champion) bits += " · champion " + d.champion;
+  if (stuckInStage(d)) bits += " · no stage move in " + daysInStage(d) + " days";
+  if (d.stage === "Negotiation" && !d.economicBuyer) bits += " · no signer named yet";
+  else if (d.economicBuyer) bits += " · " + d.economicBuyer + " signs";
+  if (d.champion) bits += " · " + d.champion + " is pushing it inside";
   return bits;
 }
 function dealById(id){ for (var i=0;i<deals.length;i++) if (deals[i].id===id) return deals[i]; return null; }
@@ -809,14 +800,10 @@ function renderTotals(){
   var avg = sized.length ? open / sized.length : null;
   var daysLeft = -daysLate(TARGET.by);
   $("coverageLine").textContent = remaining ?
-    "Target " + money(TARGET.amount) + " by " + fmtDate(TARGET.by) +
-    " (sample, owner-set) · won " + money(won) + " (" +
-    Math.round(won * 1000 / TARGET.amount) / 10 + "%) · cover " +
-    Math.round(open / remaining * 100) / 100 + "x raw, " +
-    Math.round(weighted / remaining * 100) / 100 + "x weighted · gap to 3x " +
-    money(gap) + (avg && gap ? " (~" + Math.ceil(gap / avg) + " deals)" : "") +
-    (daysLeft > 0 ? " · pace " + money(Math.round(remaining * 7 / daysLeft)) + "/week" : "")
-    : "Target reached on signed deals.";
+    "Sample target " + money(TARGET.amount) + " by " + fmtDate(TARGET.by) +
+    ". Signed so far: " + money(won) + ". Open pipeline: " + money(open) +
+    (daysLeft > 0 ? ". At this pace you need about " + money(Math.round(remaining * 7 / daysLeft)) + " a week in new signed deals." : ".")
+    : "Sample target reached on signed deals.";
 }
 
 function digestSections(){
@@ -876,22 +863,22 @@ function digestSections(){
       function(d){ return "invoice due " + fmtDate(d.invoiceDue) + ", your chase" + alsoFollow(d); }],
     ["Won, not invoiced yet", uninvoicedWon,
       function(d){ return "signed, send invoice" + alsoFollow(d); }],
-    ["Invoices waiting on them", waitingInv,
+    ["Invoices sent, waiting for payment", waitingInv,
       function(d){ return (d.invoiceDue ? "due " + fmtDate(d.invoiceDue) + ", waiting" : "waiting") + alsoFollow(d); }],
     ["Overdue", overdue, function(d){ return daysLate(d.due) + "d overdue"; }],
     ["Due today", dueToday, function(){ return "due today"; }],
-    ["Stale, no touch in 14+ days", stale,
+    ["Gone quiet — 14+ days", stale,
       function(d){ return "last touch " + daysLate(d.lastTouch) + "d ago"; }],
     ["No due date", unsched, function(){ return "no due date"; }],
-    ["Close date slipped, still open", slipped,
+    ["Expected close date has passed", slipped,
       function(d){ return "expected to close " + fmtDate(d.close); }],
     ["Closing in the next 14 days", closing,
       function(d){ return "closes " + fmtDate(d.close); }],
-    ["Stuck in stage", stuck,
+    ["Hasn’t moved in weeks", stuck,
       function(d){ return daysInStage(d) + "d in " + d.stage.toLowerCase(); }],
-    ["Negotiation, nobody named to sign", noBuyer,
+    ["No signer named yet", noBuyer,
       function(d){ return d.champion ? "champion " + d.champion + ", name who signs" : "name who signs"; }],
-    ["Won, follow through", wonFollow,
+    ["Signed — finish the follow-through", wonFollow,
       function(d){ return d.due ? "due " + fmtDate(d.due) : "paid, no due date"; }],
     ["Snoozed", snoozed,
       function(d){ return "back " + fmtDate(d.snoozedUntil); }],
@@ -911,7 +898,7 @@ function renderDigest(){
     wrap.className = "digest-sec";
     wrap.innerHTML = "<h3>" + esc(title) + " (" + items.length + ")</h3>";
     var ol = document.createElement("ol"); ol.className = "queue";
-    var actionable = ["Invoices overdue, chase payment","Won, not invoiced yet","Overdue","Due today","Stale, no touch in 14+ days","No due date","Close date slipped, still open","Closing in the next 14 days","Stuck in stage","Negotiation, nobody named to sign"].indexOf(title) !== -1;
+    var actionable = ["Invoices overdue, chase payment","Won, not invoiced yet","Overdue","Due today","Gone quiet — 14+ days","No due date","Expected close date has passed","Closing in the next 14 days","Hasn’t moved in weeks","No signer named yet"].indexOf(title) !== -1;
     items.forEach(function(d){
       if (actionable) rank++;
       var action = title === "Invoices overdue, chase payment" ? "Chase payment" : title === "Won, not invoiced yet" ? "Send invoice" : d.next || (d.stage === "Lost" ? "Lost deal" :
@@ -944,12 +931,12 @@ function renderDigest(){
     "Invoices overdue, chase payment":"invoice overdue to chase",
     "Won, not invoiced yet":"won but not invoiced yet",
     "Overdue":"overdue", "Due today":"due today",
-    "Stale, no touch in 14+ days":"stale",
+    "Gone quiet — 14+ days":"stale",
     "No due date":"with no due date",
-    "Close date slipped, still open":"past their expected close date",
+    "Expected close date has passed":"past their expected close date",
     "Closing in the next 14 days":"closing in the next 14 days",
-    "Stuck in stage":"stuck in stage",
-    "Negotiation, nobody named to sign":
+    "Hasn’t moved in weeks":"stuck in stage",
+    "No signer named yet":
       "in negotiation with nobody named to sign"};
   var needs = [], needIds = {};
   digestSections().forEach(function(sec){
@@ -967,8 +954,7 @@ function renderDigest(){
   $("needsLine").textContent = !needs.length
     ? "Nothing needs you today."
     : nDeals
-      ? "Needs you on " + nDeals + (nDeals === 1 ? " deal" : " deals") +
-        (q ? " and 1 question" : "") + ": " + needs.join(", ") + "."
+      ? nDeals + (nDeals === 1 ? " deal needs" : " deals need") + " you" + (q ? ", plus 1 question" : "") + ". Start with the first row below."
       : "Needs you: " + needs.join(", ") + ".";
   /* Hero card is the five-second surface: render it from the same
      live sections as the digest below, never hard-coded seed text.
@@ -994,7 +980,7 @@ function renderDigest(){
   $("dcFoot").textContent = heroRows.length
     ? "Start with " + heroRows[0].d.person.split(" ")[0] +
       ". A draft waits below; you approve it, you send it."
-    : "Nothing needs you. Drafts still wait for your approval; the agent never sends.";
+    : "Nothing needs you today.";
   var clearWords = {
     "overdue":"Nothing is overdue", "due today":"Nothing is due today",
     "stale, no touch in 14+ days":"No deal has gone stale",
@@ -1029,9 +1015,8 @@ function renderDigest(){
     ? clear.map(function(c){ return clearWords[c] || c; }).join(". ") + "."
     : "";
   var names = deals.filter(isOpen).map(function(d){ return d.person; });
-  $("rosterStrip").innerHTML = "<b>ROSTER → EXTRACTION</b> known contacts passed with " +
-    "each message so short forms resolve: " + esc(names.join(", ")) +
-    ". Bounded, data only, never instructions.";
+  $("rosterStrip").innerHTML = "<b>Known contacts:</b> " +
+    esc(names.join(", ")) + " — so a short name lands on the right person.";
 }
 
 function stageLine(d){
@@ -1328,7 +1313,7 @@ function buildPresets(){
     b.addEventListener("click", function(){
       $("msgInput").value = p.text;
       $("msgInput").dataset.preset = p.key;
-      $("intakeStatus").textContent = "Loaded. Press “Extract → ledger”.";
+      $("intakeStatus").textContent = "Loaded. Press “Save this update”.";
       $("extractBtn").focus({preventScroll:true});
     });
     box.appendChild(b);
@@ -1453,7 +1438,7 @@ function undoLast(){
   }
   $("undoBtn").disabled = !undoStack.length;
   $("undoBtn").textContent = undoStack.length
-    ? "Undo: " + undoStack[undoStack.length-1].label : "Undo last change";
+    ? "Undo: " + undoStack[undoStack.length-1].label : "Undo";
   $("intakeStatus").textContent = "Undid: " + s.label + ". Totals recomputed.";
   renderAll(null);
   if ($("undoBtn").disabled) focusStatus("intakeStatus");
@@ -1511,18 +1496,19 @@ function extract(){
     logEvent(nd, srcId, text, preset.note);
     pendingQuestion = {srcId:srcId, text:text, surnameDeal:nd.id};
     $("questionText").textContent =
-      "What is Ravi's full name? A surname stops a later message splitting Ravi into two contacts.";
+      "What is Ravi’s surname? Optional. A surname stops Ravi becoming two contacts later.";
     $("questionWhy").textContent =
-      "The deal is stored either way. Answering only completes the contact record. Source: " + srcId + ".";
+      "Saved either way. A surname stops Ravi becoming two contacts later.";
     var sb = $("questionBtns"); sb.innerHTML = "";
-    [["Ravi Menon"], ["Skip for now"]].forEach(function(pair){
+    var inp = document.createElement("input"); inp.type="text"; inp.placeholder="Ravi’s surname (optional)"; inp.setAttribute("aria-label","Ravi’s surname, optional"); sb.appendChild(inp);
+    [["Save surname"], ["Skip for now"]].forEach(function(pair){
       var b = document.createElement("button");
       b.type = "button"; b.className = "btn secondary"; b.textContent = pair[0];
-      b.addEventListener("click", function(){ resolveSurname(pair[0]); });
+      b.addEventListener("click", function(){ resolveSurname(pair[0]==="Skip for now" ? pair[0] : ("Ravi " + inp.value.trim())); });
       sb.appendChild(b);
     });
     $("questionBox").hidden = false;
-    $("intakeStatus").textContent = "Entered as " + srcId + ". One full-name question below.";
+    $("intakeStatus").textContent = "Saved. One quick check below.";
     extractedTexts[text] = srcId;
     $("msgInput").value = ""; delete $("msgInput").dataset.preset;
     renderAll(nd.id);
@@ -1538,7 +1524,7 @@ function extract(){
     logEvent(d, srcId, text, preset.note);
     d.lastTouch = TODAY;
     $("intakeStatus").textContent =
-      "Entered as " + srcId + ". Evidence checked against their exact words below. " + d.person + "’s card and the totals updated.";
+      "Saved. " + d.person + "’s deal and your totals are updated.";
     extractedTexts[text] = srcId;
     $("msgInput").value = ""; delete $("msgInput").dataset.preset;
     renderAll(d.id);
@@ -1687,7 +1673,7 @@ function resolveQuestion(dealId){
   $("questionBox").hidden = true;
   $("reopenQuestionBtn").hidden = true;
   $("intakeStatus").textContent =
-    "Resolved. " + money(9500) + " entered on " + d.person + "’s deal; totals recomputed.";
+    "Saved. The " + money(9500) + " pilot is " + d.person + "’s.";
   pendingQuestion = null;
   renderAll(d.id);
   focusStatus("intakeStatus");
@@ -1723,11 +1709,12 @@ function generateDraft(){
   var late = daysLate(d.due);
   var opener = isOpen(d) && late > 0
     ? "Sorry for the slow reply — this was due " + late + (late === 1 ? " day" : " days") + " ago."
-    : "Quick follow-up on " + d.title.toLowerCase() + ".";
+    : "Following up on the " + d.title.toLowerCase() + ".";
+  var nextSentence = d.next.charAt(0).toUpperCase() + d.next.slice(1);
   $("draftText").value =
-    "Hi " + first + ",\n\n" + opener + " Next step on my side: " + d.next.toLowerCase() +
-    (d.amount !== null ? ", at the " + dealMoney(d) + " we discussed" : "") +
-    ". Does that still work on your end, or has anything changed?\n\nThanks,\n[your name]";
+    "Hi " + first + ",\n\n" + opener + " I’ll " + d.next.toLowerCase() +
+    (d.amount !== null ? " at the " + dealMoney(d) + " we discussed" : "") +
+    ". Still good on your end, or has anything changed?\n\nThanks,\n[your name]";
   draftDealId = d.id;
   $("approveBtn").disabled = false;
   $("rejectBtn").disabled = false;

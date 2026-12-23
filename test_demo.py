@@ -30,8 +30,8 @@ class DemoTest(unittest.TestCase):
                        "Maya Chen", "Jonah Park", "Priya Nair",
                        "Sam Lee", "Recently lost", "Chose a cheaper",
                        "demo.py --reset", "demo.py --remove",
-                       "Target: $50,000", "Gap to the usual 3x",
-                       "target --amount 50000 --by 2027-01-30"):
+                       "Target: $50,000", "Still to win:",
+                       "In real use you do none of this in a terminal"):
             self.assertIn(needle, out)
         with open(self.store) as f:
             self.assertTrue(json.load(f)["nextaction_demo"])
@@ -51,17 +51,17 @@ class DemoTest(unittest.TestCase):
         self.assertIsNotNone(readme)
         first_screen = readme[:1600]
         for needle in ("Maya Chen", "$4,500", "Start here",
-                       "simulated sample", "python3 demo.py",
+                       "Sample morning list, invented people", "python3 demo.py",
                        "nothing sends", "Telegram intake",
-                       "WhatsApp intake remains unproven",
-                       "392 of 392"):
+                       "WhatsApp intake is not proven yet",
+                       "394 of 394"):
             self.assertIn(needle, first_screen)
         code, out = run(["--store", self.store,
                          "--today", "2026-12-23"])
         self.assertEqual(code, 0)
         for line in readme.splitlines():
             if line.startswith(("Start here:", "Overdue on you:",
-                                "Open: $", "Weighted pipeline:")):
+                                "Open: $", "Likely value:")):
                 self.assertIn(line, out)
 
     def test_readme_wizard_count_matches_suite(self):

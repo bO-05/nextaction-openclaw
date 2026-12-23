@@ -130,7 +130,7 @@ def sync_installed_skill(workspace_dir):
     if changed:
         return True, ("workspace skill updated from this tree: "
                       + ", ".join(changed)), changed
-    return True, "workspace skill already matches this tree", changed
+    return True, "installed copy is the latest version", changed
 
 
 def install_routing_line(workspace_dir, tz=None):
@@ -401,7 +401,7 @@ class Wizard:
     def step_skill_current(self, gateway_ok):
         if not self.workspace_dir:
             return self.check(
-                "Skill copy current", False,
+                "Latest version in place", False,
                 "workspace not known yet; it comes from "
                 "`openclaw skills check`, so the installed copy "
                 "cannot be verified")
@@ -414,11 +414,11 @@ class Wizard:
                     "--skip-install to update it, restart the "
                     "Gateway, then rerun " + self.rerun_cmd())
                 return self.check(
-                    "Skill copy current", False,
+                    "Latest version in place", False,
                     "workspace skill is stale: " + ", ".join(stale))
             return self.check(
-                "Skill copy current", True,
-                "workspace skill already matches this tree")
+                "Latest version in place", True,
+                "installed copy is the latest version")
         ok, detail, changed = sync_installed_skill(
             self.workspace_dir)
         if ok and changed and gateway_ok:
@@ -430,21 +430,21 @@ class Wizard:
                 f"skill: {self.oc_cmd()} gateway restart. Then "
                 f"rerun {self.rerun_cmd()}")
             return self.check(
-                "Skill copy current", False,
+                "Latest version in place", False,
                 detail + "; Gateway restart still needed to load it")
-        return self.check("Skill copy current", ok, detail)
+        return self.check("Latest version in place", ok, detail)
 
     def step_routing(self):
         if not self.workspace_dir:
             return self.check(
-                "Routing line in AGENTS.md", False,
+                "New sessions will use NextAction", False,
                 "workspace not known yet; it comes from "
                 "`openclaw skills check`, so routing waits on "
                 "the skill check answering")
         ok, detail = install_routing_line(
             self.workspace_dir,
             self.args.timezone or detect_timezone())
-        return self.check("Routing line in AGENTS.md", ok, detail)
+        return self.check("New sessions will use NextAction", ok, detail)
 
     def step_gateway(self):
         # Cron goes through the Gateway, so its answer doubles as a
@@ -688,7 +688,7 @@ class Wizard:
                 " Then confirm the first digest actually arrives "
                 "in your chat.")
             return self.check(
-                "Morning digest cron", False,
+                "8am morning list scheduled", False,
                 "cannot verify or add the cron job until the "
                 "Gateway answers")
         tz = self.args.timezone or detect_timezone()
@@ -702,7 +702,7 @@ class Wizard:
                 "OpenClaw so only one morning digest can fire, "
                 f"then rerun {self.rerun_cmd()} --add-cron")
             return self.check(
-                "Morning digest cron", False,
+                "8am morning list scheduled", False,
                 f"{len(jobs)} jobs share the {CRON_NAME} name; "
                 "duplicate digests would fire")
         if jobs:
@@ -710,7 +710,7 @@ class Wizard:
             problems = self.cron_problems(job, tz)
             if not problems:
                 return self.check(
-                    "Morning digest cron", True,
+                    "8am morning list scheduled", True,
                     f"{CRON_NAME} scheduled daily 08:00 {tz}, "
                     "isolated, explicit announce delivery")
             if not self.args.add_cron:
@@ -721,11 +721,11 @@ class Wizard:
                     " --add-cron to repair it in place, then "
                     "confirm the next digest arrives in your chat")
                 return self.check(
-                    "Morning digest cron", False,
+                    "8am morning list scheduled", False,
                     f"{CRON_NAME} exists but " + "; ".join(problems))
             if not tz:
                 return self.check(
-                    "Morning digest cron", False,
+                    "8am morning list scheduled", False,
                     "timezone unknown; rerun with --timezone "
                     "Area/City, for example --timezone Asia/Jakarta")
             delivery = job.get("delivery") or {}
@@ -741,7 +741,7 @@ class Wizard:
             rc, out = self.oc(*argv)
             if rc != 0:
                 return self.check(
-                    "Morning digest cron", False,
+                    "8am morning list scheduled", False,
                     "cron repair failed: " +
                     (out.strip().splitlines()[-1][:160]
                      if out.strip() else "no answer"))
@@ -756,15 +756,15 @@ class Wizard:
                     "Confirm the next morning digest actually "
                     "arrives in your chat at 08:00 " + tz)
                 return self.check(
-                    "Morning digest cron", True,
+                    "8am morning list scheduled", True,
                     f"repaired {CRON_NAME}: " + "; ".join(problems))
             return self.check(
-                "Morning digest cron", False,
+                "8am morning list scheduled", False,
                 "cron repair did not verify on re-list")
         if self.args.add_cron:
             if not tz:
                 return self.check(
-                    "Morning digest cron", False,
+                    "8am morning list scheduled", False,
                     "timezone unknown; rerun with --timezone "
                     "Area/City, for example --timezone Asia/Jakarta")
             rc, out = self.oc("cron", "add", "--name", CRON_NAME,
@@ -776,10 +776,10 @@ class Wizard:
                 self.owner_step(
                     "Confirm the first morning digest actually "
                     "arrives in your chat tomorrow at 08:00 " + tz)
-                return self.check("Morning digest cron", True,
+                return self.check("8am morning list scheduled", True,
                                   f"added {CRON_NAME} for 08:00 {tz}")
             return self.check(
-                "Morning digest cron", False,
+                "8am morning list scheduled", False,
                 "cron add failed: " +
                 (out.strip().splitlines()[-1][:160]
                  if out.strip() else "no answer"))
@@ -787,7 +787,7 @@ class Wizard:
             "Schedule the morning digest once: " + self.cron_command() +
             " (or rerun with --add-cron). Then confirm the first "
             "digest actually arrives in your chat.")
-        return self.check("Morning digest cron", False,
+        return self.check("8am morning list scheduled", False,
                           f"{CRON_NAME} is not scheduled yet")
 
     def engine_path(self):
@@ -870,10 +870,10 @@ class Wizard:
                     capture_output=True, text=True, timeout=30)
                 rc, out = p.returncode, p.stdout + p.stderr
             except (OSError, subprocess.TimeoutExpired) as e:
-                return self.check("Self-test message", False, str(e))
+                return self.check("Test message stored and read back", False, str(e))
             if rc != 0:
                 return self.check(
-                    "Self-test message", False,
+                    "Test message stored and read back", False,
                     "apply failed: " +
                     (out.strip().splitlines()[-1][:160]
                      if out.strip() else "no output"))
@@ -882,7 +882,7 @@ class Wizard:
                                "--format", "md"], timeout=30)
             ok = rc2 == 0 and "Wizard Test" in digest
             return self.check(
-                "Self-test message", ok,
+                "Test message stored and read back", ok,
                 f"one message applied and shown in the digest via "
                 f"the {where} engine; throwaway store deleted"
                 if ok else "digest did not show the self-test deal")
@@ -931,12 +931,12 @@ class Wizard:
             self.step_cron(gateway_ok)
         else:
             for name in ("Skill installed", "Skill ready in OpenClaw",
-                         "Skill copy current",
+                         "Latest version in place",
                          "Gateway reachable",
                          "Model provider configured",
                          "Chat channel connected",
-                         "Routing line in AGENTS.md",
-                         "Morning digest cron"):
+                         "New sessions will use NextAction",
+                         "8am morning list scheduled"):
                 self.check(name, False, "waiting on OpenClaw install")
         self.step_store()
         self.step_self_test()
@@ -944,16 +944,16 @@ class Wizard:
 
     def report(self):
         live_names = {"Skill ready in OpenClaw",
-                      "Skill copy current", "Gateway reachable",
+                      "Latest version in place", "Gateway reachable",
                       "Model provider configured",
                       "Chat channel connected",
-                      "Routing line in AGENTS.md",
-                      "Morning digest cron", "Self-test message"}
+                      "New sessions will use NextAction",
+                      "8am morning list scheduled", "Test message stored and read back"}
         live_ready = all(c["ok"] for c in self.checks
                          if c["name"] in live_names)
         engine_ready = all(c["ok"] for c in self.checks
                            if c["name"] in ("Python 3", "Store file",
-                                            "Self-test message"))
+                                            "Test message stored and read back"))
         seconds = round(time.monotonic() - self.started, 2)
         result = {
             "live_ready": live_ready,

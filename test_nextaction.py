@@ -705,9 +705,9 @@ class TestDroidReviewFixes(unittest.TestCase):
              "company": "Northwind Bakery",
              "deal_title": "Website redesign", "amount": 4500,
              "currency": "USD", "stage": "proposal",
-             "next_action": "Send quote", "due_date": "2026-12-28",
+             "next_action": "Send quote", "due_date": "2026-12-25",
              "evidence": "budget $4500",
-             "source_text": "budget $4500, send quote friday"}
+             "source_text": "budget $4500, send quote by friday"}
         self.assertTrue(s.apply_event(dict(e), today="2026-12-23")["ok"])
         s.done(s.data["deals"][0]["id"], today="2026-12-23")
         self.assertEqual(s.queue(today="2026-12-23"), [])
@@ -837,7 +837,7 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(d["due_soon"][0]["days_since_touch"], 20)
         self.assertEqual(d["totals"]["open_pipeline"], 12000)
         md = s.digest_markdown("2026-12-21", stale_days=14)
-        for needle in ("Morning digest, 21 Dec", "Needs you: 3 deals (1 overdue on you, 1 due today, 1 due in the next 7 days, 2 stuck in stage, 1 in negotiation with nobody named to sign)",
+        for needle in ("Morning list, 21 Dec", "Needs you: 3 deals.",
                        "Overdue on you (1)", "Due today (1)",
                        "Due in the next 7 days (1)",
                        "no touch in 20d",
@@ -1575,7 +1575,7 @@ class TestOwnerFacingWording(unittest.TestCase):
         self.assertIn("amount not set", md)
         self.assertNotIn("USD 0", md)
         self.assertNotIn("Nothing here", md)
-        self.assertIn("Needs you: 1 overdue", md)
+        self.assertIn("Needs you: 1 deal.", md)
         self.assertIn("Qualified", md)
 
     def test_digest_all_clear_one_line(self):
@@ -1625,7 +1625,7 @@ class TestOwnerFacingWording(unittest.TestCase):
                       s.apply_event({"source_msg_id": "m1"})["error"])
         self.assertIn("source message id",
                       s.apply_event({"person": "Ana Ruiz"})["error"])
-        self.assertIn("nothing to undo", s.undo()["error"])
+        self.assertIn("Nothing to undo", s.undo()["error"])
         with self.assertRaises(ValueError) as cm:
             s.digest("21-12-2026")
         self.assertIn("2026-12-21", str(cm.exception))
@@ -1675,7 +1675,7 @@ class TestRealUserQA(unittest.TestCase):
         s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
                        "amount": 4500})
         md = s.digest_markdown("2026-12-21")
-        self.assertIn("Needs you: 1 with no due date.", md)
+        self.assertIn("Needs you: 1 deal.", md)
         self.assertNotIn("Nothing needs you", md)
         self.assertIn("across 1 deal.", md)
 
@@ -2717,7 +2717,7 @@ class TestBarkFixes20261221(unittest.TestCase):
         s2.import_csv("person,title,amount\nAna Ruiz,Intake,5000\n",
                       filename="plain.csv", today="2026-12-22")
         md2 = s2.digest_markdown("2026-12-22")
-        self.assertIn("1 with no due date", md2)
+        self.assertIn("(no due date)", md2)
         self.assertNotIn("every open deal has a due date", md2)
 
     def test_b16_export_title_sources_and_closed(self):
@@ -4232,6 +4232,107 @@ class AnswerTests(unittest.TestCase):
                          (5000, 5000, "paid"))
 
 
+    def test_held_revision_yes_reconciles_recorded_cash(self):
+        # Pro bark 2026-12-23: correct() reconciled a total
+        # change against cash already paid, but a held revision
+        # answered --yes landed unchecked. $4,000 part-paid on
+        # $6,000 revised to $3,000 hid the $1,000 overpayment,
+        # revised to $4,000 stayed invoiced though settled, and
+        # a switch to IDR turned $4,000 paid into IDR 4,000
+        # collected with IDR 89,996,000 outstanding.
+        def part_paid():
+            s = Store()
+            s.apply_event({"source_msg_id": "w1",
+                           "person": "Maya Chen",
+                           "company": "Northwind",
+                           "deal_title": "Website", "amount": 6000,
+                           "stage": "won",
+                           "payment_status": "invoiced",
+                           "invoice_due_date": "2026-12-18"},
+                          today="2026-12-21")
+            text = "Transferred $4,000 today for the website"
+            s.apply_event(
+                {"source_msg_id": "p2", "person": "Maya Chen",
+                 "deal_title": "Website", "amount": 4000,
+                 "payment_status": "paid",
+                 "evidence": text, "source_text": text},
+                today="2026-12-21")
+            self.assertTrue(
+                s.answer(part_payment=True,
+                         today="2026-12-21")["ok"])
+            return s
+
+        def revise(s, amount, currency=None):
+            text = f"revised total budget is {currency or 'USD'} {amount}"
+            ev = {"source_msg_id": "m9", "person": "Maya Chen",
+                  "deal_title": "Website", "amount": amount,
+                  "evidence": text, "source_text": text}
+            if currency:
+                ev["currency"] = currency
+            s.apply_event(ev, today="2026-12-22")
+            return s.answer(yes=True, today="2026-12-22")
+
+        s = part_paid()
+        r = revise(s, 3000)
+        self.assertFalse(r["ok"], r)
+        self.assertIn("hide $1,000 the customer overpaid",
+                      r["error"])
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["amount_paid"],
+                          deal["next_action"]),
+                         (6000, 4000, "Collect $2,000 balance"))
+        self.assertEqual(len(s.data["questions"]), 1)
+        self.assertTrue(s.answer(dismiss=True,
+                                 today="2026-12-22")["ok"])
+
+        s = part_paid()
+        r = revise(s, 90000000, currency="IDR")
+        self.assertFalse(r["ok"], r)
+        self.assertIn("invent a conversion", r["error"])
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["currency"],
+                          deal["amount_paid"]),
+                         (6000, "USD", 4000))
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (4000, 2000))
+
+        s = part_paid()
+        self.assertTrue(revise(s, 4000)["ok"])
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["payment_status"],
+                          deal["next_action"],
+                          deal["invoice_due_date"]),
+                         ("paid", None, None))
+        s.undo()
+        deal = s.data["deals"][0]
+        self.assertEqual((deal["amount"], deal["payment_status"]),
+                         (6000, "invoiced"))
+
+        s = part_paid()
+        self.assertTrue(revise(s, 7000)["ok"])
+        deal = s.data["deals"][0]
+        self.assertEqual(deal["next_action"],
+                         "Collect $3,000 balance")
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (4000, 3000))
+
+        # Paid in full revised up keeps its named semantics:
+        # the held question says yes reads the whole new total
+        # collected, so that yes is informed consent.
+        s = Store()
+        s.apply_event({"source_msg_id": "w1",
+                       "person": "Maya Chen",
+                       "deal_title": "Website", "amount": 6000,
+                       "stage": "won", "payment_status": "paid"},
+                      today="2026-12-21")
+        self.assertTrue(revise(s, 7000)["ok"])
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (7000, 0))
+
+
 class HumanSurfaceTests(unittest.TestCase):
     def test_digest_question_plain_words_one_money_format(self):
         s = Store()
@@ -4418,7 +4519,7 @@ class HumanSurfaceTests(unittest.TestCase):
                        "due_date": "2026-12-18"}, today="2026-12-15")
         md = s.review_markdown("2026-12-21")
         self.assertNotIn("- none", md)
-        self.assertIn("Needs you: 1 overdue on you.", md)
+        self.assertIn("Needs you: 1 deal.", md)
         self.assertIn("Nothing won this week", md)
         self.assertLess(md.index("Needs you"), md.index("## Overdue"))
 
@@ -4436,10 +4537,7 @@ class HumanSurfaceTests(unittest.TestCase):
                        "due_date": "2026-12-18"}, today="2026-11-01")
         for md in (s.digest_markdown("2026-12-21"),
                    s.review_markdown("2026-12-21")):
-            self.assertIn(
-                "Needs you: 1 deal (1 overdue on you, "
-                "1 stuck in stage, 1 in negotiation with nobody "
-                "named to sign", md)
+            self.assertIn("Needs you: 1 deal.", md)
             self.assertNotIn("Needs you: 1 overdue", md)
 
     def test_review_won_row_points_down_not_duplicate(self):
@@ -4970,8 +5068,8 @@ class TestProSellerForecast(unittest.TestCase):
         self.assertEqual(t["weighted_pipeline"], 56550)
         self.assertEqual(t["by_stage"]["discovery"]["weighted"], 9000)
         md = self._week().totals_markdown()
-        self.assertIn("Weighted pipeline: $56,550", md)
-        self.assertIn("discovery 10%", md)
+        self.assertIn("Likely value: $56,550", md)
+        self.assertIn("by stage odds", md)
 
     def test_ball_in_their_court_never_start_here(self):
         s = self._week()
@@ -5026,7 +5124,7 @@ class TestProSellerForecast(unittest.TestCase):
         self.assertNotIn("o customer is past their date", md)
         self.assertNotIn("no invoice is waiting", md)
         self.assertNotIn("Nobody is past their date", md)
-        self.assertIn("1 invoice overdue, chase payment", md)
+        self.assertIn("Invoices overdue, chase payment (1)", md)
         self.assertNotIn("1 invoices overdue", md)
 
 
@@ -5071,7 +5169,7 @@ class TestCloseDateDistinct(unittest.TestCase):
         self.assertEqual(d["slipped_close"][0]["days_to_close"], -3)
         md = s.digest_markdown("2026-12-22")
         self.assertIn("Close date slipped, still open: $21,500", md)
-        self.assertIn("past their expected close date", md)
+        self.assertIn("Close date slipped, still open:", md)
         # Sofia's promise is due 24 Dec, so she is not overdue on you.
         self.assertNotIn("Sofia Marino", 
                          [r["person"] for r in d["overdue"]])
@@ -5088,9 +5186,9 @@ class TestCloseDateDistinct(unittest.TestCase):
                          ["Tom Becker"])
         md = s.digest_markdown("2026-12-22")
         self.assertIn("Closing in the next 14 days: $10,000 open, "
-                      "$7,500 weighted", md)
+                      "likely $7,500 by stage odds", md)
         review = s.review_markdown("2026-12-22")
-        self.assertIn("closing in the next 14 days", review)
+        self.assertIn("Needs you: 4 deals.", review)
         self.assertIn("closes 30 Dec", review)
 
     def test_close_slip_kept_on_timeline_and_uncertain_held(self):
@@ -5467,7 +5565,7 @@ class WonVsCollectedTests(unittest.TestCase):
                        "payment_status": "invoiced",
                        "invoice_due_date": "2026-12-20"},
                       today="2026-12-22")
-        self.assertIn("1 invoice overdue, chase payment",
+        self.assertIn("Invoices overdue, chase payment (1)",
                       s.review_markdown("2026-12-23"))
         self.assertIn("outstanding", s.review_markdown("2026-12-23"))
         tl = s.timeline_markdown("Maya Chen")
@@ -5513,9 +5611,9 @@ class TestChampionBuyerAndAgeInStage(unittest.TestCase):
         d = s.digest("2026-12-05")
         self.assertEqual(d["no_economic_buyer"], [])
         self.assertEqual(d["no_champion"], [])
-        self.assertIn("signs: Tom Reed",
+        self.assertIn("Tom Reed signs",
                       s.queue_markdown("2026-12-22"))
-        self.assertIn("champion Sarah Lim",
+        self.assertIn("Sarah Lim is pushing it inside",
                       s.timeline_markdown("Maya Chen"))
 
     def test_invented_role_name_rejected_by_evidence_gate(self):
@@ -5537,8 +5635,8 @@ class TestChampionBuyerAndAgeInStage(unittest.TestCase):
         self.assertEqual(len(d["no_economic_buyer"]), 1)
         self.assertEqual(d["no_champion"], [])
         md = s.digest_markdown("2026-12-05")
-        self.assertIn("nobody named to sign", md)
-        self.assertIn("nobody named to sign",
+        self.assertIn("no signer named yet", md)
+        self.assertIn("no signer named yet",
                       s.review_markdown("2026-12-05"))
         # 11:08 bark: search, timeline and export listed the deal
         # with its champion but hid nobody-to-sign (and stuck),
@@ -5547,18 +5645,18 @@ class TestChampionBuyerAndAgeInStage(unittest.TestCase):
         for md in (s.search_markdown("Maya Chen", "2026-12-22"),
                    s.timeline_markdown("Maya Chen", "2026-12-22"),
                    s.export_markdown("2026-12-22")):
-            self.assertIn("nobody named to sign", md)
-            self.assertIn("stuck 21d in negotiation", md)
-            self.assertIn("champion Sarah Lim", md)
+            self.assertIn("no signer named yet", md)
+            self.assertIn("no stage move in 21 days", md)
+            self.assertIn("Sarah Lim is pushing it inside", md)
         # Undated negotiation deal: queue's no-due-date section too.
         s2 = Store()
         s2.apply_event({"source_msg_id": "r3", "person": "Ana Ruiz",
                         "amount": 8500, "stage": "negotiation",
                         "next_action": "Confirm dates"},
                        today="2026-12-01")
-        self.assertIn("nobody named to sign",
+        self.assertIn("no signer named yet",
                       s2.queue_markdown("2026-12-05"))
-        self.assertIn("nobody named to sign",
+        self.assertIn("no signer named yet",
                       s2.export_markdown("2026-12-05"))
         # Naming the buyer later clears it.
         s.apply_event({"source_msg_id": "r2", "person": "Maya Chen",
@@ -5590,7 +5688,7 @@ class TestChampionBuyerAndAgeInStage(unittest.TestCase):
         self.assertEqual((row["stage_since"], row["days_in_stage"]),
                          ("2026-12-01", 21))
         self.assertEqual(d["stale"], [])  # touched 2d ago, still stuck
-        self.assertIn("stuck 21d in negotiation",
+        self.assertIn("no stage move in 21 days",
                       s.digest_markdown("2026-12-22"))
         self.assertIn("in negotiation since 01 Dec",
                       s.timeline_markdown("Maya Chen"))
@@ -5699,7 +5797,7 @@ class TestPipelineCoverageTarget(unittest.TestCase):
                           c["weighted_coverage"],
                           c["attainment_pct"], c["collected"]),
                          (30000.0, 3.0, 1.5, 25.0, 10000.0))
-        self.assertIn("covers it 3x", s.totals_markdown())
+        self.assertIn("Still to win: $30,000", s.totals_markdown())
         self.assertIn("Target: $40,000 by 31 Jan",
                       s.digest_markdown("2026-12-22"))
         self.assertEqual(s.totals()["coverage"]["coverage"], 3.0)
@@ -5740,7 +5838,7 @@ class TestPipelineCoverageTarget(unittest.TestCase):
         self.assertEqual(c["other_currency_won"], {"IDR": 50000000.0})
         note = r["note"]
         self.assertNotIn("no open deals yet", note)
-        self.assertIn("no open deals in USD yet", note)
+        self.assertIn("not counted as cover for a USD target", note)
         self.assertIn("IDR 900,000,000 of open pipeline is in IDR",
                       note)
         self.assertIn("IDR 50,000,000 won in IDR is not counted",
@@ -5787,9 +5885,9 @@ class TestPipelineCoverageTarget(unittest.TestCase):
                          (180000.0, 90000.0, 2))
         self.assertAlmostEqual(c["weekly_pace_needed"],
                                90000 * 7 / 28)
-        self.assertIn("about 2 more deals", r["note"])
+        self.assertIn("Still to win: $90,000", r["note"])
         self.assertIn("Pace: win about $22,500 a week", r["note"])
-        self.assertIn("Gap to the usual 3x cover",
+        self.assertIn("Still to win: $90,000",
                       s.review_markdown("2026-12-22"))
 
     def test_gap_with_no_open_deals_invents_no_average(self):
@@ -5797,7 +5895,7 @@ class TestPipelineCoverageTarget(unittest.TestCase):
         r = s.set_target(amount=50000, period="month",
                          today="2026-12-22")
         self.assertIsNone(r["coverage"]["deals_needed_for_3x"])
-        self.assertIn("no open deals yet to size that in deals",
+        self.assertIn("Still to win: $50,000",
                       r["note"])
 
     def test_close_after_target_date_is_not_cover(self):
@@ -7359,7 +7457,7 @@ class TestMoneyCentsNeverRounded20261223(unittest.TestCase):
         md = s.digest_markdown("2026-12-23")
         self.assertIn("$12,500.50", md)
         self.assertIn("Open: $13,500.50 across 2 deals", md)
-        self.assertIn("Weighted pipeline: $6,750.25", md)
+        self.assertIn("Likely value: $6,750.25", md)
         self.assertIn("$1,000", md)
         self.assertNotIn("$1,000.00", md)
 
@@ -8849,6 +8947,49 @@ class TestMalformedEmailIntake(unittest.TestCase):
             self.assertEqual(s.data["people"][0]["email"],
                              "maya@northwind.example")
             self.assertEqual(s.data["questions"], [])
+
+
+    def test_relative_promise_date_must_match_message_day(self):
+        # Bark 2026-12-23 (Wed): "by Friday" stored Thu 24 Dec,
+        # "tomorrow" stored 28 Dec, "in 3 days" stored 2 Jan and
+        # "end of month" stored 15 Dec, all silent, because any
+        # relative wording exempted the claimed date. Chat
+        # promises arrive in exactly those words; resolve them
+        # against the message day and reject a day no reading
+        # can mean, naming the expected date.
+        def raw(due, words):
+            return EngineStore().apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": 4500, "currency": "USD",
+                 "stage": "proposal", "next_action": "Send quote",
+                 "due_date": due,
+                 "evidence": f"budget is USD 4500, {words}",
+                 "source_text": f"budget is USD 4500, {words}"},
+                today="2026-12-23")
+        for due, words, expected in (
+                ("2026-12-24", "send the quote by Friday",
+                 "2026-12-25"),
+                ("2026-12-28", "send the quote tomorrow",
+                 "2026-12-24"),
+                ("2027-01-02", "send the quote in 3 days",
+                 "2026-12-26"),
+                ("2026-12-15", "send the quote by end of month",
+                 "2026-12-31")):
+            r = raw(due, words)
+            self.assertFalse(r["ok"], (due, words, r))
+            self.assertIn(expected, r["error"])
+        # Correct readings store, including both honest readings
+        # of "next Friday" and vague wording staying exempt.
+        for due, words in (
+                ("2026-12-25", "send the quote by Friday"),
+                ("2026-12-24", "send the quote tomorrow"),
+                ("2026-12-26", "send the quote in three days"),
+                ("2026-12-31", "send the quote by end of month"),
+                ("2027-01-01", "send the quote by next Friday"),
+                ("2026-12-30", "send the quote next week")):
+            r = raw(due, words)
+            self.assertTrue(r["ok"], (due, words, r))
 
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):

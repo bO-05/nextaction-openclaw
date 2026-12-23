@@ -1,6 +1,6 @@
 ---
 name: nextaction
-description: Chat-first CRM in OpenClaw. ALWAYS read and follow this skill first whenever the owner forwards or pastes a customer message, says NextAction, store this, what is due, queue, pipeline, digest, timeline, snooze, correct an amount, or asks who promised what. Never use generic task, reminder, cron, or memory tools for a customer or deal message; storage means this skill engine only. Forward a message, get a sourced local deal record, ranked follow-up queue, and approval-gated drafts. No forms, no seats.
+description: Chat-first CRM in OpenClaw. ALWAYS read and follow this skill first whenever the owner forwards or pastes a customer message, says NextAction, store this, what is due, queue, pipeline, digest, timeline, snooze, correct an amount, or asks who promised what. Never use generic task, reminder, cron, or memory tools for a customer or deal message; storage means this skill engine only. Forward a message, get a sourced local deal record, ranked follow-up queue, and drafts you approve before anything sends. No forms to fill in.
 metadata:
   openclaw:
     requires:
@@ -10,7 +10,7 @@ metadata:
 # NextAction
 
 A CRM that lives in chat. The owner forwards a message about a person or a
-deal. You extract one event, the deterministic engine stores it, and every
+deal. You extract one event, the engine stores it the same way every time, and every
 fact points back to the message it came from. You never send anything to a
 customer. You draft, the owner approves, the owner sends.
 

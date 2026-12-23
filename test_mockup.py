@@ -22,7 +22,7 @@ class TestMockupProfessionalFloor(unittest.TestCase):
 
     def test_human_surfaces_and_coherent_hero(self):
         for needle in [
-            "Needs you on 9 deals: 1 invoice overdue to chase, ",
+            "9 deals need you.",
             "needIds", "No invoice is waiting to come due",
             "Chase payment</strong> — Tom Becker, $2,500",
             "dcNeeds", "dcList", "dcFoot", "heroRows",
@@ -30,11 +30,11 @@ class TestMockupProfessionalFloor(unittest.TestCase):
             "Decide the next step",
             "fmtDate(d.due)",
             "stuckInStage",
-            "nobody named to sign",
+            "no signer named yet",
             "champion",
             "coverageLine",
-            "gap to 3x",
-            "sample, owner-set",
+            "Sample target",
+            "Sample target",
         ]:
             self.assertIn(needle, self.html)
         for robot in ["stage=<b>", "amount=<b>", "Clear: \" + clear.join"]:
@@ -204,7 +204,7 @@ class TestMockupProfessionalFloor(unittest.TestCase):
         # stack + heat edge, chevron stage path, one-line coverage.
         for needle in ['class="avatar"', "q-side", "q-amt",
                        "is-over", "is-today", "clip-path:polygon",
-                       "gap to 3x", "x weighted"]:
+                       "Sample target", "a week in new signed deals"]:
             self.assertIn(needle, self.html)
         self.assertNotIn("repeating-linear-gradient", self.html)
         self.assertNotIn("6px 8px 0 rgba", self.html)

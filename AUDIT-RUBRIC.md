@@ -1210,3 +1210,7 @@ unproven live.
 2026-12-23 19:38 WIB: Q10/Q2 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Undated waiting done crashed digest (KeyError days_overdue); fixed at Start-here root, regression test, engine 391, full root 454 ran OK 1 skipped. WhatsApp unproven.
 
 2026-12-23 19:48 WIB: Q10/Q2 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Malformed intake email queues email_invalid instead of storing as sourced fact (rename already refused it); corrected answer lands. Tests full root 455 ran OK 1 skipped, engine 392, scored at local stack md5 bdf1a7d5. WhatsApp unproven.
+
+2026-12-23 20:02 WIB: Q3/Q10 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Relative promise dates resolve against message day; wrong sole date rejects naming expected (by Friday/tomorrow/in 3 days/end of month). Engine 393, targeted tests OK, full suite pending parent wording lane landing. WhatsApp unproven.
+
+2026-12-23 20:16 WIB: Q3/Q10 money accuracy strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13 (scored at stacked local, engine 394, full root 457 OK 1 skipped). Held-revision answer door now enforces the same recorded-cash invariant as correct(): below-paid/currency-switch refuse, equal settles, balance chase updates. WhatsApp intake + in-channel draft still unproven live, owner-gated.

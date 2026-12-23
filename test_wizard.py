@@ -146,13 +146,13 @@ class WizardTests(unittest.TestCase):
         self.assertFalse(data["live_ready"])
         names = {c["name"]: c["ok"] for c in data["checks"]}
         self.assertTrue(names["Skill ready in OpenClaw"])
-        self.assertTrue(names["Self-test message"])
+        self.assertTrue(names["Test message stored and read back"])
         self.assertFalse(names["Gateway reachable"])
         self.assertIn("openclaw gateway install",
                       " ".join(data["owner_steps"]))
         self.assertFalse(names["Model provider configured"])
         self.assertFalse(names["Chat channel connected"])
-        self.assertFalse(names["Morning digest cron"])
+        self.assertFalse(names["8am morning list scheduled"])
         steps = " ".join(data["owner_steps"])
         self.assertIn("openclaw configure", steps)
         self.assertIn("openclaw channels add", steps)
@@ -177,9 +177,9 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(rc, 2, err)
         self.assertFalse(data["live_ready"])
         names = {c["name"]: c for c in data["checks"]}
-        self.assertFalse(names["Skill copy current"]["ok"])
+        self.assertFalse(names["Latest version in place"]["ok"])
         self.assertIn("workspace skill updated",
-                      names["Skill copy current"]["detail"])
+                      names["Latest version in place"]["detail"])
         self.assertIn("gateway restart",
                       " ".join(data["owner_steps"]))
 
@@ -190,8 +190,8 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(rc, 2, err)
         self.assertFalse(data["live_ready"])
         names = {c["name"]: c for c in data["checks"]}
-        self.assertFalse(names["Skill copy current"]["ok"])
-        self.assertIn("stale", names["Skill copy current"]["detail"])
+        self.assertFalse(names["Latest version in place"]["ok"])
+        self.assertIn("stale", names["Latest version in place"]["detail"])
 
     def test_configured_channel_gateway_down_not_live(self):
         # Telegram QA bark 2026-12-23: channels list said
@@ -225,9 +225,9 @@ class WizardTests(unittest.TestCase):
             "stalecron", ["--strict", "--timezone", "Asia/Jakarta"])
         self.assertEqual(rc, 2, err)
         names = {c["name"]: c for c in data["checks"]}
-        self.assertFalse(names["Morning digest cron"]["ok"])
+        self.assertFalse(names["8am morning list scheduled"]["ok"])
         self.assertIn("digest prompt is stale",
-                      names["Morning digest cron"]["detail"])
+                      names["8am morning list scheduled"]["detail"])
         rc, data, err = run_wizard(
             "stalecron",
             ["--strict", "--timezone", "Asia/Jakarta",
@@ -236,7 +236,7 @@ class WizardTests(unittest.TestCase):
         self.assertTrue(data["live_ready"])
         names = {c["name"]: c for c in data["checks"]}
         self.assertIn("repaired",
-                      names["Morning digest cron"]["detail"])
+                      names["8am morning list scheduled"]["detail"])
 
     def test_disabled_channel_and_cron_not_live_ready(self):
         # Bark 2026-12-22: disabled channel + disabled cron both
@@ -247,7 +247,7 @@ class WizardTests(unittest.TestCase):
         self.assertFalse(data["live_ready"])
         names = {c["name"]: c["ok"] for c in data["checks"]}
         self.assertFalse(names["Chat channel connected"])
-        self.assertFalse(names["Morning digest cron"])
+        self.assertFalse(names["8am morning list scheduled"])
         steps = " ".join(data["owner_steps"])
         self.assertIn("not live yet", steps)
         self.assertIn("needs repair (disabled", steps)

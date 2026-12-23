@@ -251,7 +251,10 @@ if [ -z "$IANA" ]; then
   fi
 fi
 echo
-echo "4. Morning digest cron (run once the Gateway is configured):"
+echo "4. Connect Telegram: create your own bot with @BotFather (/newbot),"
+echo "   run openclaw channels add --channel telegram, approve your pairing."
+echo "5. Run $WIZARD_CMD. It checks everything and names what is left."
+echo "6. When the wizard says chat is connected, schedule the 8am morning list:"
 if [ -n "$IANA" ]; then
   echo "   Timezone below: $IANA (from $IANA_SOURCE). If that is not"
   echo "   where you live, rerun: $SETUP_CMD --timezone Area/City"
@@ -263,25 +266,21 @@ echo "   openclaw cron add --name nextaction-morning-digest --cron \"0 8 * * *\"
 echo "     --tz ${IANA:-<your-iana-timezone>} --session isolated --announce \\"
 echo "     --delivery-target owner \\"
 echo "     --message \"Use the nextaction skill. Run the NextAction morning digest for today with NEXTACTION_TZ=${IANA:-<your-iana-timezone>} set for the engine command, digest --format relay, and reply with the relay field exactly, nothing before or after it.\""
-echo "   The Gateway must stay running for cron to fire. One command"
+echo "   The morning list only arrives while the Gateway is running. One command"
  echo "   installs it as a persistent service: openclaw gateway install"
  echo "   Restart after config changes: openclaw gateway restart"
- echo "   Confirm the first digest actually arrives in your chat."
+ echo "   Check the first morning list actually arrives in your chat."
 echo
-echo "Routing: run $WIZARD_CMD once; it writes the NextAction"
-echo "routing block into your OpenClaw workspace AGENTS.md (idempotent,"
-echo "with a backup), so fresh sessions read the skill instead of"
-echo "generic task or memory tools."
+echo "Run $WIZARD_CMD once. It teaches new OpenClaw sessions to use"
+echo "NextAction for customer messages, and backs up AGENTS.md first."
 echo
 echo "Your data: this store starts empty and stays on this machine."
-echo "Sample people live only in the demo file and the labelled mockup."
-echo "Telegram: create your own bot with @BotFather (/newbot), then"
-echo "  openclaw channels add --channel telegram"
-echo "and approve your own pairing. No shared NextAction bot or account."
+echo "Your store starts empty. Sample people live only in the separate demo file, never in this store."
+echo "No shared NextAction bot or account. Your bot, your machine."
 echo
 if [ "$LIVE_STATE" = "skill-installed" ]; then
   echo "Engine ready and skill installed. Run $WIZARD_CMD to"
-  echo "check Gateway, model, channel, and cron before forwarding"
+  echo "check OpenClaw, model, chat, and the 8am list before forwarding"
   echo "your first message; it names any owner step left."
 else
   echo "Engine store ready; live chat is not ready yet, so there is"

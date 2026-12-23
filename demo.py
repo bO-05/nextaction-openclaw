@@ -242,7 +242,8 @@ def main(argv=None):
                    if os.path.abspath(os.getcwd()) == HERE
                    else os.path.abspath(args.store))
     q_engine, q_store = shlex.quote(engine), shlex.quote(shown_store)
-    print("Try next, copy and paste:")
+    print("In real use you do none of this in a terminal. You forward the chat to your bot and send: queue.")
+    print("Optional, same engine by hand, copy and paste:")
     print(f"  python3 {q_engine} --store {q_store} "
           "search --format md -- 'maya'")
     print(f"  python3 {q_engine} --store {q_store} "
@@ -250,10 +251,6 @@ def main(argv=None):
     # The sample target ends 40 days out; the copy-paste line must
     # keep that date. --period quarter would silently move the
     # deadline to quarter-end and multiply the weekly pace.
-    target_by = (today + datetime.timedelta(days=40)).isoformat()
-    print(f"  python3 {q_engine} --store {q_store} "
-          f"target --amount 50000 --by {target_by}")
-    print(f"  python3 {q_engine} --store {q_store} undo")
     q_demo = " ".join(shlex.quote(x) for x in demo_cmd)
     # Reset/remove must name the same store the sample lives in:
     # without --store they would rebuild or delete the default
@@ -262,9 +259,8 @@ def main(argv=None):
                  else f" --store {q_store}")
     print(f"Start over:  {q_demo} --reset{store_arg}")
     print(f"Remove it:   {q_demo} --remove{store_arg}")
-    print(f"Real use:    {shlex.quote(setup_cmd)}  "
-          "(then forward messages in "
-          "your OpenClaw chat)")
+    print(f"Start for real: bash {shlex.quote(setup_cmd)}  "
+          "then python3 wizard.py")
     return 0
 
 
