@@ -40,6 +40,38 @@ class TestMockupProfessionalFloor(unittest.TestCase):
         for robot in ["stage=<b>", "amount=<b>", "Clear: \" + clear.join"]:
             self.assertNotIn(robot, self.html)
 
+    def test_hero_story_matches_readme_and_demo(self):
+        # One person, one promise, one amount on every surface a
+        # judge lands on: README and demo lead with Maya Chen's
+        # $4,500 revised quote three days late; the mockup scene,
+        # chat bubble, hero card, seed deal, and Maya preset must
+        # tell that same story, not Jonah's demo call or a $9,500
+        # proposal. A judge clicking README to mockup must not
+        # lose the thread.
+        for needle in [
+            'Maya Chen says, "Budget is $4,500.',
+            "Send the revised quote by Thursday.",
+            "the quote was never sent, three days late",
+            '<span class="when">Maya Chen',
+            "Send revised quote</strong> — Maya Chen, $4,500",
+            'company:"Northwind Bakery"',
+            'amount:4500, next:"Send revised quote"',
+            'due:"2026-12-17"',
+            "budget is now $5,200, up from $4,500",
+        ]:
+            self.assertIn(needle, self.html)
+        self.assertNotIn('Jonah Park says, "Book the demo call', self.html)
+        root = pathlib.Path(__file__).parent
+        demo = (root / "demo.py").read_text()
+        self.assertIn('"person": "Maya Chen"', demo)
+        self.assertIn('"amount": 4500', demo)
+        self.assertIn('"next_action": "Send revised quote"', demo)
+        readme_path = root / "README.md"
+        if not readme_path.exists():
+            readme_path = root / "repo" / "README.md"
+        readme = readme_path.read_text()
+        self.assertIn("Maya Chen's $4,500 revised quote is three days late", readme)
+
     def test_won_deal_one_digest_row_earliest_obligation(self):
         # Tom Becker: overdue invoice chase is the row; his kickoff
         # rides on it, no second Won follow-through row (engine parity).

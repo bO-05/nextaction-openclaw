@@ -333,9 +333,9 @@
     </div>
     <div class="hero">
       <div class="hero-copy">
-        <p class="scene">Tuesday 9:40 pm. Jonah Park says, "Book the demo call for Thursday.
-          Budget is $6,800." You reply "Sure" and close the chat. Sunday comes,
-          <b>the call was never booked</b>.</p>
+        <p class="scene">Tuesday 9:40 pm. Maya Chen says, "Budget is $4,500.
+          Send the revised quote by Thursday." You reply "Sure" and close the chat. Sunday comes,
+          <b>the quote was never sent, three days late</b>.</p>
         <p class="tagline">Forward that message to OpenClaw instead. It becomes a sourced deal record,
           and every morning one list tells you who to follow up, what you promised, and what is overdue.
           Drafts wait for your approval. The agent never sends.</p>
@@ -347,15 +347,15 @@
       </div>
       <div class="phone" role="group" aria-label="Example chat: a forwarded customer message becomes the morning list">
         <div class="ph-head"><span>OpenClaw chat</span><span>example</span></div>
-        <p class="bubble cust">Book the demo call for Thursday. Budget is $6,800.
-          <span class="when">Jonah Park · Tue 21:40</span></p>
+        <p class="bubble cust">Budget is $4,500. Send the revised quote by Thursday.
+          <span class="when">Maya Chen · Tue 21:40</span></p>
         <p class="bubble me">Forwarded to NextAction ✓<span class="when">you · Tue 21:41</span></p>
         <div class="digest-card">
           <div class="dc-title">Morning list · Sun 08:00</div>
           <p class="dc-needs" id="dcNeeds">Needs you on 9 deals: 1 invoice overdue to chase, 3 overdue, 2 due today, 1 stale, 1 with no due date, 1 in negotiation with nobody named to sign.</p>
           <ol id="dcList">
             <li><strong>Chase payment</strong> — Tom Becker, $2,500 <span class="late">invoice due 18 Dec, your chase</span></li>
-            <li><strong>Book demo call</strong> — Jonah Park, $6,800 <span class="late">3d overdue</span></li>
+            <li><strong>Send revised quote</strong> — Maya Chen, $4,500 <span class="late">3d overdue</span></li>
           </ol>
           <p class="dc-foot" id="dcFoot">Start with Tom. A draft waits below; you approve it, you send it.</p>
         </div>
@@ -488,8 +488,8 @@
 var TODAY = "2026-12-20";
 var STAGES = ["Discovery", "Qualified", "Proposal", "Negotiation", "Won"];
 var deals = [
-  {id:"D01", person:"Maya Chen",   company:"Northwind Studio", title:"Website rebuild",
-   stage:"Proposal",  amount:9500, next:"Send proposal",        due:"2026-12-18", close:"2026-12-19", src:"msg-014",
+  {id:"D01", person:"Maya Chen",   company:"Northwind Bakery", title:"Website rebuild",
+   stage:"Proposal",  amount:4500, next:"Send revised quote",   due:"2026-12-17", close:"2026-12-19", src:"msg-014",
    stageSince:"2026-12-01", champion:"Sarah Lim", economicBuyer:"Tom Reed"},
   {id:"D02", person:"Jonah Park",  company:"Park Logistics",   title:"Import tool",
    stage:"Discovery",      amount:6800, next:"Book demo call",       due:"2026-12-17", src:"msg-009"},
@@ -634,9 +634,9 @@ function showQuestion(q){
 
 var PRESETS = [
   {key:"maya", who:"Forwarded · Maya C.",
-   text:"Maya C. just said budget is now $12k, up from $9.5k, proposal Friday pls",
-   apply:function(d){ d.amount = 12000; d.stage = "Proposal"; d.stageSince = TODAY;
-     d.next = "Send revised proposal"; d.due = "2026-12-25"; },
+   text:"Maya C. just said budget is now $5,200, up from $4,500, revised quote Friday pls",
+   apply:function(d){ d.amount = 5200; d.stage = "Proposal"; d.stageSince = TODAY;
+     d.next = "Send revised quote"; d.due = "2026-12-25"; },
    dealId:"D01", note:"Alias “Maya C.” merged into Maya Chen; amount history kept, not overwritten silently."},
   {key:"jon", who:"Forwarded · Jon",
    text:"jon booked the demo for tomorrow morning, keen, budget confirmed 6.8k",

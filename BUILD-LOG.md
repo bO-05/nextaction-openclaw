@@ -2991,3 +2991,30 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   after; open bark: README Maya hero vs mockup Jonah hero.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send unproven live.
+
+## 2026-12-23 10:18 WIB hero coherence: one story on every judge surface (Q3/Q13)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+ rising.
+  Expert persona: judge clicking README to demo to mockup in five
+  seconds. Would they be impressed? The engine yes, the story no:
+  three heroes on three surfaces.
+- Bark 1 (severity high, five-second story): README and demo lead
+  with Maya Chen's $4,500 revised quote three days late, mockup
+  scene and bubble led with Jonah Park's $6,800 demo call, mockup
+  Maya herself was a $9,500 proposal due 18 Dec, and the hero card
+  said start with Tom. A judge loses the thread at the click.
+- Fix at the root: mockup scene, bubble, hero-card seed row, Maya
+  seed deal (Northwind Bakery, $4,500, Send revised quote, due
+  17 Dec = 3d overdue on Sun 20 Dec), and Maya preset ($5,200 up
+  from $4,500) now tell the README/demo story. Tom's invoice
+  chase still ranks first on the card, truthful digest order,
+  Maya second. Regression test locks README, demo, and mockup
+  hero facts together.
+- Re-dogfooded exact surface: Chromium headless 1280x900 and
+  390x844 rendered scene Maya $4,500 revised quote three days
+  late, card rows Tom chase then Maya $4,500 3d overdue, needs
+  line unchanged (9 deals, 3 overdue), open total $31,600.
+  Tests 391/391 root, repo mockup+demo 30/30, copies identical.
+  Spend $0/$0.05. Bark count 1 before, 0 of those after; open
+  bark none named. Q3/Q13 strengthened, grades unchanged;
+  lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
+  draft-approve-send still unproven live.
