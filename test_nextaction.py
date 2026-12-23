@@ -4698,6 +4698,106 @@ class WonVsCollectedTests(unittest.TestCase):
         self.assertIn("payment_backward", r["queued"])
         self.assertEqual(s.data["deals"][0]["payment_status"], "paid")
 
+    def test_next_cycle_invoice_on_paid_deal(self):
+        # Recurring retainer: January won and paid, February
+        # invoice forwarded. The chase must not land on the paid
+        # deal, and answering must never read collected and
+        # outstanding for the same $2,000 at once.
+        def retainer():
+            s = Store()
+            s.apply_event(ev(source_msg_id="r1",
+                             deal_title="Monthly retainer",
+                             amount=2000, stage="won",
+                             payment_status="invoiced",
+                             invoice_due_date="2026-12-20",
+                             next_action="Chase January invoice",
+                             due_date="2026-12-20",
+                             evidence="January retainer $2,000 invoice",
+                             source_text="January retainer $2,000 invoice signed"),
+                          today="2026-12-18")
+            s.apply_event(ev(source_msg_id="r2",
+                             deal_title="Monthly retainer",
+                             amount=2000, stage="won",
+                             payment_status="paid",
+                             evidence="paid January retainer $2,000",
+                             source_text="paid January retainer $2,000"),
+                          today="2026-12-19")
+            r = s.apply_event(
+                ev(source_msg_id="r3",
+                   deal_title="Monthly retainer", amount=2000,
+                   stage="won", payment_status="invoiced",
+                   invoice_due_date="2027-01-20",
+                   next_action="Chase February invoice",
+                   due_date="2027-01-20",
+                   evidence="February retainer $2,000 invoice",
+                   source_text="February retainer $2,000 invoice"),
+                today="2026-12-23")
+            return s, r
+        s, r = retainer()
+        self.assertIn("payment_backward", r["queued"])
+        self.assertIn("next cycle", r["queued_question"])
+        self.assertIn("new deal", r["queued_question"])
+        jan = s.data["deals"][0]
+        self.assertEqual(jan["payment_status"], "paid")
+        self.assertFalse(jan["next_action"])
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (2000, 0))
+        ans = s.answer(question=1, new_deal=True,
+                                today="2026-12-23")
+        self.assertTrue(ans["ok"], ans)
+        self.assertEqual(len(s.data["deals"]), 2)
+        feb = s.data["deals"][1]
+        self.assertEqual((feb["stage"], feb["payment_status"],
+                          feb["invoice_due_date"],
+                          feb["next_action"]),
+                         ("won", "invoiced", "2027-01-20",
+                          "Chase February invoice"))
+        t = s.totals()
+        self.assertEqual((t["won"], t["collected"],
+                          t["outstanding"],
+                          t["invoiced_outstanding"]),
+                         (4000, 2000, 2000, 2000))
+        self.assertIn("Chase February invoice",
+                      s.digest_markdown("2027-01-21"))
+        # February paid forward, same title as paid January:
+        # it must land on the invoiced February deal, not the
+        # first same-title match, or the digest chases a
+        # customer who already paid.
+        r = s.apply_event(
+            ev(source_msg_id="r4", deal_title="Monthly retainer",
+               amount=2000, stage="won", payment_status="paid",
+               evidence="paid February retainer $2,000",
+               source_text="paid February retainer $2,000"),
+            today="2027-01-21")
+        self.assertEqual(r["deal_id"], feb["id"])
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (4000, 0))
+        self.assertNotIn("Chase February invoice",
+                         s.digest_markdown("2027-01-21"))
+        # Yes means the same deal was never paid: collected
+        # comes off, the February money is owed once.
+        s, r = retainer()
+        ans = s.answer(question=1, yes=True, today="2026-12-23")
+        self.assertTrue(ans["ok"], ans)
+        self.assertEqual(len(s.data["deals"]), 1)
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (0, 2000))
+        self.assertEqual(s.data["deals"][0]["invoice_due_date"],
+                         "2027-01-20")
+        # Dismiss is a stale forward: paid record untouched.
+        s, r = retainer()
+        ans = s.answer(question=1, dismiss=True,
+                                today="2026-12-23")
+        self.assertTrue(ans["ok"], ans)
+        self.assertEqual(len(s.data["deals"]), 1)
+        self.assertFalse(s.data["deals"][0]["next_action"])
+        t = s.totals()
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (2000, 0))
+
     def test_unknown_payment_status_queues(self):
         s = self.signed()
         r = s.apply_event({"source_msg_id": "p9", "person": "Maya Chen",

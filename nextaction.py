@@ -3495,9 +3495,42 @@ class Store:
                       if norm(d["title"]) == norm(ev["deal_title"])]
             def _acct(d):
                 return d.get("company") or pre_company
-            deal = next((d for d in titled
-                         if not company or not _acct(d)
-                         or norm(_acct(d)) == norm(company)), None)
+            cands = [d for d in titled
+                     if not company or not _acct(d)
+                     or norm(_acct(d)) == norm(company)]
+            if len(cands) > 1:
+                # Same title, several cycles (January retainer
+                # paid, February invoiced): first match sent the
+                # February payment onto the paid January deal,
+                # relay said Stored, and the digest kept chasing
+                # a customer who had paid. Prefer the deal whose
+                # state can accept this update; first match only
+                # breaks a true tie.
+                def _fit(d):
+                    score = 0
+                    ps = ev.get("payment_status")
+                    if ps == "paid" and d["stage"] == "won" \
+                            and d.get("payment_status") != "paid":
+                        score += 4
+                    if ps in ("invoiced", "uninvoiced") \
+                            and d.get("payment_status") != "paid":
+                        score += 4
+                    if ps and d.get("payment_status") == ps:
+                        score += 1
+                    st = ev.get("stage")
+                    if st in OPEN_STAGES \
+                            and d["stage"] in OPEN_STAGES:
+                        score += 2
+                    if st in TERMINAL and d["stage"] == st:
+                        score += 1
+                    if ev.get("amount") is not None \
+                            and d.get("amount") is not None \
+                            and float(ev["amount"]) == \
+                            float(d["amount"]):
+                        score += 1
+                    return score
+                cands.sort(key=_fit, reverse=True)
+            deal = cands[0] if cands else None
             if deal is None and titled and company:
                 # Every same-title deal sits at another account.
                 # A champion who moved and starts again there
@@ -3607,6 +3640,29 @@ class Store:
         if reopen_blocked:
             # A rule-breaking event applies nothing at all.
             queued.append("stage_reopen_terminal")
+            question = self._finish_question(
+                src, queued, person, deal, confirmed, ev)
+            self.data["applied_events"].append(digest)
+            self.save()
+            return {"ok": True, "person_id": person["id"],
+                    "deal_id": deal["id"], "applied": applied,
+                    "queued": sorted(set(queued)),
+                    "queued_question": question}
+        # Next cycle on a paid deal (February retainer invoice
+        # after January was paid): applying the chase to the paid
+        # record and queueing only payment_status left collected
+        # $2,000, outstanding $0, and a digest chasing February
+        # with no invoice due date. Hold the whole update behind
+        # one question: new deal opens the next cycle separately,
+        # yes means this deal was never paid, dismiss is stale.
+        if (deal["stage"] == "won"
+                and deal.get("payment_status") == "paid"
+                and ev.get("payment_status") in ("invoiced",
+                                                 "uninvoiced")
+                and stage_in in (None, "won")
+                and not owner_correction
+                and "payment_status" not in uncertain):
+            queued.append("payment_backward")
             question = self._finish_question(
                 src, queued, person, deal, confirmed, ev)
             self.data["applied_events"].append(digest)
@@ -3896,6 +3952,14 @@ class Store:
                 queued.append("terminal_deal_change")
             else:
                 confirmed.add("payment_status")
+                if deal.get("payment_status") == "paid" \
+                        and ps != "paid":
+                    # Owner says this deal was never paid: the
+                    # collected cash must come off with the mark,
+                    # or totals keep claiming it while the digest
+                    # chases the same money again.
+                    deal["amount_paid"] = 0
+                    fact("amount_paid", 0)
                 if deal.get("payment_status") != ps:
                     deal["payment_status"] = ps
                     fact("payment_status", ps)
@@ -4275,6 +4339,18 @@ class Store:
             held.setdefault("deal_title", deal.get("title"))
             if deal.get("company"):
                 held.setdefault("company", deal["company"])
+        if ("payment_backward" in fields and deal
+                and deal.get("payment_status") == "paid" and ev):
+            # Next-cycle answer needs the whole held update, but
+            # the question phrases stay on the payment decision.
+            for f in ("amount", "currency", "next_action",
+                      "due_date", "invoice_due_date", "deal_title",
+                      "company", "evidence", "source_text"):
+                if ev.get(f) is not None:
+                    held.setdefault(f, ev[f])
+            held.setdefault("deal_title", deal.get("title"))
+            if deal.get("company"):
+                held.setdefault("company", deal["company"])
         if extra:
             # Evidence rides along so the held amount/stage passes
             # the same evidence gate on answer and the timeline
@@ -4325,7 +4401,26 @@ class Store:
                     f"deal opens separately and the {deal['stage']} "
                     f"record stays whole.")
         paid_note = ""
-        if ("terminal_deal_change" in fields and deal
+        if ("payment_backward" in fields and deal
+                and deal.get("payment_status") == "paid" and ev):
+            cur = _fmt_money(deal["amount"],
+                             deal.get("currency")) \
+                if deal.get("amount") is not None else "paid"
+            nxt = _fmt_money(ev["amount"],
+                             ev.get("currency")
+                             or deal.get("currency")) \
+                if ev.get("amount") is not None else cur
+            paid_note = (
+                f" The {deal.get('title') or 'existing'} deal is "
+                f"already won and paid ({cur} collected). If this "
+                f"is the next cycle, reply new deal: it opens "
+                f"separately as won and {ev['payment_status']} "
+                f"for {nxt}, and the paid record stays whole. "
+                f"Reply yes only if this same deal was never "
+                f"paid, so the {cur} collected comes off the "
+                f"totals. Reply dismiss if this is a stale "
+                f"forward.")
+        if (not paid_note and "terminal_deal_change" in fields and deal
                 and deal.get("stage") == "won"
                 and deal.get("payment_status") == "paid"
                 and ev and ev.get("amount") is not None
@@ -5486,6 +5581,49 @@ class Store:
                         "the paid record and its collected money "
                         "stay whole, and one undo reverses the "
                         "whole answer")
+                return result
+            if "payment_backward" in fields:
+                # Next cycle: open the held invoice as its own
+                # won deal; the paid cycle and its collected
+                # money stay whole.
+                deal, err = self._deal_or_error(q.get("deal_id"))
+                if err:
+                    return err
+                if deal.get("payment_status") != "paid":
+                    return {"ok": False, "error":
+                            "the existing deal is no longer "
+                            "paid, so there is no next cycle to "
+                            "open beside it; answer --yes or "
+                            "--dismiss. Nothing was changed"}
+                merged = dict(q.get("held_values") or {})
+                merged.setdefault("stage", "won")
+                if merged.get("amount") is None:
+                    merged["amount"] = deal.get("amount")
+                merged.setdefault("deal_title",
+                                  deal.get("title"))
+                merged.update(overrides)
+                person = self.person(q["person_id"]) \
+                    if q.get("person_id") else None
+                result = self._answer_held(
+                    q, person, merged, yes, today,
+                    q.get("person_id"), new_person, deal_id,
+                    force_q_deal=False, forced_new_deal=True)
+                if result.get("ok"):
+                    # Legacy questions applied the chase to the
+                    # paid deal before asking; it belongs to
+                    # the new cycle now, not both.
+                    if deal.get("next_action") and \
+                            deal["next_action"] == \
+                            merged.get("next_action"):
+                        deal["next_action"] = None
+                        deal["due_date"] = None
+                        self.save()
+                    result["note"] = (
+                        "next cycle opened as its own won deal, "
+                        "so the paid record and its collected "
+                        "money stay whole and the new amount is "
+                        "owed, not collected; one undo reverses "
+                        "the whole answer")
                 return result
             if "stage_reopen_terminal" not in fields:
                 return {"ok": False, "error":

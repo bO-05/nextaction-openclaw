@@ -825,3 +825,10 @@ survives export cycles: confirm verifies restored source ids,
 re-forwarding a processed message stays a duplicate instead of
 resurrecting finished work, second export keeps original ids.
 Tests 381/381 root, engine 337, spend $0.
+2026-12-23 07:08 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Recurring
+retainer journey: next-cycle invoice on a paid deal now opens as
+its own won, invoiced deal on new-deal answer (yes removes
+collected, dismiss stale), and a same-title payment lands on the
+unpaid cycle instead of the paid one. Tests 382/382 root+repo,
+engine 338, spend $0.

@@ -2801,3 +2801,33 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   added. Spend $0/$0.05. Q10/Q12/Q7 strengthened, grades unchanged;
   lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send
   still unproven live.
+
+## 2026-12-23 07:08 WIB pro journey recurring retainer: next cycle opens separately (big lane Q10/Q7)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grades unchanged three+ units, so
+  big-lane pro seller journey: January retainer won, invoiced, paid;
+  February invoice forwarded; February paid forwarded. Two barks
+  reproduced on a fresh CLI store before any edit.
+- Bark 1: February invoice applied its chase to the paid January
+  deal at once, queued a generic payment-backward question, and
+  dropped the invoice due date. Answering yes left collected
+  $2,000 and outstanding $0 while the digest chased February as
+  invoiced with no due date: the same money claimed and owed.
+- Bark 2: February paid forward landed on the paid January deal
+  (first same-title match), relay said Stored, February stayed
+  outstanding and the digest kept chasing a customer who paid.
+- Fix at the root: a next-cycle invoice against a won, paid deal
+  holds the whole update behind one question. New deal opens the
+  cycle as its own won, invoiced deal (paid record stays
+  collected, new amount owed); yes means the same deal was never
+  paid and collected comes off with the mark; dismiss is a stale
+  forward. Same-title selection now prefers the deal whose state
+  can accept the update, first match only on a true tie.
+- Dogfooded end to end: question names all three answers, new
+  deal gives won $4,000 collected $2,000 outstanding $2,000 with
+  February invoice due 20 Jan, February payment lands on the
+  February deal, collected $4,000 outstanding $0, digest quiet.
+  Regression test covers new-deal, yes, and dismiss branches.
+  Tests 382/382 root and repo, engine 338, six copies identical,
+  README count claim updated. Spend $0/$0.05.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
