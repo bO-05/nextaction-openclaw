@@ -2876,3 +2876,25 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   copies identical, README count updated. Spend $0/$0.05.
   Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 09:18 WIB channel-boundary wizard: unknown channel state is not live (big lane Q2/Q13)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+, decisive
+  channel-boundary wizard journey, not a draft/money/surface repeat.
+- Bark reproduced probing the channel check with 15 states:
+  awaiting pairing, pairing required, stopped, offline, not
+  running, needs login, scan QR, starting, unknown, not
+  configured, bot token invalid, and a bare update-available dash
+  line all returned live, so the wizard could say live ready
+  while chat intake was dead. Root: any dash line without a short
+  dead-word list counted as connected.
+- Fix at the root: a channel counts only on a positive state word
+  (connected, linked, paired, running, online, active, ready,
+  configured, enabled, healthy, listening), expanded dead markers
+  override it, and an unknown state is not proven live.
+- Re-dogfooded exact probe: 12 dead/unknown states now not live
+  with the exact finish-connecting owner step, configured/
+  connected/linked still live, one live channel beside a dead one
+  still ready. Tests 386/386 root and repo (engine 339 unchanged).
+  Spend $0/$0.05. Q2/Q13 strengthened, grades unchanged; lowest
+  Q2/Q3/Q10/Q13, WhatsApp and in-channel draft-approve-send still
+  unproven live.

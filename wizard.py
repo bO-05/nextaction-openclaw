@@ -375,18 +375,34 @@ class Wizard:
             # Bark 2026-12-22: any non-empty output passed, so a
             # disabled Telegram, an unpaired WhatsApp, and even a
             # config warning all read "live ready" while intake
-            # was dead. Only a channel line with no dead-state
-            # marker counts; configured is not connected.
+            # was dead. Bark 2026-12-23: the dead-word list alone
+            # still passed awaiting-pairing, stopped, offline,
+            # not-configured, invalid-token, and a bare
+            # update-available line as live. A channel counts
+            # only on a positive state word, dead markers
+            # override it, and an unknown state is not proven
+            # live: this wizard never claims intake works until
+            # a channel is actually present.
             dead = ("disabled", "not paired", "unpaired",
                     "disconnected", "not connected",
-                    "no configured", "logged out", "unauthorized",
-                    "pairing pending", "error", "failed")
+                    "no configured", "not configured",
+                    "logged out", "unauthorized", "invalid",
+                    "expired", "revoked", "pairing pending",
+                    "pairing required", "awaiting", "pending",
+                    "waiting", "stopped", "offline",
+                    "not running", "needs login", "scan qr",
+                    "starting", "unknown", "setup required",
+                    "incomplete", "missing", "error", "failed")
+            alive = ("connected", "linked", "paired", "running",
+                     "online", "active", "ready", "configured",
+                     "enabled", "healthy", "listening")
             lines = [ln.strip("- ").strip()
                      for ln in out.splitlines()
                      if ln.strip().startswith("-")]
             live = [ln for ln in lines
                     if ln and not any(m in ln.lower()
-                                      for m in dead)]
+                                      for m in dead)
+                    and any(m in ln.lower() for m in alive)]
             if live:
                 return self.check("Chat channel connected", True,
                                   "; ".join(live)[:200])

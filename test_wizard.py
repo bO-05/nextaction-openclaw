@@ -34,7 +34,7 @@ if args[:2] == ["cron", "list"]:
         print(json.dumps({"jobs": [{"name":
               "nextaction-morning-digest", "enabled": False}]}))
         raise SystemExit(0)
-    if mode == "ready":
+    if mode in ("ready", "deadstates", "mixedlive"):
         print(json.dumps({"jobs": [{"name":
               "nextaction-morning-digest"}]}))
         raise SystemExit(0)
@@ -43,12 +43,18 @@ if args[:2] == ["cron", "list"]:
     raise SystemExit(1)
 if args[:2] == ["models", "status"]:
     print(json.dumps({"defaultModel":
-                      "fake/model" if mode in ("ready", "disabled") else None}))
+                      "fake/model" if mode in ("ready", "disabled", "deadstates", "mixedlive") else None}))
     raise SystemExit(0)
 if args[:2] == ["channels", "list"]:
     print("- telegram (configured)" if mode == "ready" else
           "- telegram (disabled)\n- whatsapp (not paired)"
           if mode == "disabled" else
+          "- whatsapp (awaiting pairing)\n- telegram (stopped)"
+          "\n- discord (not configured)"
+          "\n- update available: run openclaw update"
+          if mode == "deadstates" else
+          "- whatsapp (awaiting pairing)\n- telegram (connected)"
+          if mode == "mixedlive" else
           "Chat channels:\n- no configured chat channels")
     raise SystemExit(0)
 print("unknown", args); raise SystemExit(2)
@@ -120,6 +126,25 @@ class WizardTests(unittest.TestCase):
         steps = " ".join(data["owner_steps"])
         self.assertIn("not live yet", steps)
         self.assertIn("exists but is disabled", steps)
+
+    def test_dead_or_unknown_channel_states_not_live_ready(self):
+        # Bark 2026-12-23: awaiting-pairing, stopped,
+        # not-configured, and a bare update-available dash line
+        # all counted as a connected channel, so the wizard
+        # said live ready while intake was dead. Only a
+        # positive state word counts; unknown is not proven.
+        rc, data, err = run_wizard("deadstates", ["--strict"])
+        self.assertEqual(rc, 2, err)
+        self.assertFalse(data["live_ready"])
+        names = {c["name"]: c["ok"] for c in data["checks"]}
+        self.assertFalse(names["Chat channel connected"])
+        self.assertIn("not live yet",
+                      " ".join(data["owner_steps"]))
+
+    def test_one_live_channel_beside_dead_one_is_ready(self):
+        rc, data, err = run_wizard("mixedlive", ["--strict"])
+        self.assertEqual(rc, 0, err)
+        self.assertTrue(data["live_ready"])
 
     def test_owner_steps_carry_profile_and_exact_rerun(self):
         # Lane A live bark 2026-12-22: steps dropped --profile, so

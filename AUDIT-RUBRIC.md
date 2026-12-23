@@ -844,3 +844,9 @@ now marks superseded history facts and guards against naming a
 superseded amount, date, or stage as current (was revised-quote
 $5,000 listed unmarked beside current $6,000). Tests 384/384
 root, engine 339, spend $0.
+2026-12-23 09:18 WIB: Q2/Q13 PARTIAL strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Wizard
+channel check no longer calls awaiting-pairing, stopped, offline,
+not-configured, invalid-token, or unknown states live; only a
+positive state word counts, dead markers override. Tests 386/386
+root+repo, engine 339, spend $0.
