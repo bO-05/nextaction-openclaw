@@ -3088,3 +3088,31 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   before, 0 of those after; open bark none named. Q10/Q12
   strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 10:48 WIB delete sweeps ambiguous-candidate question (Q10/Q7 adversarial)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+ rising;
+  decisive adversarial correction lane. Expert persona: solo
+  seller cleaning up a duplicate contact while a "which Sam"
+  question waits, judge checking delete truth. Would they be
+  impressed? Rename collision, draft-on-lost, merge alias yes;
+  delete sweep no.
+- Bark 1 (severity high, trust): the ambiguous-identity question
+  carried candidate ids only in its wording, so deleting Sam Lee
+  reported questions_removed 0, the digest kept offering Sam Lee
+  (p001) as a live answer, answer by that id errored with the
+  question stuck, and answer --yes silently landed the held
+  $2,000 update onto the remaining Sam Ortiz, overwriting his
+  $3,000 deal by elimination.
+- Fix at the root: _queue_question records candidate_ids from
+  its own wording; delete sweeps any question referencing a gone
+  id, structured or legacy text-only; merge remaps candidate
+  refs and the id token in the wording. Held update drops with
+  the question and questions_removed says so; re-forward stores
+  it fresh, nothing is guessed onto whoever remains.
+- Re-dogfooded exact path: delete reports questions_removed 1,
+  answer paths report no questions waiting, Sam Ortiz deal
+  untouched at $3,000. Tests 395/395 root, engine 345, copies
+  identical, README count gated. Spend $0/$0.05. Bark count 1
+  before, 0 of those after; open bark none named. Q10/Q7
+  strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.

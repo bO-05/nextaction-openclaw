@@ -2788,18 +2788,41 @@ class Store:
             ev, today, owner_channel=owner_channel,
             legacy_replay=legacy_replay))
 
+    @staticmethod
+    def _question_ref_ids(q):
+        """Every person/deal id a waiting question points at:
+        structured refs plus the "(p001)"/"(d001)" candidate ids
+        named in its wording. Ambiguous-identity questions carry
+        their candidates only in the text, so a sweep that reads
+        structured fields alone misses them and the digest keeps
+        offering a deleted contact as a live answer."""
+        refs = []
+        for key in ("person_id", "deal_id", "merge_candidate_id"):
+            if q.get(key):
+                refs.append(q[key])
+        refs.extend(q.get("candidate_ids") or [])
+        refs.extend(re.findall(r"\(([pd]\d{3,})\)",
+                               q.get("question") or ""))
+        return list(dict.fromkeys(refs))
+
     def _queue_question(self, question, src, fields=None, person_id=None,
                         deal_id=None, event=None, held_values=None,
                         merge_candidate_id=None):
+        candidate_ids = list(dict.fromkeys(
+            re.findall(r"\(([pd]\d{3,})\)", question or "")))
         for q in self.data["questions"]:
             if q.get("source_msg_id") == src and q.get("fields") == fields \
                     and q.get("deal_id") == deal_id \
                     and q.get("person_id") == person_id:
                 q["question"] = question  # wording stays current
+                if candidate_ids:
+                    q["candidate_ids"] = candidate_ids
                 if event is not None:
                     q["event"] = event
                 return q  # deduplicated
         q = {"question": question, "source_msg_id": src}
+        if candidate_ids:
+            q["candidate_ids"] = candidate_ids
         if fields:
             q["fields"] = fields
         if person_id:
@@ -5236,6 +5259,12 @@ class Store:
                 questions += 1
             if q.get("merge_candidate_id") == from_id:
                 q["merge_candidate_id"] = into_id
+            if from_id in (q.get("candidate_ids") or []):
+                q["candidate_ids"] = list(dict.fromkeys(
+                    into_id if ref == from_id else ref
+                    for ref in q["candidate_ids"]))
+                q["question"] = q["question"].replace(
+                    f"({from_id})", f"({into_id})")
         for alias in [drop["name"]] + list(drop.get("aliases", [])):
             if norm(alias) != norm(keep["name"]) and \
                     norm(alias) not in [norm(a)
@@ -6164,13 +6193,16 @@ class Store:
         people_ids = {p["id"] for p in self.data["people"]}
         deal_ids = {d["id"] for d in self.data["deals"]}
         before_q = len(self.data["questions"])
+        # Any referenced id gone (structured or named in the
+        # wording, legacy questions included) drops the question:
+        # answering it by elimination would guess the held update
+        # onto whoever remains. questions_removed reports it, and
+        # the owner can re-forward.
         self.data["questions"] = [
             q for q in self.data["questions"]
-            if (not q.get("deal_id") or q["deal_id"] in deal_ids)
-            and (not q.get("person_id")
-                 or q["person_id"] in people_ids)
-            and (not q.get("merge_candidate_id")
-                 or q["merge_candidate_id"] in people_ids)]
+            if all((ref in people_ids if ref.startswith("p")
+                    else ref in deal_ids)
+                   for ref in self._question_ref_ids(q))]
         removed = before_q - len(self.data["questions"])
         self.save()
         return {"ok": True, "deleted": deal_id or person_id,

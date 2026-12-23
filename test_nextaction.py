@@ -5415,6 +5415,46 @@ class TestDroidP2P3Lane3(unittest.TestCase):
         self.assertEqual(r["questions_removed"], 1)
         self.assertEqual(s.data["questions"], [])
 
+    def test_delete_sweeps_ambiguous_candidate_question(self):
+        # Bark 2026-12-23: the "Which Sam" question carried its
+        # candidate ids only in its wording, so deleting Sam Lee
+        # reported questions_removed 0, the digest kept offering
+        # the deleted contact, and answer --yes landed the held
+        # update on the remaining Sam by elimination.
+        s = self._store()
+        s.apply_event(ev(source_msg_id="c1", person="Sam Lee",
+                         company="Lee", deal_title="Fitness",
+                         amount=6000, stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-20"), today="2026-12-23")
+        s.apply_event(ev(source_msg_id="c2", person="Sam Ortiz",
+                         company="Ortiz", deal_title="Auto",
+                         amount=3000, stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-20"), today="2026-12-23")
+        r = s.apply_event(ev(source_msg_id="c3", person="Sam",
+                             company=None, deal_title=None,
+                             amount=2000, stage="qualified",
+                             next_action="Send pricing",
+                             due_date="2026-12-28"), today="2026-12-23")
+        self.assertTrue(r.get("queued_question"), r)
+        self.assertEqual(s.data["questions"][0].get("candidate_ids"),
+                         ["p001", "p002"])
+        r = s.delete(person_id="p001")
+        self.assertEqual(r["questions_removed"], 1)
+        self.assertEqual(s.data["questions"], [])
+        self.assertNotIn("Sam Lee", s.digest(today="2026-12-23"))
+        # The remaining deal is untouched, not overwritten by
+        # elimination, and a legacy text-only question sweeps too.
+        self.assertEqual(s.data["deals"][0]["amount"], 3000)
+        s.data["questions"] = [{
+            "question": "Which Sam: Sam Ortiz at Ortiz (p002), or "
+                        "Sam Lee at Lee (p001)?",
+            "source_msg_id": "legacy"}]
+        r = s.delete(person_id="p002")
+        self.assertEqual(r["questions_removed"], 1)
+        self.assertEqual(s.data["questions"], [])
+
     def test_correct_terminal_needs_confirm_id(self):
         s = self._store()
         text = "Signed for $6,000 today."

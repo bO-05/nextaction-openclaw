@@ -900,3 +900,9 @@ non-atomic (reported 1/1, file 2/2 under a racing forward),
 now snapshot under lock, atomic exclusive publish, counts from
 snapshot. Tests 394/394 root, engine 344, spend $0. Lowest
 Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven live.
+2026-12-23 10:48 WIB: Q10/Q7 strengthened, grades unchanged,
+unchanged count 3+ rising. Delete now sweeps ambiguous-candidate
+questions (was questions_removed 0, deleted contact still offered
+in digest, answer --yes overwrote remaining contact's deal by
+elimination). Tests 395/395 root, engine 345, spend $0. Lowest
+Q2/Q3/Q10/Q13 PARTIAL, WhatsApp unproven live.
