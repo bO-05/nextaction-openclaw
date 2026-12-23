@@ -270,3 +270,26 @@ class TestMockupProfessionalFloor(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class TestPreviewTrustBarks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (pathlib.Path(__file__).parent / "mockup" / "index.html").read_text()
+
+    def test_preview_banner_sender_and_calm_cards(self):
+        for needle in [
+            'class="preview-banner"', "position:sticky;top:0",
+            "Preview \u00b7 sample data",
+            'id="senderName"', "saved in this browser",
+            "senderName: senderName",
+            "Add your name once above",
+            '"Draft follow-up"', 'class="more-actions"',
+            "More actions for ", "Remind me in 7 days",
+            "Move due date 7 days", ">History</button>",
+            "Preview guess from simple rules on this page",
+            "the real build reads the full message and asks when unsure",
+        ]:
+            self.assertIn(needle, self.html)
+        self.assertNotIn("Snooze 7d", self.html)
+        self.assertNotIn("Push due 7d", self.html)

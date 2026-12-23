@@ -40,8 +40,13 @@ When the owner picks a queue item and asks for a draft:
    last fact: the quote amount, the promised date, the open question.
    No generic check-in text, and no amount, date, discount, or promise
    the packet does not list.
-3. Show the draft to the owner with the facts it rests on. Wait for
-   explicit approval or edits. Approval means the owner sends it
+3. Save the draft with `draft --deal-id <id> --save '<text>'` so it
+   survives the chat; `drafts` lists saved drafts. Sign off with the
+   packet sign_off (owner name from `profile --name '<name>'`, set once).
+   Show the draft to the owner with the facts it rests on. Wait for
+   explicit approval or edits. Record approval with
+   `draft-approve --draft-id <id>` or rejection with
+   `draft-reject --draft-id <id>`; neither sends anything. Approval means the owner sends it
    themselves. There is no version where you send, post, paste, or place
    the text anywhere: not a channel, not an email draft, not a shared doc.
 4. After the owner confirms it was sent, record it with the exact
@@ -58,7 +63,7 @@ or a NextAction CSV export, the file comes in through the engine. Import
 is CSV only. There is no live API connection, and no email history,
 notes, or attachments come across. Say that plainly before starting.
 
-Always dry-run first and show the owner the report before importing:
+Owner sequence: 1) export CSV from the old CRM, 2) dry-run and show the report, 3) read refused rows and ignored columns with the owner, 4) fix the file or accept the skips, 5) real import, 6) run the digest and compare totals, 7) one undo reverses the whole import if wrong. Always dry-run first:
 
 ```bash
 python3 skills/nextaction/scripts/nextaction.py --store nextaction-store.json import <file.csv> --dry-run
@@ -137,3 +142,5 @@ Model-facing prompt: `INTAKE-PROMPT.md`, printed with the roster by the
 code, default USD; totals per currency, never silently mixed). A later
 correction message beats an earlier date or amount; mark it
 `correction: true`.
+
+Board view: `board --format md` shows stage columns with count, open total and likely value per currency, and top deal per stage. Currencies are never added together.

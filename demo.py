@@ -229,11 +229,13 @@ def main(argv=None):
     if os.path.abspath(os.getcwd()) == HERE:
         engine = "skill/nextaction/scripts/nextaction.py"
         demo_cmd = ["python3", "demo.py"]
-        setup_cmd = "bash setup.sh"
+        setup_cmd = "setup.sh"
+        wizard_cmd = "wizard.py"
     else:
         engine = os.path.join(HERE, "skill/nextaction/scripts/nextaction.py")
         demo_cmd = ["python3", os.path.join(HERE, "demo.py")]
         setup_cmd = os.path.join(HERE, "setup.sh")
+        wizard_cmd = os.path.join(HERE, "wizard.py")
     # The sample store path is relative to where demo.py was run,
     # so from any other folder the printed lines must name it by
     # absolute path or they read, rebuild, or delete a different
@@ -260,7 +262,7 @@ def main(argv=None):
     print(f"Start over:  {q_demo} --reset{store_arg}")
     print(f"Remove it:   {q_demo} --remove{store_arg}")
     print(f"Start for real: bash {shlex.quote(setup_cmd)}  "
-          "then python3 wizard.py")
+          f"then python3 {shlex.quote(wizard_cmd)}")
     return 0
 
 

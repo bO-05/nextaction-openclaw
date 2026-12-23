@@ -249,8 +249,18 @@
   .stage-step.lost-now{background:var(--red);color:#fff7ea;font-weight:700}
   .deal-meta{font-size:14.5px;margin:8px 0 0}
   .deal-meta .src{font-family:var(--mono);font-size:12.5px;color:var(--red-ink)}
-  .deal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .deal-actions .btn{padding:8px 14px;font-size:14.5px}
+  .deal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:flex-start}
+  .deal-actions .btn{padding:8px 14px;font-size:14.5px;min-height:48px}
+  .more-actions{flex-basis:100%}
+  .more-actions summary{display:flex;align-items:center;min-height:48px;cursor:pointer;font-weight:600;padding:6px 4px}
+  .more-actions summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .more-actions .row{margin-top:4px}
+  .preview-banner{position:sticky;top:0;z-index:30;background:var(--ink);color:var(--paper);
+    font-size:13.5px;font-weight:600;text-align:center;padding:10px 16px;margin:0 -16px}
+  .sender-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:0 0 12px}
+  .sender-row label{font-size:14px;color:var(--muted)}
+  .sender-row input{display:block;margin-top:4px;font:inherit;color:var(--ink);background:#fffdf6;
+    border:1px solid var(--rule);border-radius:4px;padding:10px 12px;min-height:48px}
 
   /* ---------- draft ---------- */
   .draft-for{font-size:14px;color:var(--muted);margin:0 0 10px}
@@ -278,7 +288,7 @@
     border:1px dashed var(--rule);border-radius:4px;padding:8px 10px;margin-top:12px;word-break:break-word}
   .roster b{color:var(--red-ink);letter-spacing:.06em}
   /* ---------- sticky section nav ---------- */
-  nav.sections{position:sticky;top:0;z-index:20;display:flex;gap:4px;align-items:stretch;
+  nav.sections{position:sticky;top:43px;z-index:20;display:flex;gap:4px;align-items:stretch;
     background:var(--paper);border-bottom:2px solid var(--ink);
     margin:14px -16px 0;padding:6px 16px;overflow-x:auto;scrollbar-width:none}
   nav.sections::-webkit-scrollbar{display:none}
@@ -290,11 +300,13 @@
   nav.sections a .no{font-family:var(--mono);font-size:12px;color:var(--red-ink);margin-right:6px}
   nav.sections .spacer{flex:1;min-width:8px}
   #resetBtn{min-height:48px;white-space:nowrap}
-  section[id]{scroll-margin-top:76px}
+  section[id]{scroll-margin-top:120px}
   html{scroll-behavior:smooth}
   footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font-size:14px;max-width:80ch}
 
   @media (max-width:480px){
+    nav.sections{top:62px}
+    section[id]{scroll-margin-top:140px}
     nav.sections{gap:0;padding:6px 4px;margin-left:-16px;margin-right:-16px;overflow-x:visible}
     nav.sections a{padding:6px 5px;font-size:13.5px}
     nav.sections a .no{margin-right:3px}
@@ -315,7 +327,7 @@
     .sim-badge,.stamp{border-color:CanvasText;color:CanvasText;transform:none}
     a{color:LinkText} button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:Highlight}
   }
-  @media print{nav.sections,.cta-row,#resetBtn{display:none}.wrap{max-width:none}body{background:#fff}}
+  @media print{nav.sections,.cta-row,#resetBtn,.preview-banner{display:none}.wrap{max-width:none}body{background:#fff}}
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
     .sim-badge,.stamp{transform:none}
@@ -325,6 +337,7 @@
 <body>
 <a class="skip" href="#main">Skip to the working mockup</a>
 <div class="wrap">
+  <p class="preview-banner" role="note">Preview · sample data — the real NextAction runs inside OpenClaw on your machine.</p>
 
   <header class="top">
     <div class="brandrow">
@@ -445,6 +458,10 @@
         <h2 id="h-draft" tabindex="-1">Draft follow-up</h2>
         <p class="draft-for">Draft for <strong id="draftFor">—</strong>. Generate it, edit it, then decide.
           Approve it here, then copy and send it yourself.</p>
+        <div class="sender-row">
+          <label for="senderName">Your name for drafts (sample only, saved in this browser)
+            <input id="senderName" type="text" autocomplete="name" placeholder="e.g. Gilang"></label>
+        </div>
         <div class="row" style="margin-top:0;margin-bottom:12px">
           <button class="btn secondary" id="genDraftBtn" type="button">Generate draft</button>
         </div>
@@ -525,6 +542,7 @@ var STORE_KEY = "nextaction-mockup-v3";
 var outbox = [];
 var draftDealId = null; /* deal the current draft text was written for */
 var extractedTexts = {};
+var senderName = "";
 
 function saveState(){
   try {
@@ -536,7 +554,7 @@ function saveState(){
       draftState: $("draftState").innerHTML,
       approveDisabled: $("approveBtn").disabled,
       searchQuery: searchQuery,
-      outbox: outbox, extractedTexts: extractedTexts,
+      outbox: outbox, extractedTexts: extractedTexts, senderName: senderName,
       intakeStatus: $("intakeStatus").textContent
     }));
   } catch (e) { /* storage unavailable: mockup still works for the session */ }
@@ -569,6 +587,8 @@ function loadState(){
     searchQuery = s.searchQuery || "";
     outbox = Array.isArray(s.outbox) ? s.outbox : [];
     extractedTexts = s.extractedTexts || {};
+    senderName = typeof s.senderName === "string" ? s.senderName : "";
+    $("senderName").value = senderName;
     if (typeof s.ledgerHtml === "string" && s.ledgerHtml){
       $("ledger").innerHTML = s.ledgerHtml;
       $("ledgerEmpty").hidden = true;
@@ -592,7 +612,7 @@ function resetMock(){
   try { localStorage.removeItem(STORE_KEY); } catch (e) {}
   deals = JSON.parse(INITIAL_DEALS);
   selectedId = "D02"; undoStack = []; searchQuery = "";
-  outbox = []; extractedTexts = {}; renderOutbox();
+  outbox = []; extractedTexts = {}; senderName = ""; $("senderName").value = ""; renderOutbox();
   msgSeq = 60; folioSeq = 0; pendingQuestion = null;
   $("ledger").innerHTML = "";
   $("ledgerEmpty").hidden = false;
@@ -1113,22 +1133,26 @@ function renderDeals(flashId){
       '</ul></div>' +
       '<div class="deal-actions">' +
       (canAdvance
-        ? '<button type="button" class="btn secondary" data-act="advance" data-id="' + d.id +
-          '">Advance to ' + nextStage + ' →</button>' +
-          '<button type="button" class="btn danger" data-act="lost" data-id="' + d.id + '">Mark lost</button>'
-        : '<span class="hint" style="margin:0">Closed. Terminal stages do not reopen without a correction.</span>') +
-      (canAdvance
-        ? '<button type="button" class="btn secondary" data-act="select" data-id="' + d.id + '">' +
-          (d.id === selectedId ? "Selected for draft ✓" : "Draft for this deal") + '</button>'
+        ? '<button type="button" class="btn" data-act="select" data-id="' + d.id + '">' +
+          (d.id === selectedId ? "Selected for draft \u2713" : "Draft follow-up") + '</button>'
         : '') +
       (d.stage !== "Lost" && (d.next || d.due)
-        ? '<button type="button" class="btn secondary" data-act="done" data-id="' + d.id + '">Done ✓</button>' +
-          '<button type="button" class="btn secondary" data-act="snooze" data-id="' + d.id + '">Snooze 7d</button>' +
-          '<button type="button" class="btn secondary" data-act="push" data-id="' + d.id + '">Push due 7d</button>'
+        ? '<button type="button" class="btn secondary" data-act="done" data-id="' + d.id + '">Done \u2713</button>'
+        : '') +
+      '<details class="more-actions"><summary>More actions for ' + esc(d.person) + '</summary><div class="row">' +
+      (canAdvance
+        ? '<button type="button" class="btn secondary" data-act="advance" data-id="' + d.id +
+          '">Advance to ' + nextStage + ' \u2192</button>' +
+          '<button type="button" class="btn danger" data-act="lost" data-id="' + d.id + '">Mark lost</button>'
+        : '<span class="hint" style="margin:0">Closed. Terminal stages do not reopen without a correction.</span>') +
+      (d.stage !== "Lost" && (d.next || d.due)
+        ? '<button type="button" class="btn secondary" data-act="snooze" data-id="' + d.id + '">Remind me in 7 days</button>' +
+          '<button type="button" class="btn secondary" data-act="push" data-id="' + d.id + '">Move due date 7 days</button>'
         : '') +
       '<button type="button" class="btn secondary" data-act="timeline" data-id="' + d.id +
       '" aria-controls="tl-' + d.id + '" aria-expanded="' +
-      String(!!expandedTimelines[d.id]) + '">Timeline</button>' +
+      String(!!expandedTimelines[d.id]) + '">History</button>' +
+      '</div></details>' +
       '</div>';
     box.appendChild(art);
   });
@@ -1533,11 +1557,12 @@ function extract(){
   }
 
   /* typed message */
+  var typedNote = " Preview guess from simple rules on this page; the real build reads the full message and asks when unsure.";
   var parsed = parseTyped(text);
   if (/\$-/.test(text) || /-\$/.test(text) || /-\s*rp/i.test(text)){
     $("intakeStatus").textContent =
       "That amount came through negative, so nothing was stored. " +
-      "Confirm the amount and extract again.";
+      "Confirm the amount and extract again." + typedNote;
     $("msgInput").focus();
     return;
   }
@@ -1546,7 +1571,7 @@ function extract(){
       "I could not find a person or an amount in that message, so " +
       "nothing was stored. Name who it is about (for example " +
       "\u201cSari from Warung Kopi said budget Rp2.000.000, send menu " +
-      "Friday\u201d) and extract again.";
+      "Friday\u201d) and extract again." + typedNote;
     $("msgInput").focus();
     return;
   }
@@ -1588,7 +1613,7 @@ function extract(){
       "Typed message matched to " + td.person + " by name" +
       (parsed.amount !== null ? "; amount read as " + money(parsed.amount, parsed.currency) + "." :
        "; no amount found, so none was invented.") + intentNote);
-    $("intakeStatus").textContent = "Entered as " + srcId + " on " + td.person + "’s deal." + intentNote;
+    $("intakeStatus").textContent = "Saved on " + td.person + "’s deal." + intentNote + typedNote;
     renderAll(td.id);
     focusStatus("intakeStatus");
   } else {
@@ -1611,8 +1636,8 @@ function extract(){
       "New contact opened from your words rather than merged into a stranger" +
       (parsed.amount !== null ? "; amount read as " + money(parsed.amount, parsed.currency) + "." : "."));
     $("intakeStatus").textContent =
-      "Entered as " + srcId + ". " + nd2.person + " opened at the bottom of Deals" +
-      (parsed.due ? ", due " + fmtDate(parsed.due) + "." : ".");
+      "Saved. " + nd2.person + " opened at the bottom of Deals" +
+      (parsed.due ? ", due " + fmtDate(parsed.due) + "." : ".") + typedNote;
     renderAll(nd2.id);
     focusStatus("intakeStatus");
   }
@@ -1714,7 +1739,7 @@ function generateDraft(){
   $("draftText").value =
     "Hi " + first + ",\n\n" + opener + " I’ll " + d.next.toLowerCase() +
     (d.amount !== null ? " at the " + dealMoney(d) + " we discussed" : "") +
-    ". Still good on your end, or has anything changed?\n\nThanks,\n[your name]";
+    ". Still good on your end, or has anything changed?\n\nThanks,\n" + (senderName || "[your name]");
   draftDealId = d.id;
   $("approveBtn").disabled = false;
   $("rejectBtn").disabled = false;
@@ -1723,7 +1748,8 @@ function generateDraft(){
     ", next: " + d.next + (d.due ? ", due " + fmtDate(d.due) : ", no due date") +
     " · source " + d.src + ".";
   $("draftState").innerHTML =
-    "Draft ready for <strong>" + esc(d.person) + "</strong>. Edit freely — nothing has been sent.";
+    "Draft ready for <strong>" + esc(d.person) + "</strong>. Edit freely — nothing has been sent." +
+    (senderName ? "" : " Add your name once above and every draft signs itself.");
   $("draftText").focus();
   saveState();
 }
@@ -1824,6 +1850,12 @@ renderOutbox();
 if (pendingQuestion && $("questionBox").hidden)
   $("reopenQuestionBtn").hidden = false;
 renderAll(null);
+$("senderName").addEventListener("input", function(){
+  senderName = this.value.trim();
+  if (senderName && $("draftText").value.indexOf("[your name]") !== -1)
+    $("draftText").value = $("draftText").value.replace("[your name]", senderName);
+  saveState();
+});
 $("resetBtn").addEventListener("click", resetMock);
 $("extractBtn").addEventListener("click", extract);
 $("msgInput").addEventListener("keydown", function(e){

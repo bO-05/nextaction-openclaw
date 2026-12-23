@@ -13,7 +13,7 @@ Unicode intact; concurrent applies take a file lock and reload under it;
 inputs are type-checked before any mutation; exact duplicate events are
 idempotent.
 """
-import argparse, base64, copy, csv, functools, hashlib, io, json, math, os, re, shutil, sys, tempfile, zlib
+import argparse, base64, copy, csv, functools, hashlib, io, json, math, os, re, shlex, shutil, sys, tempfile, zlib
 import unicodedata
 from datetime import date, datetime, timedelta
 
@@ -162,6 +162,22 @@ def _clear_paid_chase(deal):
         return True
     return False
 
+# One generous ceiling for every money door. A solo seller deal or
+# target above a quadrillion in any currency is extra zeros or a
+# broken extraction, not pipeline: left in, two such amounts sum to
+# Infinity, totals stop being valid JSON, and the morning digest
+# crashes formatting them. Apply queues it for a corrected answer;
+# owner doors refuse plainly; verify flags a legacy store carrying it.
+MAX_MONEY = 1_000_000_000_000_000
+
+
+def _money_too_large(value):
+    try:
+        return abs(float(value)) > MAX_MONEY
+    except (TypeError, ValueError):
+        return False
+
+
 EVENT_KEYS = {"source_msg_id", "person", "email", "company", "aliases",
               "deal_title", "amount", "stage", "next_action", "due_date", "close_date",
               "payment_status", "invoice_due_date",
@@ -178,7 +194,10 @@ UNCERTAIN_KEYS = EVENT_KEYS - {"source_msg_id", "correction", "confidence",
 FIELD_PHRASES = {
     "amount": "the amount", "amount_negative": "the amount (it came "
     "through as a negative number)", "amount_invalid": "the amount "
-    "(it did not read as a number)", "due_date": "the due date",
+    "(it did not read as a number)",
+    "amount_too_large": "the amount (it is larger than any deal "
+    "this store can total, so it probably has extra zeros)",
+    "due_date": "the due date",
     "due_date_invalid": "the due date (it did not read as a date)",
     "close_date": "the expected close date",
     "close_date_invalid": "the expected close date (it did not read "
@@ -242,6 +261,7 @@ def _field_phrases(fields):
 
 
 FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
+              "amount_too_large": "amount",
               "due_date_invalid": "due_date", "close_date_invalid": "close_date",
               "payment_status_unknown": "payment_status",
               "payment_backward": "payment_status",
@@ -352,6 +372,14 @@ def _fmt_money(amount, currency):
     if amount is None:
         return "amount not set"
     sym = "$" if currency == "USD" else (currency or "USD") + " "
+    try:
+        value = float(amount)
+    except (TypeError, ValueError):
+        return "amount not readable"
+    if not math.isfinite(value):
+        return "amount not readable"
+    if abs(value) > MAX_MONEY:
+        return f"over {sym}{MAX_MONEY:,}"
     return f"{sym}{_fmt_num(amount)}"
 
 
@@ -359,7 +387,10 @@ def _fmt_num(amount):
     """Money number without lying: whole amounts stay clean
     ($12,500), cents are shown when they exist ($12,500.50),
     never rounded away on a human surface."""
-    if float(amount) == int(float(amount)):
+    value = float(amount)
+    if not math.isfinite(value) or abs(value) > MAX_MONEY:
+        return _fmt_money(value, "USD").removeprefix("$")
+    if value == int(value):
         return f"{amount:,.0f}"
     return f"{amount:,.2f}"
 
@@ -1818,6 +1849,10 @@ def _parse_import_amount(raw, own_export=False):
         return None, currency, "did not read as a number"
     if negative or value < 0:
         return None, currency, "is negative"
+    if value * multiplier > MAX_MONEY:
+        return None, currency, ("is larger than any deal this "
+                                "store can total; check for extra "
+                                "zeros")
     return value * multiplier, currency, None
 
 
@@ -1892,11 +1927,11 @@ def _validate_store(data):
     if not isinstance(data, dict):
         raise _store_error("it is not a JSON object")
     for key in ("people", "deals", "questions", "applied_events",
-                "undo_stack"):
+                "undo_stack", "drafts"):
         if key in data and not isinstance(data[key], list):
             raise _store_error(f"{key} is not a list")
         data.setdefault(key, [])
-    for key in ("seq", "seq_p", "seq_d"):
+    for key in ("seq", "seq_p", "seq_d", "seq_dr"):
         if key in data and (isinstance(data[key], bool)
                             or not isinstance(data[key], int)
                             or data[key] < 0):
@@ -1947,14 +1982,16 @@ def _validate_store(data):
         if amount is not None and (isinstance(amount, bool)
                                    or not isinstance(amount, (int, float))
                                    or not math.isfinite(amount)
-                                   or amount < 0):
+                                   or amount < 0
+                                   or amount > MAX_MONEY):
             raise _store_error(f"deal {did} has an amount that is "
                                f"not a finite number of zero or more")
         deal.setdefault("amount", None)
         paid_amt = deal.get("amount_paid")
         if paid_amt is not None and (isinstance(paid_amt, bool)
                 or not isinstance(paid_amt, (int, float))
-                or not math.isfinite(paid_amt) or paid_amt < 0):
+                or not math.isfinite(paid_amt) or paid_amt < 0
+                or paid_amt > MAX_MONEY):
             raise _store_error(f"deal {did} has an amount paid that "
                                f"is not a finite number of zero "
                                f"or more")
@@ -2008,13 +2045,27 @@ def _validate_store(data):
             raise _store_error("a waiting question is broken")
     if any(not isinstance(x, str) for x in data["applied_events"]):
         raise _store_error("the applied-events list is broken")
+    profile = data.get("profile")
+    if profile is not None:
+        if not isinstance(profile, dict) or (
+                profile.get("owner_name") is not None and
+                not isinstance(profile["owner_name"], str)):
+            raise _store_error("the owner profile is broken")
+    for draft in data["drafts"]:
+        if not isinstance(draft, dict) or not isinstance(
+                draft.get("id"), str) or not isinstance(
+                draft.get("deal_id"), str) or not isinstance(
+                draft.get("text"), str) or draft.get("state") not in (
+                "pending", "approved", "rejected"):
+            raise _store_error("a saved draft is broken")
     target = data.get("target")
     if target is not None:
         if not isinstance(target, dict):
             raise _store_error("the sales target is broken")
         amt = target.get("amount")
         if isinstance(amt, bool) or not isinstance(amt, (int, float)) \
-                or not math.isfinite(amt) or amt <= 0:
+                or not math.isfinite(amt) or amt <= 0 \
+                or amt > MAX_MONEY:
             raise _store_error("the sales target amount is broken")
         cur = target.get("currency", "USD")
         if not isinstance(cur, str) or not re.fullmatch(r"[A-Z]{3}", cur):
@@ -2077,7 +2128,8 @@ class Store:
         # Resolve symlinks so save() replaces the real file, not the link.
         self.path = os.path.realpath(path) if path else None
         self.data = {"people": [], "deals": [], "questions": [], "seq": 0,
-                     "seq_p": 0, "seq_d": 0,
+                     "seq_p": 0, "seq_d": 0, "seq_dr": 0,
+                     "profile": {}, "drafts": [],
                      "applied_events": [], "undo_stack": []}
         self._people_index = None
         self._people_index_stale = True
@@ -4671,6 +4723,8 @@ class Store:
                     amt = None
             if amt is None or not math.isfinite(amt):
                 queued.append("amount_invalid")
+            elif amt > MAX_MONEY:
+                queued.append("amount_too_large")
             elif amt < 0:
                 queued.append("amount_negative")
             elif paid_recorded > 0 and not paid_full_before \
@@ -5947,14 +6001,21 @@ class Store:
                 "answer the waiting question before drafting, "
                 "and never name a held value from it as "
                 "current.")
+        # Shell-quote the whole argument: a first name like
+        # D'Angelo (or a crafted forwarded name with a quote and
+        # semicolon) must stay one argument in the exact command
+        # the agent is told to run after the owner sends.
         after_sent = (
             f"done --deal-id {deal_id} --next-action "
-            f"'Waiting for {first} reply' "
+            f"{shlex.quote(f'Waiting for {first} reply')} "
             f"--due-date <YYYY-MM-DD the owner states for the "
             f"chase>; if the owner states no chase date, run "
             f"done --deal-id {deal_id} alone and invent no date")
+        owner_name = (self.data.get("profile") or {}).get("owner_name")
         packet = {
             "ok": True, "deal_id": deal_id,
+            "owner_name": owner_name,
+            "sign_off": (f"Thanks,\n{owner_name}" if owner_name else None),
             "person": person["name"],
             "person_id": person["id"],
             "company": deal.get("company") or person.get("company"),
@@ -6080,9 +6141,193 @@ class Store:
                          for q in p["pending_questions"])
         lines.extend(["", "Rules:"])
         lines.extend(f"- {g}" for g in p["guards"])
+        if p.get("sign_off"):
+            lines.extend(["", "Sign off exactly:", p["sign_off"]])
         lines.extend(["", f"After the owner confirms it was sent, "
                            f"record it against this deal: "
                            f"`{p['after_sent']}`"])
+        return "\n".join(lines) + "\n"
+
+    def set_profile(self, name=None, today=None):
+        def go():
+            if name is not None:
+                clean = " ".join(str(name).split())
+                if not clean:
+                    return {"ok": False, "error": "owner name is empty; nothing was changed"}
+                self._snapshot("set owner name", today)
+                self.data.setdefault("profile", {})["owner_name"] = clean
+                self.save()
+            owner = (self.data.get("profile") or {}).get("owner_name")
+            return {"ok": True, "owner_name": owner,
+                    "sign_off": f"Thanks,\n{owner}" if owner else None}
+        return self._locked(go)
+
+    def save_draft(self, deal_id, text, today=None):
+        def go():
+            deal, err = self._deal_or_error(deal_id)
+            if err:
+                return err
+            clean = str(text or "").strip()
+            if not clean:
+                return {"ok": False, "error": "draft text is empty; nothing was saved"}
+            self._snapshot("save draft", today)
+            self.data["seq_dr"] = self.data.get("seq_dr", 0) + 1
+            draft = {"id": f"dr{self.data['seq_dr']:03d}",
+                     "deal_id": deal_id, "text": clean,
+                     "state": "pending",
+                     "created_on": (parse_date(today) if today else owner_today()).isoformat(),
+                     "saved_facts": self._draft_facts(deal)}
+            self.data.setdefault("drafts", []).append(draft)
+            self.save()
+            return {"ok": True, "draft": draft, "sent": False,
+                    "note": "Saved for your approval. Nothing was sent."}
+        return self._locked(go)
+
+    def _draft_facts(self, deal):
+        """Material facts a saved draft was written against. If any of
+        these move before approval, the text may quote a price, date,
+        or stage that no longer holds, so approval must not bless it
+        silently."""
+        person = self.person(deal["person_id"])
+        return {"person": person["name"] if person else None,
+                "deal_title": deal.get("title"),
+                "amount": deal.get("amount"),
+                "currency": deal.get("currency", "USD"),
+                "stage": deal.get("stage"),
+                "payment_status": deal.get("payment_status"),
+                "due_date": deal.get("due_date")}
+
+    def _draft_changes(self, draft):
+        """Human lines for material facts that moved since the draft
+        was saved. Empty when nothing moved; legacy drafts saved
+        before facts were recorded return None (cannot verify)."""
+        saved = draft.get("saved_facts")
+        if not isinstance(saved, dict):
+            return None
+        deal = next((x for x in self.data["deals"]
+                     if x["id"] == draft["deal_id"]), None)
+        if deal is None:
+            return ["the deal was deleted after this draft was saved"]
+        now = self._draft_facts(deal)
+        changes = []
+        if saved.get("person") != now["person"]:
+            changes.append(f"contact was {saved.get('person') or 'not set'} "
+                           f"when saved, now {now['person'] or 'not set'}")
+        if saved.get("deal_title") != now["deal_title"]:
+            changes.append(f"deal was {saved.get('deal_title') or 'not set'} "
+                           f"when saved, now {now['deal_title'] or 'not set'}")
+        if saved.get("amount") != now["amount"] or \
+                saved.get("currency", "USD") != now["currency"]:
+            changes.append(
+                "amount was "
+                + _fmt_money(saved.get("amount"), saved.get("currency", "USD"))
+                + " when saved, now "
+                + _fmt_money(now["amount"], now["currency"]))
+        for field, label in (("stage", "stage"),
+                             ("payment_status", "payment"),
+                             ("due_date", "due date")):
+            if saved.get(field) != now[field]:
+                changes.append(f"{label} was {saved.get(field) or 'not set'} "
+                               f"when saved, now {now[field] or 'not set'}")
+        return changes
+
+    def drafts(self):
+        rows = []
+        for d in self.data.get("drafts", []):
+            deal = next((x for x in self.data["deals"] if x["id"] == d["deal_id"]), None)
+            person = self.person(deal["person_id"]) if deal else None
+            changes = self._draft_changes(d)
+            rows.append(dict(d, person=person["name"] if person else None,
+                             stale=bool(changes),
+                             changed_since_saved=changes or []))
+        return rows
+
+    def drafts_markdown(self):
+        rows = self.drafts()
+        if not rows:
+            return "# Drafts\n\nNo saved drafts. Nothing is waiting for approval.\n"
+        lines = ["# Drafts", ""]
+        for d in rows:
+            lines.append(f"- **{d['id']}** · {d['state']} · {_esc_md(d.get('person') or d['deal_id'])}: {_esc_md(d['text'][:120])}")
+            if d.get("stale"):
+                lines.append("  Changed since saved: "
+                             + "; ".join(d["changed_since_saved"])
+                             + ". Check the text before approving.")
+        lines.append("\nApproving a draft never sends it. You copy and send it yourself.")
+        return "\n".join(lines) + "\n"
+
+    def decide_draft(self, draft_id, state, today=None):
+        def go():
+            draft = next((d for d in self.data.get("drafts", []) if d["id"] == draft_id), None)
+            if not draft:
+                return {"ok": False, "error": f"no saved draft {draft_id}; nothing was changed"}
+            if draft["state"] != "pending":
+                return {"ok": False, "error": f"draft {draft_id} is already {draft['state']}; nothing was changed"}
+            if state == "approved":
+                changes = self._draft_changes(draft)
+                if changes:
+                    return {"ok": False, "stale": True,
+                            "changed_since_saved": changes,
+                            "error": (f"draft {draft_id} was written against "
+                                      "facts that changed: "
+                                      + "; ".join(changes)
+                                      + ". Nothing was approved or sent. "
+                                      "Save a fresh draft against the "
+                                      "current facts, or reject this one.")}
+            self._snapshot(f"{state} draft", today)
+            draft["state"] = state
+            draft["decided_on"] = (parse_date(today) if today else owner_today()).isoformat()
+            self.save()
+            return {"ok": True, "draft": draft, "sent": False,
+                    "note": ("Approved. Nothing was sent; copy and send it yourself."
+                             if state == "approved" else "Rejected. Nothing was sent.")}
+        return self._locked(go)
+
+    def board(self, today=None):
+        columns = []
+        for stage in STAGES:
+            deals = [d for d in self.data["deals"] if d["stage"] == stage]
+            by_cur = {}
+            for d in deals:
+                if d.get("amount") is None:
+                    continue
+                cur = d.get("currency", "USD")
+                slot = by_cur.setdefault(cur, {"open_total": 0, "likely_value": 0})
+                if stage in OPEN_STAGES:
+                    slot["open_total"] += d["amount"]
+                    slot["likely_value"] += d["amount"] * STAGE_PROBABILITY[stage]
+                elif stage == "won":
+                    slot["open_total"] += d["amount"]
+                    slot["likely_value"] += d["amount"]
+            top = None
+            priced = [d for d in deals if d.get("amount") is not None]
+            if priced:
+                # Top within its own currency only; never compare across currencies.
+                cur0 = priced[0].get("currency", "USD")
+                same = [d for d in priced if d.get("currency", "USD") == cur0]
+                best = max(same, key=lambda d: d["amount"])
+                person = self.person(best["person_id"])
+                top = {"deal_id": best["id"], "person": person["name"] if person else None,
+                       "amount": best["amount"], "currency": cur0,
+                       "title": _real_title(best["title"])}
+            columns.append({"stage": stage, "count": len(deals),
+                            "by_currency": by_cur, "top_deal": top})
+        return {"columns": columns}
+
+    def board_markdown(self, today=None):
+        lines = ["# Board", ""]
+        for col in self.board(today)["columns"]:
+            lines.append(f"## {col['stage'].title()} ({col['count']})")
+            if not col["by_currency"]:
+                lines.append("- No priced deals.")
+            for cur, slot in sorted(col["by_currency"].items()):
+                label = "Open" if col["stage"] in OPEN_STAGES else "Total"
+                lines.append(f"- {label}: {_fmt_money(slot['open_total'], cur)} · Likely value: {_fmt_money(slot['likely_value'], cur)}")
+            if col["top_deal"]:
+                t = col["top_deal"]
+                lines.append(f"- Top: {_esc_md(t['person'] or t['deal_id'])} — {_fmt_money(t['amount'], t['currency'])}")
+            lines.append("")
+        lines.append("Currencies are never added together.")
         return "\n".join(lines) + "\n"
 
     def reschedule(self, deal_id, due_date, today=None,
@@ -6185,6 +6430,12 @@ class Store:
             return {"ok": False, "error":
                     "an amount cannot be negative; nothing was "
                     "changed"}
+        if new_amount > MAX_MONEY:
+            return {"ok": False, "error":
+                    "that amount is larger than any deal this "
+                    "store can total, so it probably has extra "
+                    "zeros; nothing was changed. Correct to the "
+                    "amount as written on the quote"}
         if new_amount == int(new_amount):
             new_amount = int(new_amount)
         # Terminal protection: correcting a won or lost deal
@@ -6660,6 +6911,12 @@ class Store:
                 return {"ok": False, "error":
                         "an amount cannot be negative; nothing "
                         "was changed"}
+            if parsed > MAX_MONEY:
+                return {"ok": False, "error":
+                        "that amount is larger than any deal "
+                        "this store can total, so it probably "
+                        "has extra zeros; nothing was changed. "
+                        "Still waiting: " + q["question"]}
             overrides["amount"] = int(parsed) \
                 if parsed == int(parsed) else parsed
         if due_date is not None:
@@ -7840,6 +8097,11 @@ class Store:
             return {"ok": False, "error":
                     "the target amount must be a number above "
                     "zero, like 50000; nothing was changed"}
+        if amount > MAX_MONEY:
+            return {"ok": False, "error":
+                    "that target is larger than any pipeline "
+                    "this store can total, so it probably has "
+                    "extra zeros; nothing was changed"}
         cur = (currency or "USD").strip().upper()
         if not re.fullmatch(r"[A-Z]{3}", cur):
             return {"ok": False, "error":
@@ -8653,7 +8915,8 @@ class Store:
                 # days_overdue; naming a lateness there crashed the
                 # whole digest. Dated waiting keeps its days past.
                 late = r.get("days_overdue")
-                when = (f"{late}d past their date" if late
+                when = (f"{late}d past their date"
+                        if late is not None and late > 0
                         else "their date is today" if late == 0
                         else f"chase by {short_date(r['due_date'])}"
                         if late is not None and r.get("due_date")
@@ -8988,8 +9251,11 @@ class Store:
             # Names alone give the owner nothing to act on; show the
             # promise and money, same two lines as dated rows.
             lines.extend(["", f"## No due date ({len(unsched)})"])
-            unsched_page = (unsched if limit == 0 or offset >= len(rows)
-                            else unsched[:8])
+            # Paged screens cap undated rows too: offset past the
+            # dated rows (including offset 0 with none dated, the
+            # fresh-import morning) must not dump the whole undated
+            # pipeline into chat. Full means explicit limit=0.
+            unsched_page = unsched if limit == 0 else unsched[:8]
             for r in unsched_page:
                 lines.append(
                     f"- **{esc(r['person'])}**"
@@ -9345,6 +9611,12 @@ class Store:
                         + ("s" if n_q != 1 else ""))
         if any(person.get("aliases") for person in self.data["people"]):
             gaps.append("contact aliases")
+        n_d = len(self.data.get("drafts", []))
+        if n_d:
+            gaps.append(f"{n_d} saved draft"
+                        + ("s" if n_d != 1 else ""))
+        if (self.data.get("profile") or {}).get("owner_name"):
+            gaps.append("your draft sign-off name")
         return gaps
 
     def export_csv(self):
@@ -9691,7 +9963,7 @@ class Store:
                 problems.append(
                     f"the payment status {raw['payment_status']!r} is "
                     f"not uninvoiced, invoiced, or paid")
-            amount_paid, _ap_cur, ap_error = \
+            amount_paid, amount_paid_currency, ap_error = \
                 _parse_import_amount(raw.get("amount_paid"),
                                      own_export)
             if ap_error:
@@ -9768,6 +10040,33 @@ class Store:
                                f"column says {currency}; the column "
                                f"wins"})
             currency = currency or amount_currency or "USD"
+            if payment_status == "paid" \
+                    and amount_paid is not None \
+                    and amount is not None \
+                    and amount_paid < amount - 0.005:
+                # "Paid" with less cash stated than the total
+                # would report the whole total collected and
+                # drop the balance chase: $1,000 paid on a
+                # $6,000 row read as $6,000 collected, nothing
+                # owed. Refuse the row, name both numbers.
+                problems.append(
+                    f"the payment status says paid in full but "
+                    f"the amount paid {raw['amount_paid']!r} is "
+                    f"less than the deal amount, so collected "
+                    f"would invent the difference; mark it "
+                    f"invoiced for a part payment, or state the "
+                    f"full amount paid")
+            if amount_paid_currency \
+                    and amount_paid_currency != currency:
+                # Cash stated in another currency is not cash
+                # in this deal's currency: "IDR 4000" paid on
+                # a USD deal counted as $4,000 collected.
+                problems.append(
+                    f"the amount paid {raw['amount_paid']!r} is "
+                    f"in {amount_paid_currency} but the deal is "
+                    f"in {currency}, so it cannot count toward "
+                    f"collected; convert it first, or fix the "
+                    f"currency")
             deal_id = raw.get("deal_id") or None
             person_id = raw.get("person_id") or None
             for label, rid in (("deal id", deal_id),
@@ -9801,6 +10100,9 @@ class Store:
                         and _import_stage(status_word) is not None)),
                 "amount": amount,
                 "currency": currency,
+                "currency_stated": bool(
+                    (raw.get("currency") or "").strip()
+                    or amount_currency),
                 "next_action": raw.get("next_action") or None,
                 "due_date": due_date, "close_date": close_date,
                 "payment_status": payment_status,
@@ -10232,6 +10534,62 @@ class Store:
                           f"so nothing from this row changed. If "
                           f"the close itself was wrong, correct "
                           f"it in chat first, then import again"})
+            report["skipped_bad"] += 1
+            report["conflicts"] = report.get("conflicts", 0) + 1
+            return
+        paid_on_file = float(deal.get("amount_paid") or 0.0)
+        cash_guard = None
+        if update and paid_on_file > 0 \
+                and row.get("currency_stated") \
+                and row["currency"] != deal.get("currency", "USD"):
+            # Relabelling the currency relabels cash already
+            # recorded: $4,000 collected became IDR 4,000
+            # collected in dogfood. A sync file cannot do
+            # that; the owner correcting the currency in
+            # chat, with the cash named, can.
+            cash_guard = (
+                f"{person['name']} / {deal['title']} already "
+                f"has {_fmt_money(paid_on_file, deal.get('currency', 'USD'))} "
+                f"recorded as paid and the file says the deal "
+                f"is in {row['currency']}; a sync never "
+                f"relabels recorded cash, so nothing from "
+                f"this row changed. If the currency itself "
+                f"was wrong, correct it in chat first, then "
+                f"import again")
+        elif update and (row.get("payment_status_stated")
+                         or row.get("amount_paid") is not None):
+            result_status = row.get("payment_status") \
+                if row.get("payment_status_stated") \
+                else deal.get("payment_status")
+            result_paid = row.get("amount_paid") \
+                if row.get("amount_paid") is not None \
+                else deal.get("amount_paid")
+            result_amount = row.get("amount") \
+                if row.get("amount") is not None \
+                else deal.get("amount")
+            if result_status == "paid" \
+                    and result_paid is not None \
+                    and result_amount is not None \
+                    and float(result_paid) \
+                    < float(result_amount) - 0.005:
+                # Stating "paid" (or lowering the cash) on a
+                # part-paid deal invents the balance as
+                # collected and drops the chase.
+                cash_guard = (
+                    f"{person['name']} / {deal['title']} "
+                    f"would read paid in full with only "
+                    f"{_fmt_num(float(result_paid))} of "
+                    f"{_fmt_num(float(result_amount))} paid, "
+                    f"so collected would invent the "
+                    f"difference; nothing from this row "
+                    f"changed. Mark it invoiced for a part "
+                    f"payment, or state the full amount paid")
+        if cash_guard:
+            report["skipped"].append({
+                "row": row_no, "person": person["name"],
+                "title": deal["title"],
+                "reason": f"row {row_no} was not imported: "
+                          + cash_guard})
             report["skipped_bad"] += 1
             report["conflicts"] = report.get("conflicts", 0) + 1
             return
@@ -10757,6 +11115,21 @@ def main(argv=None):
     dr.add_argument("--today", default=None)
     dr.add_argument("--format", choices=["md", "json", "relay"],
                     default="md")
+    dr.add_argument("--save", default=None, metavar="TEXT",
+                    help="save this draft text for approval; never sends")
+    pf = sub.add_parser("profile", help="remember the owner name used to sign drafts")
+    pf.add_argument("--name", default=None)
+    pf.add_argument("--today", default=None)
+    dls = sub.add_parser("drafts", help="saved drafts waiting for approval")
+    dls.add_argument("--format", choices=["md", "json"], default="md")
+    for cmd_name, cmd_help in (("draft-approve", "approve a saved draft; never sends"),
+                               ("draft-reject", "reject a saved draft; never sends")):
+        dp = sub.add_parser(cmd_name, help=cmd_help)
+        dp.add_argument("--draft-id", required=True)
+        dp.add_argument("--today", default=None)
+    bd = sub.add_parser("board", help="stage columns: count, totals, likely value, top deal")
+    bd.add_argument("--today", default=None)
+    bd.add_argument("--format", choices=["md", "json"], default="md")
     rc = sub.add_parser("reschedule", help="move a deal's due date to a new promise date (unlike snooze, the date itself moves)")
     rc.add_argument("--deal-id", required=True)
     rc.add_argument("--due-date", required=True,
@@ -10859,7 +11232,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     read_cmds = {"queue", "digest", "search", "totals", "roster", "prep",
                  "questions", "export", "undo", "timeline", "confirm",
-                 "draft"}
+                 "draft", "drafts", "board"}
     if a.cmd in read_cmds and not os.path.exists(
             os.path.realpath(a.store)):
         print(f"Note: no store file at "
@@ -11045,7 +11418,31 @@ def main(argv=None):
                                 due_date=a.due_date)
             print(_json_dumps(result))
             return 0 if result.get("ok") else 1
+        elif a.cmd == "profile":
+            result = store.set_profile(a.name, today=a.today)
+            print(_json_dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "drafts":
+            if a.format == "json":
+                print(_json_dumps({"drafts": store.drafts()}, indent=1))
+            else:
+                sys.stdout.write(store.drafts_markdown())
+        elif a.cmd in ("draft-approve", "draft-reject"):
+            result = store.decide_draft(a.draft_id,
+                "approved" if a.cmd == "draft-approve" else "rejected",
+                today=a.today)
+            print(_json_dumps(result))
+            return 0 if result.get("ok") else 1
+        elif a.cmd == "board":
+            if a.format == "json":
+                print(_json_dumps(store.board(a.today), indent=1))
+            else:
+                sys.stdout.write(store.board_markdown(a.today))
         elif a.cmd == "draft":
+            if a.save is not None:
+                result = store.save_draft(a.deal_id, a.save, today=a.today)
+                print(_json_dumps(result))
+                return 0 if result.get("ok") else 1
             result = store.draft_packet(a.deal_id, today=a.today)
             if not result.get("ok"):
                 print(_json_dumps(result))

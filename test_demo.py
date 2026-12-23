@@ -54,7 +54,7 @@ class DemoTest(unittest.TestCase):
                        "Sample morning list, invented people", "python3 demo.py",
                        "nothing sends", "Telegram intake",
                        "WhatsApp intake is not proven yet",
-                       "394 of 394"):
+                       "402 of 402"):
             self.assertIn(needle, first_screen)
         code, out = run(["--store", self.store,
                          "--today", "2026-12-23"])
@@ -151,6 +151,25 @@ class DemoTest(unittest.TestCase):
         code, out = run(["--store", self.store,
                          "--today", "2026-12-21"])
         self.assertIn(f"--reset --store {self.store}", out)
+
+    def test_printed_start_for_real_line_is_runnable(self):
+        # Bark 2026-12-23 fresh-copy journey: demo printed
+        # "bash 'bash setup.sh'", which copy-pasted literally fails
+        # rc127, and from another folder "python3 wizard.py" named
+        # a file that is not there. Printed lines must run as-is.
+        code, out = run(["--store", self.store,
+                         "--today", "2026-12-21"])
+        self.assertEqual(code, 0)
+        line = next(l for l in out.splitlines()
+                    if l.startswith("Start for real:"))
+        self.assertNotIn("'bash setup.sh'", line)
+        here = os.path.dirname(os.path.abspath(__file__))
+        if os.path.abspath(os.getcwd()) == here:
+            self.assertIn("bash setup.sh", line)
+            self.assertIn("then python3 wizard.py", line)
+        else:
+            self.assertIn(os.path.join(here, "setup.sh"), line)
+            self.assertIn(os.path.join(here, "wizard.py"), line)
 
     def test_bad_date_plain_error(self):
         code, out = run(["--store", self.store, "--today", "21/12/2026"])

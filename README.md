@@ -4,7 +4,9 @@ For a solo seller whose deals live in chat. Forward a customer message to your o
 
 **Channel status:** Telegram intake and the morning list are proven with mock customer data on a real bot. WhatsApp intake is not proven yet. If your deals live only in WhatsApp, NextAction is not ready for your daily workflow today.
 
-Sample morning list, invented people, printed by `python3 demo.py`. Maya Chen's $4,500 revised quote is three days late and buried in chat. You forwarded that chat when it arrived. Next morning, before you open any CRM form, OpenClaw hands you this:
+**Real system, mock customers:** forward stored and confirmed on the real Telegram bot 2026-12-22 and 2026-12-23; morning list delivered there, owner-confirmed 16:46 WIB 2026-12-23; names and amounts invented. Record: [LIVE-PROOF.md](LIVE-PROOF.md). Nothing sends without you.
+
+Sample morning list, invented people, `python3 demo.py`. Maya Chen's $4,500 revised quote is three days late. You forwarded it. Next morning:
 
 ```text
 Start here: Send revised quote — Maya Chen ($4,500).
@@ -15,7 +17,7 @@ Likely value: $13,450 of $32,300 open, by stage odds.
 
 One person, one promise, one amount, first. “Likely value” discounts open deals by stage. Nothing sends without you.
 
-**Live:** Telegram intake and 8am morning-list delivery proven 2026-12-22 on a real bot, mock customer data ([LIVE-PROOF.md](LIVE-PROOF.md)). **Try the sample:** download or clone this repo, open a terminal in the folder, run `python3 demo.py`. Invented people, no OpenClaw, account, or key, nothing sends. **Measured:** Engine tests 394 of 394, failures and limits in [BENCHMARK.md](BENCHMARK.md).
+**Live:** Telegram intake and 8am morning-list delivery proven 2026-12-22 on a real bot, mock customer data ([LIVE-PROOF.md](LIVE-PROOF.md)). **Try the sample:** download or clone this repo, open a terminal in the folder, run `python3 demo.py`. Invented people, no OpenClaw, account, or key, nothing sends. **Measured:** Engine tests 402 of 402, failures and limits in [BENCHMARK.md](BENCHMARK.md).
 
 A chat-first CRM that runs inside [OpenClaw](https://openclaw.ai). Forward a messy message about a person or a deal. NextAction pulls out who, how much, what you promised, and when it is due, checks important claims against the exact words in the message, and stores clear facts in one local file on your machine.
 
@@ -107,7 +109,7 @@ python3 wizard.py            # or bash setup.sh --wizard
 python3 wizard.py --profile <name> --timezone Asia/Jakarta --add-cron
 ```
 
-Run the wizard after setup. It checks whether OpenClaw, your model, Telegram, and the morning list are ready. It also runs a safe test message in a separate test store. If something is missing, it prints the next step in plain words. It never asks for or prints your credentials. Engine ready is not the same as live chat ready, and the wizard says which one you have (wizard tests 25 of 25 with a fake CLI).
+Run the wizard after setup. It checks whether OpenClaw, your model, Telegram, and the morning list are ready. It also runs a safe test message in a separate test store. If something is missing, it prints the next step in plain words. It never asks for or prints your credentials. Engine ready is not the same as live chat ready, and the wizard says which one you have (wizard tests 26 of 26 with a fake CLI).
 
 The engine uses Python’s standard library only. There is nothing extra to install for the engine. Manual install, if you prefer:
 
@@ -250,7 +252,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 97.73% at $0.003690 after rescoring its saved events under the current engine (first published as 90.91% before two general engine fixes; see BENCHMARK.md), batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt: same accuracy on this fixture at about half the cost. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 394 of 394 passing. Scorer tests: 10 of 10 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 402 of 402 passing. Scorer tests: 10 of 10 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a clickable preview with sample data. It is not the product. No model runs in it, nothing you type leaves your browser, and nothing on the page is a measured result.
 

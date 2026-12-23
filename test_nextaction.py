@@ -891,6 +891,33 @@ class TestDigestSearchUndo(unittest.TestCase):
         self.assertEqual(fresh.data["deals"][0]["snoozed_until"],
                          "2026-12-27")
 
+    def test_csv_export_names_saved_drafts_and_signoff_loss(self):
+        # Bark 2026-12-23: drafts/profile shipped after
+        # csv_restore_gaps, so a CSV restore silently lost pending
+        # drafts and the sign-off while export named only questions.
+        s = self.s
+        s.apply_event(ev(amount=4500, stage="proposal"),
+                      today="2026-12-20")
+        self.assertEqual(s.csv_restore_gaps(), [])
+        self.assertTrue(s.set_profile(
+            name="Gilang", today="2026-12-20")["ok"])
+        deal_id = s.data["deals"][0]["id"]
+        r = s.save_draft(deal_id, "Hi Maya, chasing the quote.",
+                         today="2026-12-20")
+        self.assertTrue(r["ok"], r)
+        gaps = s.csv_restore_gaps()
+        self.assertIn("1 saved draft", gaps)
+        self.assertIn("your draft sign-off name", gaps)
+        md = s.export_markdown("2026-12-20")
+        self.assertIn("1 saved draft", md)
+        self.assertIn("your draft sign-off name", md)
+        fresh = Store()
+        self.assertTrue(fresh.import_csv(
+            s.export_csv(), "nextaction-export.csv")["ok"])
+        self.assertEqual(fresh.data.get("drafts", []), [])
+        self.assertFalse(
+            (fresh.data.get("profile") or {}).get("owner_name"))
+
     def test_csv_round_trip_keeps_contact_with_no_deal(self):
         # Pro journey 2026-12-23: a forwarded intro with no deal yet
         # vanished on CSV export -> fresh import (people 2 -> 1)
@@ -4504,6 +4531,26 @@ class HumanSurfaceTests(unittest.TestCase):
         self.assertLess(md.index("Big Slipped"), md.index("Small Later"))
         self.assertIn("closes 20 Dec", md)
 
+    def test_queue_undated_capped_when_no_dated_rows(self):
+        # Scale bark 2026-12-23: 300-deal import, zero dated rows,
+        # default queue dumped all 300 undated rows (32k chars) into
+        # chat because offset 0 >= len(dated). Paged screens cap
+        # undated at 8; only explicit limit=0 shows every one.
+        s = Store()
+        for i in range(30):
+            s.apply_event({"source_msg_id": f"cap{i}",
+                           "person": f"Undated {i:02d}",
+                           "amount": 1000 + i, "stage": "proposal",
+                           "close_date": "2026-12-20"},
+                          today="2026-12-23")
+        md = s.queue_markdown("2026-12-23")
+        self.assertIn("## No due date (30)", md)
+        self.assertEqual(md.count("**Undated "), 8)
+        self.assertIn("and 22 more with no due date", md)
+        self.assertLess(len(md), 3000)
+        full = s.queue_markdown("2026-12-23", limit=0)
+        self.assertEqual(full.count("**Undated "), 30)
+
     def test_review_no_none_wall_and_summary_first(self):
         # Owner bark 2026-12-22: empty-store review printed nine
         # sections of "- none" plus $0 totals; a busy review had
@@ -7001,6 +7048,38 @@ class TestDraftPacket20261222(unittest.TestCase):
         self.assertEqual([r["title"] for r in d["overdue"]],
                          ["Bakery rollout"])
 
+    def test_after_sent_command_survives_apostrophe_name(self):
+        # Bark 2026-12-23: D'Angelo broke the packet's exact
+        # after-sent command ('Waiting for D'Angelo reply' has no
+        # closing quote); a crafted forwarded first name could
+        # break out of the argument entirely. The whole
+        # next-action must arrive as one shell argument.
+        import shlex
+        for name in ("D'Angelo Russell", "x';echo pwned;echo ' y"):
+            s = Store()
+            r = s.apply_event(ev(source_msg_id="m1", person=name,
+                                 amount=4500, stage="negotiation",
+                                 next_action="Send quote",
+                                 due_date="2026-12-20"),
+                              today="2026-12-23")
+            self.assertTrue(r["ok"], r)
+            p = s.draft_packet(r["deal_id"], today="2026-12-23")
+            cmd = p["after_sent"].split("; if the owner")[0]
+            parts = shlex.split(cmd.replace(
+                "<YYYY-MM-DD the owner states for the chase>",
+                "2026-12-27"))
+            self.assertEqual(parts[parts.index("--next-action") + 1],
+                             f"Waiting for {name.split()[0]} reply")
+            self.assertNotIn("pwned", parts)
+        # Same journey, re-dogfood bark: recording that chase with
+        # a future date made Start here say "-4d past their date".
+        s.done(r["deal_id"], today="2026-12-23",
+               next_action="Waiting for D'Angelo reply",
+               due_date="2026-12-27")
+        md = s.digest_markdown("2026-12-23")
+        self.assertIn("chase by 27 Dec", md)
+        self.assertNotIn("-4d past", md)
+
     def test_packet_refuses_lost_unknown_and_unset_amount(self):
         s = Store()
         r = s.apply_event(ev(source_msg_id="m1", stage="lost",
@@ -8990,6 +9069,198 @@ class TestMalformedEmailIntake(unittest.TestCase):
                 ("2026-12-30", "send the quote next week")):
             r = raw(due, words)
             self.assertTrue(r["ok"], (due, words, r))
+
+
+class ImportCashTruthTests(unittest.TestCase):
+    def test_import_never_invents_or_relabels_recorded_cash(self):
+        # Pro bark 2026-12-23 import-to-restore journey: a fresh
+        # row won $6,000, payment_status paid, amount_paid 1000
+        # reported $6,000 collected and dropped the $5,000
+        # chase; a sync relabelled $4,000 collected to IDR
+        # 4,000; stating "paid" alone on a part-paid deal
+        # invented the balance; "IDR 4000" paid counted as
+        # $4,000 collected on a USD deal.
+        s = Store()
+        r = s.import_csv(
+            "person,title,stage,amount,currency,payment_status,"
+            "amount_paid\n"
+            "Fresh Paid,Build,won,6000,USD,paid,1000\n"
+            "Wrong Cur,Build,won,6000,USD,invoiced,IDR 4000\n",
+            today="2026-12-23")
+        self.assertEqual(s.data["deals"], [])
+        self.assertIn("collected would invent the difference",
+                      str(r))
+        self.assertIn("cannot count toward collected", str(r))
+        # Part-paid deal on file; every sync door that would
+        # invent or relabel its cash refuses, naming it.
+        s.import_csv(
+            "person,title,stage,amount,currency,payment_status,"
+            "amount_paid\n"
+            "Part Paid,Build,won,6000,USD,invoiced,4000\n",
+            today="2026-12-23")
+        for row, needle in (
+                ("Part Paid,Build,won,6000,IDR,invoiced,4000",
+                 "never relabels recorded cash"),
+                ("Part Paid,Build,won,6000,USD,paid,",
+                 "collected would invent the difference"),
+                ("Part Paid,Build,won,6000,USD,paid,1000",
+                 "collected would invent the difference")):
+            r = s.import_csv(
+                "person,title,stage,amount,currency,"
+                "payment_status,amount_paid\n" + row + "\n",
+                today="2026-12-23", update=True)
+            self.assertIn(needle, str(r), row)
+            deal = s.data["deals"][0]
+            self.assertEqual(
+                (deal["currency"], deal["payment_status"],
+                 deal["amount_paid"]),
+                ("USD", "invoiced", 4000), row)
+        t = s.totals("2026-12-23")
+        self.assertEqual((t["collected"], t["outstanding"]),
+                         (4000, 2000))
+        # Honest rows still land: paid in full stated whole,
+        # and a currency sync with no cash recorded.
+        r = s.import_csv(
+            "person,title,stage,amount,currency,payment_status,"
+            "amount_paid\n"
+            "Part Paid,Build,won,6000,USD,paid,6000\n",
+            today="2026-12-23", update=True)
+        self.assertEqual(s.data["deals"][0]["payment_status"],
+                         "paid")
+        self.assertEqual(s.totals("2026-12-23")["collected"],
+                         6000)
+
+class TestMoneyCeiling(unittest.TestCase):
+    def test_absurd_amount_never_poisons_totals_or_digest(self):
+        # Bark 2026-12-23: 1e308 landed through apply, correct,
+        # answer, and target; two such deals summed to Infinity
+        # (invalid JSON totals) and digest_markdown crashed with
+        # OverflowError, so the morning list died. One ceiling at
+        # every door now; apply queues it for a corrected answer.
+        from nextaction import MAX_MONEY
+        big = "1" + "0" * 308
+        s = EngineStore()
+        r = s.apply_event(
+            ev(amount=1e308, stage="proposal",
+               next_action="Send quote", due_date="2026-12-28",
+               evidence=f"budget USD {big} by 28 Dec 2026",
+               source_text=f"budget USD {big} by 28 Dec 2026"),
+            today="2026-12-23")
+        self.assertEqual(r["queued"], ["amount_too_large"])
+        self.assertIn("over $1,000,000,000,000,000",
+                      r["queued_question"])
+        self.assertEqual(s.totals()["open_pipeline"], 0)
+        self.assertIn("Morning list",
+                      s.digest_markdown("2026-12-23"))
+        # A yes cannot land the held absurd amount; a corrected
+        # amount can, and the question clears.
+        self.assertFalse(s.answer(yes=True,
+                                  today="2026-12-23")["ok"])
+        self.assertFalse(s.answer(amount=1e308,
+                                  today="2026-12-23")["ok"])
+        r = s.answer(amount=4500, today="2026-12-23")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(s.totals()["open_pipeline"], 4500)
+        # Owner doors refuse plainly and change nothing; the
+        # ceiling itself still lands (generous IDR headroom).
+        self.assertFalse(s.correct("d001", 1e308)["ok"])
+        self.assertEqual(s.totals()["open_pipeline"], 4500)
+        self.assertTrue(s.correct("d001", MAX_MONEY)["ok"])
+        self.assertFalse(s.set_target(
+            amount=1e308, currency="USD",
+            today="2026-12-23")["ok"])
+        # Import refuses the row by name, never totals it.
+        s2 = EngineStore()
+        r = s2.import_csv(
+            "person,company,deal_title,stage,amount,currency,"
+            "next_action,due_date\n"
+            "Maya,Northwind,Site,proposal,"
+            "1000000000000000000000000000000,USD,Send quote,"
+            "2026-12-28\n", today="2026-12-23")
+        self.assertEqual(r["skipped_bad"], 1)
+        self.assertIn("extra zeros", r["bad_rows"][0]["reason"])
+        self.assertEqual(s2.totals()["open_pipeline"], 0)
+        # A legacy store already carrying Infinity renders a
+        # plain digest instead of crashing.
+        s.data["deals"][0]["amount"] = float("inf")
+        self.assertIn("amount not readable",
+                      s.digest_markdown("2026-12-23"))
+
+class TestDraftLifecycleAndBoard(unittest.TestCase):
+    def _seed(self):
+        s = Store()
+        s.apply_event({"source_msg_id": "m1", "person": "Maya Chen",
+                       "amount": 4500, "stage": "proposal",
+                       "next_action": "Send quote", "due_date": "2026-12-25"},
+                      today="2026-12-23", owner_channel=True)
+        s.apply_event({"source_msg_id": "m2", "person": "Ani Wijaya",
+                       "amount": 60000000, "currency": "IDR",
+                       "stage": "negotiation", "next_action": "Send contract",
+                       "due_date": "2026-12-26"},
+                      today="2026-12-23", owner_channel=True)
+        return s
+
+    def test_profile_signoff_saved_draft_approve_reject_undo(self):
+        s = self._seed()
+        self.assertTrue(s.set_profile("Gilang Adam")["ok"])
+        packet = s.draft_packet("d001", today="2026-12-23")
+        self.assertEqual(packet["sign_off"], "Thanks,\nGilang Adam")
+        self.assertIn("Gilang Adam", packet["relay"])
+        saved = s.save_draft("d001", "Hi Maya, quote attached. Thanks, Gilang Adam")
+        self.assertTrue(saved["ok"]); self.assertFalse(saved["sent"])
+        self.assertEqual(s.drafts()[0]["state"], "pending")
+        approved = s.decide_draft("dr001", "approved")
+        self.assertEqual(approved["draft"]["state"], "approved")
+        self.assertFalse(approved["sent"])
+        self.assertFalse(s.decide_draft("dr001", "rejected")["ok"])
+        s.save_draft("d001", "Second draft")
+        self.assertEqual(s.decide_draft("dr002", "rejected")["draft"]["state"], "rejected")
+        s.undo()
+        self.assertEqual(s.drafts()[1]["state"], "pending")
+
+    def test_stale_draft_cannot_be_approved_silently(self):
+        # Bark 2026-12-23: draft quoting $4,500 stayed approvable after
+        # the deal was corrected to $9,000, and after won+paid.
+        s = self._seed()
+        s.save_draft("d001", "Hi Maya, the quote is $4,500.")
+        self.assertFalse(s.drafts()[0]["stale"])
+        s.correct("d001", amount=9000, today="2026-12-23")
+        row = s.drafts()[0]
+        self.assertTrue(row["stale"])
+        self.assertIn("$4,500", row["changed_since_saved"][0])
+        self.assertIn("$9,000", row["changed_since_saved"][0])
+        self.assertIn("Changed since saved", s.drafts_markdown())
+        refused = s.decide_draft("dr001", "approved")
+        self.assertFalse(refused["ok"]); self.assertTrue(refused["stale"])
+        self.assertEqual(s.drafts()[0]["state"], "pending")
+        # Undoing the correction makes the same draft approvable again.
+        s.undo()
+        self.assertFalse(s.drafts()[0]["stale"])
+        self.assertTrue(s.decide_draft("dr001", "approved")["ok"])
+        # Won+paid after save: quote draft refuses, reject still works.
+        s.save_draft("d001", "Hi Maya, the quote is $4,500.")
+        s.apply_event({"source_msg_id": "m3", "person": "Maya Chen",
+                       "stage": "won", "payment_status": "paid",
+                       "amount": 4500},
+                      today="2026-12-23", owner_channel=True)
+        refused = s.decide_draft("dr002", "approved")
+        self.assertFalse(refused["ok"])
+        self.assertTrue(any("stage" in c
+                            for c in refused["changed_since_saved"]))
+        self.assertEqual(s.decide_draft("dr002", "rejected")
+                         ["draft"]["state"], "rejected")
+
+    def test_board_columns_never_sum_currencies(self):
+        s = self._seed()
+        board = {c["stage"]: c for c in s.board()["columns"]}
+        self.assertEqual(board["proposal"]["count"], 1)
+        self.assertEqual(board["proposal"]["by_currency"]["USD"]["open_total"], 4500)
+        self.assertEqual(board["proposal"]["by_currency"]["USD"]["likely_value"], 2250)
+        self.assertEqual(board["negotiation"]["by_currency"]["IDR"]["open_total"], 60000000)
+        md = s.board_markdown()
+        self.assertIn("Proposal (1)", md); self.assertIn("IDR 60,000,000", md)
+        self.assertIn("never added together", md)
+
 
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):

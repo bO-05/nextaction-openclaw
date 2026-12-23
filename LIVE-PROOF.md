@@ -327,3 +327,14 @@ run, stored title is Untitled deal for a named catering package
 so search catering finds nobody, person/company evidence quote
 does not contain the name or company, and WhatsApp intake plus
 in-channel draft-approve-send remain unproven.
+
+## Production re-dogfood, 2026-12-23 evening WIB
+
+Current skill synced byte-equal, Gateway and capped proxy restarted,
+wizard live_ready true all 12 checks, Telegram running/connected/
+polling, 8am cron enabled with last delivery delivered. One agent
+turn stored new mock customer Dewi Lestari $3,150 due 30 Dec,
+confirm 7 facts, digest and draft packet verified. 51.7s, 10 calls,
+170,271 prompt tokens, about $0.026 list price inside $0.08 cap.
+Boundary: agent turn via Gateway profile, not new owner inbound
+Telegram; that proof remains Sari 17:32 WIB. WhatsApp unproven.

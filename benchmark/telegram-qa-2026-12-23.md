@@ -107,3 +107,31 @@ unchanged count 3+ rising. Q5 Telegram PASS strengthened.
 Tests after lane: full root 441 ran OK, 1 skipped, wizard 24/24,
 engine 379. Stacked locally for the 18:00 WIB batch, not pushed
 by this lane.
+
+## Production re-dogfood, 2026-12-23 evening WIB
+
+Gilang order: as close to production as possible, minimum mock.
+Current skill/engine synced into live workspace (8 files byte-equal),
+proxy restarted hard cap 16 requests / $0.08, Gateway restarted.
+First wizard 151.8s live_ready false only because sync landed under
+running Gateway; after restart wizard 47.6s live_ready true, all
+12 checks green, owner steps empty. Telegram runtime: enabled,
+configured, running, connected, polling. Cron nextaction-morning-
+digest enabled 0 8 * * * Asia/Jakarta, last delivery delivered,
+next run 2026-12-24 08:00 WIB.
+
+One agent turn through OpenClaw profile, new mock customer Dewi
+Lestari (Arum Florist), $3,150, send final quote by 30 Dec 2026.
+Reply: Stored, negotiation, next action named. Confirm ok, 7 facts,
+1 deal, 0 questions. Digest: Needs you 5 deals, open $29,600
+across 5, Dewi row due 30 Dec. Draft packet for d005 carries exact
+evidence quote, approval gate, owner sends themselves.
+
+Latency 51.7s wall, 42.0s agent duration, 10 model calls, 170,271
+prompt tokens, 891 completion. Spend about $0.026 at list price
+($0.15/$0.60 per 1M), inside $0.08 cap; OpenClaw cache-aware cost
+field $0.0022. Boundary plain: this was an agent turn through the
+Gateway profile, not a new inbound Telegram message from the owner;
+inbound Telegram proof remains the 17:32 Sari message. WhatsApp
+still unproven. Open barks: 51.7s/170k-token turn, wizard 47.6s
+even when healthy, stage read negotiation where proposal also fits.

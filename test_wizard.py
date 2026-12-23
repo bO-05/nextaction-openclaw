@@ -51,6 +51,9 @@ if args[:2] == ["cron", "edit"]:
 if args[:2] == ["cron", "add"]:
     print(json.dumps({"ok": True})); raise SystemExit(0)
 if args[:2] == ["cron", "list"]:
+    if mode == "garbagecron":
+        print("totally not json {{{")
+        raise SystemExit(0)
     if mode == "disabled":
         job = dict(GOOD_JOB, enabled=False)
         print(json.dumps({"jobs": [job]}))
@@ -74,7 +77,7 @@ if args[:2] == ["cron", "list"]:
     raise SystemExit(1)
 if args[:2] == ["models", "status"]:
     print(json.dumps({"defaultModel":
-                      "fake/model" if mode in ("ready", "disabled", "deadstates", "mixedlive", "negated", "configuredonly", "stalecron", "channelconfigured") else None}))
+                      "fake/model" if mode in ("garbagecron", "ready", "disabled", "deadstates", "mixedlive", "negated", "configuredonly", "stalecron", "channelconfigured") else None}))
     raise SystemExit(0)
 if args[:2] == ["channels", "status"]:
     print("- Telegram default: enabled, configured, stopped"
@@ -85,7 +88,7 @@ if args[:2] == ["channels", "status"]:
 if args[:2] == ["channels", "list"]:
     print("- Telegram default: installed, configured, enabled"
           if mode in ("ready", "configuredonly", "stalecron",
-                      "channelconfigured") else
+                      "channelconfigured", "garbagecron") else
           "- telegram (disabled)\n- whatsapp (not paired)"
           if mode == "disabled" else
           "- whatsapp (awaiting pairing)\n- telegram (stopped)"
@@ -205,6 +208,26 @@ class WizardTests(unittest.TestCase):
         self.assertFalse(names["Chat channel connected"]["ok"])
         self.assertIn("Gateway is not answering",
                       names["Chat channel connected"]["detail"])
+
+    def test_garbage_cron_answer_not_gateway_reachable(self):
+        # Bark 2026-12-23: a CLI exiting 0 with non-JSON garbage
+        # read "[ok] Gateway reachable: cron list answered"
+        # while no Gateway had answered. Only parsed cron JSON
+        # with a jobs list proves reachability; garbage is TODO
+        # with an owner step, and the channel cannot count live
+        # on top of it.
+        rc, data, err = run_wizard(
+            "garbagecron", ["--strict", "--timezone", "Asia/Jakarta"])
+        self.assertEqual(rc, 2, err)
+        self.assertFalse(data["live_ready"])
+        names = {c["name"]: c for c in data["checks"]}
+        self.assertFalse(names["Gateway reachable"]["ok"])
+        self.assertIn("not proven reachable",
+                      names["Gateway reachable"]["detail"])
+        self.assertFalse(names["Chat channel connected"]["ok"])
+        self.assertFalse(names["8am morning list scheduled"]["ok"])
+        self.assertIn("gateway install",
+                      " ".join(data["owner_steps"]))
 
     def test_configured_only_channel_status_stopped_not_live(self):
         rc, data, err = run_wizard(

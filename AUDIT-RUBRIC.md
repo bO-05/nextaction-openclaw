@@ -1,4 +1,6 @@
-# NextAction audit rubric, 2026-12-21
+# NextAction audit rubric, re-scored 2026-12-23 21:58 WIB
+
+Scored at stacked local build engine 402 tests (md5 3a655e97), full root suite 468 ran OK 1 skipped, public head lagging until the 22:00 WIB batch push. Grades: Q2/Q3/Q10/Q13 PARTIAL, every other Q PASS. Telegram intake and morning-list delivery are proven live with mock customer data; WhatsApp intake and in-channel draft-approve-send are not proven and stay owner-gated. Judge score estimate (self-scored, not judge-given): 80/100. Weights and evidence: real problem and daily usefulness 17/20 (named solo-seller loss, morning list answers first/overdue/stale/questions in one screen); live integration proof 15/20 (real Telegram bot intake stored and confirmed, digest delivered and owner-confirmed, WhatsApp and in-channel draft-send unproven); five-second show 11/15 (README and demo first screen name Maya Chen, $4,500, three days late before any feature claim, demo runs in about 0.4s with no account, no live video proof yet); accuracy and trust evidence 18/20 (published fixtures, scorer, failures, evidence gate, adversarial unseen repeats; fixtures are self-authored mock messages); depth versus field 11/15 (wins entry tax, locality, no seat fee, refusal to silently merge; loses email, LinkedIn, prospecting, second seat, WhatsApp today); setup, accessibility, honest limits 8/10 (one-command sample, wizard names exact owner steps, channel limits stated up front; live setup still needs owner credentials). Winning target 90+/100. Named flips: WhatsApp intake or in-channel draft-approve-send proven live (+4), live show or video proof a judge can watch (+3), one real seller week beyond mock data (+3). Until those land the honest estimate stays 80, however many tests pass.
 
 Vision: a solo seller forwards the chat message that already exists and
 never loses a promise again. Morning list, sourced facts, approval-gated
@@ -30,9 +32,11 @@ in a bounded path, stated plainly. Fail means not true today.
 3. Show, do not tell? Bar: first screen shows forward to morning list
    before any feature claim. Evidence: hero chat panel, digest Start
    here plus overdue money, screenshot judged at mobile width. Grade:
-   PARTIAL. Simulated hero labelled; live system proof exists
-   upstream of the channel (LIVE-PROOF.md), no live channel or
-   video proof yet, rivals Clawback and Latch show live systems.
+   PARTIAL, re-scored 2026-12-23. README and demo first screen name
+   Maya Chen, $4,500, three days late before any feature claim;
+   Telegram intake and morning list are proven live with mock
+   customer data (LIVE-PROOF.md). Still no live video proof and no
+   WhatsApp proof, rivals Clawback and Latch show live systems.
 4. Delivers what it promised? Bar: every promise in README maps to a
    command and a test. Evidence: 161 tests, digest sections, undo,
    import, backup/restore, snooze/done/reschedule/correct. Grade: PASS
@@ -94,10 +98,12 @@ in a bounded path, stated plainly. Fail means not true today.
 
 ## Ranked gaps into loop queue
 
-1. Live integration proof, PARTIAL, channel only. Needs Gilang
-   `openclaw channels add`, wizard rerun, first digest arrival
-   confirm. Never fake.
-2. Show-dont-tell live proof, PARTIAL, blocked by gap 1 plus video gate.
+1. WhatsApp intake and in-channel draft-approve-send, unproven,
+   owner-gated. Telegram intake and morning-list delivery are
+   proven live with mock customer data. Never fake the rest.
+2. Show-dont-tell live proof, PARTIAL, blocked by gap 1 plus the
+   owner video gate. README/demo first screen already names the
+   person, amount, and lateness.
 3. Manual merge/rename duplicate by hand, FIXED 2026-12-21 22:10 run.
 4. Answer-question shortcut in plain words, FIXED 2026-12-21 22:23 run.
 5. Real-user evidence beyond self-authored fixtures, PARTIAL real
@@ -1214,3 +1220,20 @@ unproven live.
 2026-12-23 20:02 WIB: Q3/Q10 PARTIAL strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Relative promise dates resolve against message day; wrong sole date rejects naming expected (by Friday/tomorrow/in 3 days/end of month). Engine 393, targeted tests OK, full suite pending parent wording lane landing. WhatsApp unproven.
 
 2026-12-23 20:16 WIB: Q3/Q10 money accuracy strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13 (scored at stacked local, engine 394, full root 457 OK 1 skipped). Held-revision answer door now enforces the same recorded-cash invariant as correct(): below-paid/currency-switch refuse, equal settles, balance chase updates. WhatsApp intake + in-channel draft still unproven live, owner-gated.
+
+2026-12-23 20:28 WIB: Q10/Q2 import trust strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13 (scored at stacked local, engine 395, full root 458 OK 1 skipped). Import-to-restore round-trip exact; import rows/sync that would invent collected money or relabel recorded cash now refuse naming it. WhatsApp intake + in-channel draft still unproven live, owner-gated.
+
+2026-12-23 20:39 WIB: Q10/Q2 trust strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13 (scored at stacked local md5 dec7f59c, engine 396, full root 459 OK 1 skipped). Adversarial amount lane: 1e308 through apply/correct/answer/target summed to Infinity and crashed the digest; one 1e15 ceiling at every door now queues/refuses it naming extra zeros, legacy Infinity digest renders plainly. WhatsApp intake + in-channel draft still unproven live, owner-gated.
+
+2026-12-23 20:48 WIB: Q10/Q2 reliability evidence strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13 (scored at stacked local md5 b3ba150f, engine 398 OK 1 skipped). Concurrent applies lose nothing, concurrent duplicate forwards store once, corrupt stores fail plainly with restore path, legacy store shapes upgrade clean. WhatsApp intake + in-channel draft still unproven live, owner-gated.
+
+2026-12-23 20:58 WIB re-score note: Q2 fresh-copy journey evidence strengthened (demo printed start line runnable verbatim from repo folder and elsewhere, demo suite 16 OK); grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising, scored on stacked build demo md5 b8914bf0.
+
+2026-12-23 21:08 WIB: Q10/Q3 draft trust strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13 (unchanged count 3+ rising). Saved draft snapshots material facts; changed amount/stage/payment/due/person/title flags in drafts list and blocks approval naming old/new values. Engine 399, full root 464 OK 1 skipped. Stacked locally batch 22:00, not pushed.
+
+2026-12-23 21:18 WIB: Q2/Q10 boundary honesty strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Wizard Gateway check requires parsed cron JSON jobs list; garbage exit-0 CLI is TODO not proven reachable. Wizard 26 OK. Stacked locally batch 22:00, not pushed. WhatsApp unproven.
+2026-12-23 21:28 WIB: Q10/Q7 draft-record trust strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. After-sent command shell-quotes the waiting next-action (D'Angelo and crafted names stay one argument); future chase reads "chase by" not negative days past. Engine 400, full root 466 OK 1 skipped. Stacked locally batch 22:00, not pushed. WhatsApp unproven.
+2026-12-23 21:38 WIB: Q2/Q10 scale/cost strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising. Default queue caps undated rows at 8 even with zero dated (300-deal import: 32,006 to 1,057 chars, relay 38,637 to 1,270; explicit --limit 0 still full). Engine 401, full root 467 OK 1 skipped, scored at stacked local md5 e07c15b5. WhatsApp unproven.
+2026-12-23 21:48 WIB: Q10/Q12 restore honesty strengthened, grades unchanged PARTIAL Q2/Q3/Q10/Q13 (unchanged count 3+ rising), scored stacked local engine 402 md5 3a655e97. CSV export names saved drafts/sign-off loss; backup/restore preserves them. WhatsApp unproven.
+
+2026-12-23 21:58 WIB re-score: judge score estimate now numeric 80/100 self-scored with stated weights (problem 17/20, live proof 15/20, five-second show 11/15, accuracy/trust 18/20, depth 11/15, setup/accessibility/limits 8/10), winning target 90+, flips WhatsApp or in-channel draft proof +4, live show/video +3, real seller week +3. Rubric top frame and ranked gaps refreshed: Telegram PASS no longer described as unconnected. Grades unchanged PARTIAL Q2/Q3/Q10/Q13, unchanged count 3+ rising, scored stacked local engine 402 md5 3a655e97, full root 468 OK 1 skipped re-run this unit.

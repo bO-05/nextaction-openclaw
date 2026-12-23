@@ -455,7 +455,15 @@ class Wizard:
         self._cron_out = out
         self._cron_rc = rc
         low = out.lower()
-        if rc == 0:
+        # Bark 2026-12-23: exit 0 alone passed, so a CLI printing
+        # garbage (broken wrapper, wrong binary, warning-only
+        # output) read "Gateway reachable" while nothing had
+        # answered. The probe asked for --json; only a parsed
+        # object carrying a jobs list proves cron answered
+        # through the Gateway.
+        cron_data = parse_json(out) if rc == 0 else None
+        if rc == 0 and isinstance(cron_data, dict) \
+                and isinstance(cron_data.get("jobs"), list):
             return self.check(
                 "Gateway reachable", True,
                 f"cron list answered through the Gateway; keep it "
@@ -482,6 +490,14 @@ class Wizard:
             f"it runs as a persistent service, not a foreground "
             f"shell process. Restart with {self.oc_cmd()} gateway "
             f"restart. Then rerun {self.rerun_cmd()}")
+        if rc == 0:
+            return self.check(
+                "Gateway reachable", False,
+                "cron list exited cleanly but its answer was not "
+                "readable cron JSON, so the Gateway is not proven "
+                "reachable: "
+                + (out.strip().splitlines()[0][:160]
+                   if out.strip() else "empty answer"))
         return self.check("Gateway reachable", False,
                           "cron list did not answer: "
                           + out.strip().splitlines()[0][:160]
@@ -973,10 +989,15 @@ class Wizard:
                 print(f"[{mark}] {c['name']}: {c['detail']}")
             print()
             if live_ready:
-                print("Ready. Forward a customer message to your "
-                      "OpenClaw chat and ask for the queue. The "
-                      "first morning digest still needs your eyes "
-                      "to confirm it arrived.")
+                print("Ready. Try it now: forward this mock message "
+                      "to your bot: 'Hi, this is Maya Chen from "
+                      "Northwind Bakery. We agreed $4,500 for the "
+                      "revised quote. Please send it by Friday.' "
+                      "Expect a reply naming Maya, $4,500, and the "
+                      "due date, or one short question. Then send "
+                      "'queue' and check she is listed. The first "
+                      "8am morning list still needs your eyes to "
+                      "confirm it arrived.")
             elif engine_ready:
                 print("Engine ready, live chat not ready yet. The "
                       "store and self-test work; chat intake is "

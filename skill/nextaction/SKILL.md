@@ -158,7 +158,11 @@ Never hand-crafted JSON, one call each, relay the result line:
   (due date unchanged, a new message wakes it).
 - draft a follow-up for a picked item = `draft --deal-id <id>` packet
   first (REFERENCE.md drafting steps), draft from its facts only,
-  owner approves and sends, then record with its `done` command.
+  save it with `draft --deal-id <id> --save '<text>'`, owner approves
+  with `draft-approve --draft-id <id>` or rejects with
+  `draft-reject --draft-id <id>` (neither sends; owner sends), then
+  record with its `done` command. Owner name for sign-off:
+  `profile --name '<name>'` once. Board view = `board --format md`.
 - done/sent/finished, no new promise = `done --deal-id <id>`, invent no
   date; `--next-action/--due-date` only if stated.
 - promise pushed = `reschedule`; amount typo =
