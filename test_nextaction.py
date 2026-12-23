@@ -6136,6 +6136,36 @@ class TestDraftPacket20261222(unittest.TestCase):
                             for g in p["guards"]))
 
 
+    def test_draft_packet_marks_superseded_facts(self):
+        # Revised quote: packet history still shows the old $5,000
+        # fact, so it must be marked superseded with a guard, or
+        # the drafting agent can name the old number as current.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", amount=5000,
+                         stage="proposal",
+                         next_action="Send quote",
+                         due_date="2026-12-20",
+                         evidence="budget is $5000",
+                         source_text="budget is $5000"),
+                      today="2026-12-23")
+        s.apply_event(ev(source_msg_id="m2", amount=6000,
+                         stage="negotiation",
+                         next_action="Send revised quote",
+                         due_date="2026-12-21",
+                         evidence="budget is now $6000",
+                         source_text="budget is now $6000"),
+                      today="2026-12-23")
+        p = s.draft_packet("d001", today="2026-12-23")
+        self.assertTrue(p["ok"])
+        self.assertIn("amount $5,000 (superseded)", p["relay"])
+        self.assertIn("amount $6,000", p["relay"])
+        self.assertNotIn("amount $6,000 (superseded)", p["relay"])
+        self.assertTrue(any("never name a superseded" in g
+                            for g in p["guards"]))
+        old = [f for e in p["last_facts"] for f in e["facts"]
+               if f["field"] == "amount" and f["value"] == 5000]
+        self.assertTrue(old and old[0]["superseded"])
+
     def test_lost_deal_revival_holds_whole_update(self):
         # Customer returns after a loss with a new amount, next
         # action, and due date: the reopen question must hold and

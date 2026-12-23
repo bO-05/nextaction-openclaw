@@ -4697,9 +4697,14 @@ class Store:
         person = self.person(deal["person_id"])
         row = self._deal_row(deal, today_d)
         groups = {}
-        for fact in deal.get("facts", []):
+        all_facts = deal.get("facts", [])
+        latest = {}
+        for i, fact in enumerate(all_facts):
+            latest[fact["field"]] = i
+        for i, fact in enumerate(all_facts):
             key = (fact.get("on"), fact["source_msg_id"])
-            groups.setdefault(key, []).append(fact)
+            groups.setdefault(key, []).append(
+                dict(fact, superseded=latest[fact["field"]] != i))
         entries = []
         for (on, src), facts in groups.items():
             entries.append({
@@ -4707,7 +4712,8 @@ class Store:
                 "evidence": next((f["evidence"] for f in facts
                                   if f.get("evidence")), None),
                 "facts": [{"field": f["field"],
-                           "value": f.get("value")}
+                           "value": f.get("value"),
+                           "superseded": bool(f.get("superseded"))}
                           for f in facts
                           if f["field"] not in ("person", "company",
                                                 "deal_title")]})
@@ -4723,6 +4729,13 @@ class Store:
             "amount, date, discount, deadline, or promise that is "
             "not listed here.",
         ]
+        if any(f["superseded"] for e in entries[-3:]
+               for f in e["facts"]):
+            guards.append(
+                "Facts marked superseded below are history, not "
+                "current: the draft must use the current values "
+                "at the top of this packet and must never name a "
+                "superseded amount, date, or stage as current.")
         if deal["amount"] is None:
             guards.append("No amount is on record for this deal, "
                           "so the draft must not name a number.")
@@ -4837,7 +4850,9 @@ class Store:
                     v = _fmt_date(v)
                 elif f["field"] == "stage" and isinstance(v, str):
                     v = v.title()
-                return f"{f['field'].replace('_', ' ')} {v}"
+                return (f"{f['field'].replace('_', ' ')} {v}"
+                        + (" (superseded)" if f.get("superseded")
+                           else ""))
             bits = ", ".join(
                 _shown(f) for f in e["facts"]
                 if f["value"] is not None)

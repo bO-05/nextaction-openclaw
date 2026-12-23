@@ -838,3 +838,9 @@ demo/setup timed; mockup typed own-message path in Chromium
 desktop+mobile: paid/signed/lost words now land with part-pay
 and negation guards instead of saying Entered and changing
 nothing. Tests 383/383 root, engine 338, spend $0.
+2026-12-23 09:08 WIB: Q10/Q7 PARTIAL/PASS strengthened, grades
+unchanged PARTIAL Q2/Q3/Q10/Q13, WhatsApp unproven. Draft packet
+now marks superseded history facts and guards against naming a
+superseded amount, date, or stage as current (was revised-quote
+$5,000 listed unmarked beside current $6,000). Tests 384/384
+root, engine 339, spend $0.

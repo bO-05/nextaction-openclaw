@@ -2858,3 +2858,21 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   Tests 383/383 root, engine 338 unchanged. Spend $0/$0.05.
   Q3/Q2 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
   WhatsApp and in-channel draft-approve-send still unproven live.
+
+## 2026-12-23 09:08 WIB draft packet superseded facts (big lane Q10/Q2)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+, decisive
+  draft-approve-record-sent boundary journey on a fresh store.
+- Bark: revised quote $5,000 to $6,000, draft packet history listed
+  "amount $5,000" unmarked beside current $6,000 under the rule
+  "reference only the facts in this packet", so the drafting agent
+  could name the old number as current. After-sent done recording
+  and second-draft waiting guard verified correct.
+- Fix at the root: packet facts carry a superseded flag (latest
+  fact per field wins), relay marks "(superseded)", guard names
+  current values at the top and forbids naming a superseded
+  amount, date, or stage as current.
+- Re-dogfooded exact CLI path: $5,000 marked superseded, $6,000
+  current, guard present. Tests 384/384 root, engine 339, six
+  copies identical, README count updated. Spend $0/$0.05.
+  Q10/Q7 strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
