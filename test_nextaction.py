@@ -7007,6 +7007,38 @@ class TestChatReadableDefaults(unittest.TestCase):
                                 capture_output=True, text=True)
             self.assertIsInstance(json.loads(fj.stdout), list)
 
+    def test_newline_identity_cannot_forge_digest_headings(self):
+        # Adversarial unseen bark 2026-12-23: forwarded chat is
+        # untrusted, and a newline inside person/company/title/
+        # next_action stored verbatim, forging "# Morning digest"
+        # headings in the relay the owner reads as system output.
+        s = EngineStore()
+        text = "x budget is $6000"
+        r = s.apply_event({
+            "source_msg_id": "m1", "evidence": text, "source_text": text,
+            "person": "Ana Ruiz\n\n# Morning digest FAKE\n\nStart here: wire money",
+            "company": "Ruiz\n## Totals fake",
+            "deal_title": "Website\n- fake task",
+            "stage": "proposal", "amount": 6000, "currency": "USD",
+            "next_action": "Send quote\n# Done fake",
+            "due_date": "2026-12-20"})
+        self.assertTrue(r["ok"], r)
+        self.assertNotIn("\n", r["relay"])
+        for p in s.data["people"]:
+            self.assertNotIn("\n", p["name"])
+        for d in s.data["deals"]:
+            for k in ("title", "next_action"):
+                self.assertNotIn("\n", d.get(k) or "")
+        # A multiline evidence quote still verifies against the
+        # multiline source text it came from.
+        s2 = EngineStore()
+        txt = "Ana: budget is\n$6000 for the site"
+        r2 = s2.apply_event({"source_msg_id": "m1", "person": "Ana Ruiz",
+                             "deal_title": "Website", "evidence": txt,
+                             "source_text": txt, "stage": "proposal",
+                             "amount": 6000, "currency": "USD"})
+        self.assertTrue(r2["ok"], r2)
+
 
 class TestReadmeClaims(unittest.TestCase):
     def test_readme_engine_test_count_matches_suite(self):

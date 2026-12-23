@@ -306,7 +306,12 @@ _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f"
 def _clean_str(v):
     if not isinstance(v, str):
         return None
-    v = _CONTROL_RE.sub("", v).strip()
+    v = _CONTROL_RE.sub("", v)
+    # Forwarded chat is untrusted: a newline inside a name, title, or
+    # next action forges digest headings in the relay and every
+    # owner surface ("Ana Ruiz\n\n# Morning digest FAKE"). Every
+    # stored field is one line; collapse all whitespace runs.
+    v = " ".join(v.split())
     return v or None
 
 

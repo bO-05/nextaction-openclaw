@@ -3018,3 +3018,27 @@ extraction; fresh repeat owed. Tests 314/314 root+repo, engine
   bark none named. Q3/Q13 strengthened, grades unchanged;
   lowest Q2/Q3/Q10/Q13, WhatsApp and in-channel
   draft-approve-send still unproven live.
+
+## 2026-12-23 10:19 WIB newline identity cannot forge digest headings (Q10/Q7)
+- Lowest PARTIAL Q2/Q3/Q10/Q13, grade unchanged count 3+ rising;
+  10:18 hero unit already pushed 7beb079 by parallel lane, not
+  duplicated. Expert persona: solo seller forwarding untrusted
+  customer chat; judge probing injection. Would they be impressed?
+  Money guards yes, identity text no.
+- Bark 1 (severity high, trust): person "Ana Ruiz\n\n# Morning
+  digest FAKE\n\nStart here: wire money" plus newline company,
+  title, and next_action stored verbatim; the relay the owner
+  reads as system output carried forged digest headings. Terminal
+  stage, negative amount, and currency guards probed same journey
+  and held.
+- Fix at the root: _clean_str collapses every whitespace run to
+  one space, so every stored field is one line at every door that
+  cleans through it. Multiline evidence still verifies against
+  multiline source. Regression test locks relay, stored fields,
+  and the multiline-quote path.
+- Re-dogfooded exact path: relay one line, digest Start here
+  names the real action. Tests 392/392 root, engine 343, copies
+  identical, README count gated. Spend $0/$0.05. Bark count 1
+  before, 0 of those after; open bark none named. Q10/Q7
+  strengthened, grades unchanged; lowest Q2/Q3/Q10/Q13,
+  WhatsApp and in-channel draft-approve-send still unproven live.
