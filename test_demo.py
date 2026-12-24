@@ -54,7 +54,7 @@ class DemoTest(unittest.TestCase):
                        "Sample morning list, invented people", "python3 demo.py",
                        "nothing sends", "Telegram intake",
                        "WhatsApp intake is not proven yet",
-                       "402 of 402"):
+                       "465 of 465"):
             self.assertIn(needle, first_screen)
         code, out = run(["--store", self.store,
                          "--today", "2026-12-23"])
@@ -228,6 +228,45 @@ class DemoTest(unittest.TestCase):
         self.assertNotIn("empty until your first forwarded",
                          proc.stdout)
 
+    def test_setup_gates_openclaw_steps_until_openclaw_ready(self):
+        # First-run bark 2026-12-23: fresh-copy setup with no
+        # OpenClaw told the noob at steps 4-6 to run openclaw
+        # channels/cron commands that cannot run yet, and only
+        # the bottom line said install OpenClaw first. Steps 4-6
+        # must read as later steps, gated per live state, and the
+        # --skip-openclaw verdict must not say install OpenClaw.
+        here = os.path.dirname(os.path.abspath(__file__))
+        work = tempfile.mkdtemp()
+        shutil.copy(os.path.join(here, "setup.sh"),
+                    os.path.join(work, "setup.sh"))
+        engine_dir = os.path.join(work, "skill", "nextaction",
+                                  "scripts")
+        os.makedirs(engine_dir)
+        shutil.copy(os.path.join(here, "skill", "nextaction",
+                                 "scripts", "nextaction.py"),
+                    os.path.join(engine_dir, "nextaction.py"))
+        proc = subprocess.run(
+            ["bash", "setup.sh", "--skip-openclaw"], cwd=work,
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        gate = proc.stdout.index("steps 4-6 are for")
+        step4 = proc.stdout.index("4. Connect Telegram")
+        self.assertLess(gate, step4)
+        self.assertIn("When OpenClaw is ready, rerun:", proc.stdout)
+        self.assertNotIn("Install OpenClaw, configure", proc.stdout)
+        # No OpenClaw on PATH: same gate, install-first wording.
+        env = dict(os.environ)
+        env["PATH"] = "/usr/bin:/bin"
+        proc = subprocess.run(
+            ["bash", "setup.sh"], cwd=work, env=env,
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        if "OpenClaw CLI not found" in proc.stdout:
+            gate = proc.stdout.index("Do not run them now")
+            step4 = proc.stdout.index("4. Connect Telegram")
+            self.assertLess(gate, step4)
+            self.assertIn("Install OpenClaw, configure", proc.stdout)
+
     def test_setup_store_path_errors_are_plain_no_traceback(self):
         # First-run bark 2026-12-23: `setup.sh --store` with no value
         # died on an unbound variable, and a store path that was a
@@ -363,6 +402,39 @@ class DemoTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stdout)
         self.assertIn("--timezone needs an IANA zone", proc.stdout)
 
+
+
+    def test_demo_ends_with_share_and_feedback_ask(self):
+        code, out = run(["--store", self.store, "--today", "2026-12-23"])
+        self.assertEqual(code, 0)
+        self.assertIn("Know one solo seller", out)
+        self.assertIn("github.com/bO-05/nextaction-openclaw", out)
+        self.assertIn("Did the morning list make sense in five seconds?", out)
+        self.assertIn("What would your first real forward be?", out)
+
+
+    def test_demo_today_is_owner_zone_not_host(self):
+        # Bark 2026-12-24 00:30 WIB: host UTC still 23 Dec,
+        # NEXTACTION_TZ=Asia/Jakarta set, demo printed 23 Dec and
+        # silently ignored a bad zone. Demo today must be the
+        # engine owner_today(); bad zone refuses plainly.
+        import datetime as _dt
+        from unittest import mock
+        with mock.patch.object(demo, "owner_today",
+                               return_value=_dt.date(2026, 12, 24)):
+            code, out = run(["--store", self.store])
+        self.assertEqual(code, 0)
+        self.assertIn("Morning list, 24 Dec 2026", out)
+        with open(self.store) as f:
+            self.assertEqual(json.load(f)["nextaction_demo_built_on"],
+                             "2026-12-24")
+        bad = os.path.join(self.dir, "bad-zone-demo.json")
+        with mock.patch.dict(os.environ,
+                             {"NEXTACTION_TZ": "Not/AZone"}):
+            code, out = run(["--store", bad])
+        self.assertEqual(code, 2)
+        self.assertIn("not a known IANA timezone", out)
+        self.assertFalse(os.path.exists(bad))
 
 
 if __name__ == "__main__":

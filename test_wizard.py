@@ -357,6 +357,61 @@ class WizardTests(unittest.TestCase):
             self.assertFalse(
                 (elsewhere / "nextaction-store.json").exists())
 
+    def test_setup_first_digest_uses_owner_timezone(self):
+        # First-run bark 2026-12-24: setup --timezone Asia/Jakarta
+        # on a UTC host printed yesterday's morning list; the zone
+        # was detected after the digest and never passed to it.
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            shutil.copy(ROOT / "setup.sh", td / "setup.sh")
+            (td / "skill").symlink_to(ROOT / "skill",
+                                      target_is_directory=True)
+            env = dict(os.environ, PATH="/usr/bin:/bin")
+            env.pop("NEXTACTION_TZ", None); env.pop("TZ", None)
+            p = subprocess.run(
+                ["bash", "setup.sh", "--skip-openclaw",
+                 "--timezone", "Pacific/Kiritimati"],
+                capture_output=True, text=True, env=env, cwd=td,
+                timeout=120)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            want = datetime.now(
+                ZoneInfo("Pacific/Kiritimati")).strftime("%d %b %Y")
+            self.assertIn(f"# Morning list, {want}", p.stdout)
+
+    def test_setup_rerun_on_store_with_deals_never_says_empty(self):
+        # First-run bark 2026-12-24: fresh-copy activation journey,
+        # setup rerun on a store holding 6 people and 6 deals closed
+        # with "Your store starts empty" twice, so a returning seller
+        # reads it as a wipe. The closing lines must name the kept
+        # counts; a truly empty store still says starts empty.
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            shutil.copy(ROOT / "setup.sh", td / "setup.sh")
+            (td / "skill").symlink_to(ROOT / "skill",
+                                      target_is_directory=True)
+            store = td / "store.json"
+            store.write_text(json.dumps({
+                "people": [{"id": "p001", "name": "Maya Chen"}],
+                "deals": [{"id": "d001", "person_id": "p001",
+                           "title": "Quote", "stage": "proposal",
+                           "amount": 4500, "currency": "USD",
+                           "next_action": "Send quote",
+                           "due": "2026-12-21"}],
+                "questions": [], "seq": 1, "seq_p": 1, "seq_d": 1,
+                "applied_events": [], "undo_stack": []}))
+            env = dict(os.environ, PATH="/usr/bin:/bin")
+            p = subprocess.run(
+                ["bash", "setup.sh", "--skip-openclaw",
+                 "--store", str(store)],
+                capture_output=True, text=True, env=env, cwd=td,
+                timeout=120)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertNotIn("starts empty", p.stdout)
+            self.assertIn("1 people and 1 deals already in this "
+                          "store, kept untouched", p.stdout)
+
     def test_typo_timezone_rejected_before_any_setup(self):
         # First-run bark 2026-12-22: --timezone Not/AZone passed
         # the whole wizard and was baked into rerun/cron commands.
@@ -482,6 +537,18 @@ class RoutingLineTests(unittest.TestCase):
             self.assertTrue(ok)
             self.assertIn("NextAction routing",
                           (Path(td) / "AGENTS.md").read_text())
+
+    def test_routing_block_natural_owner_words(self):
+        sys.path.insert(0, str(ROOT))
+        import wizard
+        block = wizard.routing_block("Asia/Jakarta")
+        for word in ("draft a follow-up", "save, list, approve",
+                     "reject a draft", "sign-off", "board",
+                     "queue", "search", "timeline", "review",
+                     "import", "backup", "undo",
+                     "never a\nfile in a drafts folder",
+                     "reply with the engine output or"):
+            self.assertIn(word, block)
 
     def test_owner_timezone_persists_into_routing_and_cron(self):
         # Bark 2026-12-23: wizard knew --timezone for cron --tz

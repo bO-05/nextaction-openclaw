@@ -7,6 +7,22 @@ class TestMockupProfessionalFloor(unittest.TestCase):
     def setUpClass(cls):
         cls.html = (pathlib.Path(__file__).parent / "mockup" / "index.html").read_text()
 
+    def test_preview_is_not_a_dead_end(self):
+        # Phone-only sellers reach this page from the ZIP; a convinced
+        # seller must have a next step, the channel boundary, and a
+        # feedback route without going back to find the repo.
+        for needle in [
+            'id="sec-next"',
+            "Get the real NextAction",
+            'href="https://github.com/bO-05/nextaction-openclaw"',
+            'href="https://github.com/bO-05/nextaction-openclaw/issues"',
+            "Telegram intake and the morning list are proven",
+            "WhatsApp intake is not proven yet",
+            "python3 demo.py",
+            ".next-step-links a{display:inline-flex;align-items:center;min-height:48px",
+        ]:
+            self.assertIn(needle, self.html)
+
     def test_landmarks_and_focus_management(self):
         for needle in [
             'class="skip" href="#main"',
@@ -277,6 +293,27 @@ class TestPreviewTrustBarks(unittest.TestCase):
     def setUpClass(cls):
         cls.html = (pathlib.Path(__file__).parent / "mockup" / "index.html").read_text()
 
+
+    def test_typed_amount_ambiguity_held_not_booked(self):
+        # CDP dogfood 2026-12-24 05:28 WIB: typing own message
+        # "10% commission on a $50,000 sale" booked Discovery
+        # $50,000 in the preview a judge tries first, although the
+        # hero promises unclear asks instead of guessing. Same
+        # parser path for installment-of and either/or figures.
+        # Guard holds the figure out of totals with a plain reason;
+        # stated commission/total still books (CDP controls).
+        for needle in [
+            "heldAmount", "heldReason",
+            "that figure is the sale a percent commission is taken from",
+            "that figure is one installment, not the whole deal",
+            "two figures are offered as options and neither is picked yet",
+            "Amount held out of the totals",
+            "was not booked, because",
+            "Tell me the deal amount and I will store it",
+            "if (heldAmount !== null){ amount = null; intent = null; }",
+        ]:
+            self.assertIn(needle, self.html)
+
     def test_preview_banner_sender_and_calm_cards(self):
         for needle in [
             'class="preview-banner"', "position:sticky;top:0",
@@ -293,3 +330,16 @@ class TestPreviewTrustBarks(unittest.TestCase):
             self.assertIn(needle, self.html)
         self.assertNotIn("Snooze 7d", self.html)
         self.assertNotIn("Push due 7d", self.html)
+
+
+class TestSummaryTapTargets(unittest.TestCase):
+    def test_every_summary_meets_48px_tap_floor(self):
+        # CDP dogfood 2026-12-24: summary disclosures rendered
+        # 32-33px tall on a 390px phone while every button met
+        # 48px; the intake/draft openers were the fat-finger
+        # controls. Global summary rule, not per-class patches.
+        html = (pathlib.Path(__file__).parent / "mockup" / "index.html").read_text()
+        self.assertIn(
+            "summary{display:flex;align-items:center;min-height:48px;cursor:pointer}",
+            html)
+        self.assertIn("summary:focus-visible", html)

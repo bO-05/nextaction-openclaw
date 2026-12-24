@@ -21,7 +21,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from nextaction import Store  # noqa: E402
+from nextaction import Store, owner_today  # noqa: E402
 
 DEFAULT_STORE = "nextaction-demo-store.json"
 MARKER = "nextaction_demo"
@@ -170,11 +170,18 @@ def main(argv=None):
         return 2
 
     try:
+        # Owner zone, not host zone: a Jakarta owner on a UTC host
+        # who set NEXTACTION_TZ as the docs say must not get
+        # yesterday's sample after midnight. Bad zone is the
+        # engine's plain error, never a silent host fallback.
         today = (datetime.date.fromisoformat(args.today)
-                 if args.today else datetime.date.today())
-    except ValueError:
-        print("That date does not read. Use YYYY-MM-DD, "
-              "for example 2026-12-21. Nothing was changed.")
+                 if args.today else owner_today())
+    except ValueError as exc:
+        if args.today:
+            print("That date does not read. Use YYYY-MM-DD, "
+                  "for example 2026-12-21. Nothing was changed.")
+        else:
+            print(exc)
         return 2
 
     exists = os.path.exists(args.store)
@@ -263,6 +270,18 @@ def main(argv=None):
     print(f"Remove it:   {q_demo} --remove{store_arg}")
     print(f"Start for real: bash {shlex.quote(setup_cmd)}  "
           f"then python3 {shlex.quote(wizard_cmd)}")
+    print()
+    print("Know one solo seller who loses follow-ups in chat? Send them this:")
+    print("  NextAction remembers who, how much, what you promised, and when.")
+    print("  Sample in one minute, invented people, no account:")
+    print("  https://github.com/bO-05/nextaction-openclaw then python3 demo.py")
+    print("  No terminal? On that page tap Code, Download ZIP, unzip,")
+    print("  and open mockup/index.html in your browser.")
+    print("Tried it? Tell us where it broke, one line is enough:")
+    print("  1. Did the morning list make sense in five seconds?")
+    print("  2. Where did setup stop you?")
+    print("  3. What would your first real forward be?")
+    print("  https://github.com/bO-05/nextaction-openclaw/issues")
     return 0
 
 

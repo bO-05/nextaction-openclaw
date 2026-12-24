@@ -34,6 +34,8 @@
   [tabindex="-1"]:focus{outline:none}
   [tabindex="-1"]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
   button{font:inherit;cursor:pointer;min-height:48px}
+  summary{display:flex;align-items:center;min-height:48px;cursor:pointer}
+  summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   button:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{
     outline:3px solid var(--focus);outline-offset:2px}
   h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0}
@@ -303,6 +305,8 @@
   section[id]{scroll-margin-top:120px}
   html{scroll-behavior:smooth}
   footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font-size:14px;max-width:80ch}
+  .next-step-links{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+  .next-step-links a{display:inline-flex;align-items:center;min-height:48px;text-decoration:none}
 
   @media (max-width:480px){
     nav.sections{top:62px}
@@ -479,6 +483,16 @@
           <div id="outbox"></div>
         </div>
         
+      </section>
+
+      <section class="panel" id="sec-next" aria-labelledby="h-next">
+        <h2 id="h-next" tabindex="-1">Get the real NextAction</h2>
+        <p class="hint">This preview runs in your browser with invented people. The real NextAction runs inside OpenClaw on your machine, with your own bot and your own local store. Telegram intake and the morning list are proven on a real bot with mock customer data. WhatsApp intake is not proven yet; if your deals live only in WhatsApp, it is not ready for your daily workflow today.</p>
+        <div class="next-step-links">
+          <a class="btn" href="https://github.com/bO-05/nextaction-openclaw">Get NextAction on GitHub</a>
+          <a class="btn secondary" href="https://github.com/bO-05/nextaction-openclaw/issues">Tell us where it broke</a>
+        </div>
+        <p class="hint">With a terminal, the sample is one command: <code>python3 demo.py</code>. Tried it? One line in GitHub issues helps more than a star: did the morning list make sense in five seconds, where did setup stop you, and what would your first real forward be?</p>
       </section>
 
     </div>
@@ -1351,7 +1365,7 @@ function parseTyped(text){
      due date resolved against the mock today (Sun 20 Dec 2026), and
      a verb-first next step. What it cannot read, it says so. */
   var lower = text.toLowerCase();
-  var amount = null, currency = "USD";
+  var amount = null, currency = "USD", amountAt = -1;
   var rp = text.match(/\b(?:rp\.?|idr)\s*([\d][\d.,]*)\s*(jt|juta|rb|ribu)?/i) ||
            text.match(/\b([\d]+(?:[.,]\d+)?)\s*(juta|jt)\b/i);
   if (rp){
@@ -1362,6 +1376,7 @@ function parseTyped(text){
     if (unit === "rb" || unit === "ribu") amount *= 1000;
     amount = Math.round(amount);
     currency = "IDR";
+    amountAt = rp.index;
   } else {
     var m = text.match(/\$\s?([\d,]+(?:\.\d+)?)\s?(k)?/i) ||
             text.match(/\b([\d,]+(?:\.\d+)?)\s?k\b/i);
@@ -1369,6 +1384,7 @@ function parseTyped(text){
       amount = parseFloat(m[1].replace(/,/g, ""));
       if (/k/i.test(m[0]) && amount < 1000) amount *= 1000;
       amount = Math.round(amount);
+      amountAt = m.index;
     }
   }
   var found = null, foundAt = Infinity;
@@ -1433,7 +1449,40 @@ function parseTyped(text){
     next = nm[0].replace(/\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)\s*$/i, "").trim();
     next = next.charAt(0).toUpperCase() + next.slice(1);
   }
+  /* Amount ambiguity guard, same contract as the engine: a figure
+     that is a commission base, one installment, or an unpicked
+     either/or option is not the deal amount. Hold it out of the
+     totals and say why, instead of booking the first number seen.
+     A stated commission figure or stated total still books. */
+  var heldAmount = null, heldReason = null;
+  if (amount !== null){
+    var before = lower.slice(0, amountAt);
+    var after = lower.slice(amountAt);
+    var commissionBase =
+      /\d+(?:\.\d+)?\s*%\s*(?:commission|komisi|referral fee)\b/.test(before) &&
+      /\b(?:on|of|from|dari|atas)\s*$/.test(before.trimEnd().slice(-12) + " ") === false &&
+      /\b(?:on|of|from|dari|atas)\b[^.]{0,24}$/.test(before);
+    var installmentOf =
+      /\b\d+\s*(?:x|kali)?\s*(?:installments?|payments?|cicilan|angsuran)\s+(?:of|sebesar|@)\s*$/.test(before.trimEnd() + " ") ||
+      /\b(?:installments?|payments?|cicilan|angsuran)\s+(?:of|sebesar|@)\s*$/.test(before.trimEnd() + " ");
+    var amounts = text.match(/\$\s?[\d,]+(?:\.\d+)?\s?k?|\b(?:rp\.?|idr)\s*[\d][\d.,]*\s*(?:jt|juta|rb|ribu)?/gi) || [];
+    var eitherOr = amounts.length > 1 &&
+      /\b(?:either|or|atau)\b/.test(lower.slice(amountAt, amountAt + 60)) &&
+      !/\b(?:now|sekarang|up from|down from)\b/.test(lower);
+    if (commissionBase){
+      heldAmount = amount;
+      heldReason = "that figure is the sale a percent commission is taken from, not your commission";
+    } else if (installmentOf){
+      heldAmount = amount;
+      heldReason = "that figure is one installment, not the whole deal";
+    } else if (eitherOr){
+      heldAmount = amount;
+      heldReason = "two figures are offered as options and neither is picked yet";
+    }
+    if (heldAmount !== null){ amount = null; intent = null; }
+  }
   return {deal: found, amount: amount, currency: currency,
+          heldAmount: heldAmount, heldReason: heldReason,
           person: person, company: company, due: due, next: next,
           intent: intent};
 }
@@ -1566,7 +1615,8 @@ function extract(){
     $("msgInput").focus();
     return;
   }
-  if (!parsed.deal && !parsed.person && parsed.amount === null){
+  if (!parsed.deal && !parsed.person && parsed.amount === null &&
+      !parsed.heldAmount){
     $("intakeStatus").textContent =
       "I could not find a person or an amount in that message, so " +
       "nothing was stored. Name who it is about (for example " +
@@ -1609,11 +1659,16 @@ function extract(){
     td.src = srcId;
     td.lastTouch = TODAY;
     selectedId = td.id;
+    var heldNote = parsed.heldAmount
+      ? " Amount held out of the totals: " +
+        money(parsed.heldAmount, parsed.currency) + " was not booked, because " +
+        parsed.heldReason + ". Tell me the deal amount and I will store it."
+      : "";
     logEvent(td, srcId, text,
       "Typed message matched to " + td.person + " by name" +
       (parsed.amount !== null ? "; amount read as " + money(parsed.amount, parsed.currency) + "." :
-       "; no amount found, so none was invented.") + intentNote);
-    $("intakeStatus").textContent = "Saved on " + td.person + "’s deal." + intentNote + typedNote;
+       "; no amount booked, so none was invented.") + intentNote + heldNote);
+    $("intakeStatus").textContent = "Saved on " + td.person + "’s deal." + intentNote + heldNote + typedNote;
     renderAll(td.id);
     focusStatus("intakeStatus");
   } else {
@@ -1632,12 +1687,19 @@ function extract(){
       src:srcId, lastTouch:TODAY};
     deals.push(nd2);
     selectedId = nd2.id;
+    var heldNote2 = parsed.heldAmount
+      ? " Amount held out of the totals: " +
+        money(parsed.heldAmount, parsed.currency) + " was not booked, because " +
+        parsed.heldReason + ". Tell me the deal amount and I will store it."
+      : "";
     logEvent(nd2, srcId, text,
       "New contact opened from your words rather than merged into a stranger" +
-      (parsed.amount !== null ? "; amount read as " + money(parsed.amount, parsed.currency) + "." : "."));
+      (parsed.amount !== null ? "; amount read as " + money(parsed.amount, parsed.currency) + "." : ".") +
+      heldNote2);
     $("intakeStatus").textContent =
       "Saved. " + nd2.person + " opened at the bottom of Deals" +
-      (parsed.due ? ", due " + fmtDate(parsed.due) + "." : ".") + typedNote;
+      (parsed.due ? ", due " + fmtDate(parsed.due) + "." : ".") +
+      heldNote2 + typedNote;
     renderAll(nd2.id);
     focusStatus("intakeStatus");
   }

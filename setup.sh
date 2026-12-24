@@ -127,6 +127,7 @@ ENGINE="skill/nextaction/scripts/nextaction.py"
 # forward a message when no chat path exists yet.
 LIVE_STATE="not-ready"
 if [ "$SKIP_OPENCLAW" = "1" ]; then
+  LIVE_STATE="skipped"
   echo "2. Skipping OpenClaw skill install (--skip-openclaw)."
 elif command -v openclaw >/dev/null 2>&1; then
   echo "2. Installing the skill into OpenClaw..."
@@ -135,11 +136,13 @@ elif command -v openclaw >/dev/null 2>&1; then
     echo "   Skill installed. Keep the Gateway alive as a service:"
     echo "     openclaw gateway install   (once; restart: openclaw gateway restart)"
   else
+    LIVE_STATE="install-failed"
     echo "   Skill install did not complete. The usual cause is an"
     echo "   unconfigured Gateway. Configure the Gateway, then run:"
     echo "     openclaw skills install $SKILL_SHOWN"
   fi
 else
+  LIVE_STATE="no-openclaw"
   echo "2. OpenClaw CLI not found on PATH, so the skill is not installed yet."
   echo "   Install OpenClaw and configure its Gateway, model provider, and"
   echo "   channel (your accounts, your keys), then run exactly:"
@@ -183,6 +186,18 @@ except Exception:
     echo "   above or rerun with --store <another-path>."
     exit 1
   fi
+  # Counts for the closing lines: a rerun on a store that already
+  # holds deals must never claim the store starts empty.
+  STORE_COUNTS="$(printf '%s' "$VERIFY_OUT" | python3 -c '
+import json, sys
+try:
+    d = json.loads(sys.stdin.read())
+    print(int(d.get("people", 0)), int(d.get("deals", 0)))
+except Exception:
+    print(0, 0)
+')"
+  STORE_PEOPLE="${STORE_COUNTS%% *}"
+  STORE_DEALS="${STORE_COUNTS##* }"
 }
 STORE_EXISTED=0
 if [ -f "$STORE" ]; then
@@ -215,15 +230,8 @@ PYEOF
   echo "   Empty store created and verified."
 fi
 
-echo
-if [ "$STORE_EXISTED" = "1" ]; then
-  echo "Digest from your existing store:"
-else
-  echo "First digest (empty until your first forwarded message):"
-fi
-python3 "$ENGINE" --store "$STORE" digest
-
-# Timezone for the cron command: the owner's word beats the host's.
+# Timezone for the first digest and the cron command: the owner's
+# word beats the host's.
 # A UTC VPS hosting a Jakarta owner must not print an 08:00 UTC
 # "morning" digest. Order: --timezone, NEXTACTION_TZ, TZ,
 # /etc/timezone, /etc/localtime. Only a real IANA zone is printed;
@@ -251,6 +259,38 @@ if [ -z "$IANA" ]; then
   fi
 fi
 echo
+if [ "$STORE_EXISTED" = "1" ]; then
+  echo "Digest from your existing store:"
+else
+  echo "First digest (empty until your first forwarded message):"
+fi
+# The digest reads "today" in the owner's zone, not the host's:
+# setup already knows the zone above, so a Jakarta owner on a UTC
+# host must not be shown yesterday's morning list at first run.
+if [ -n "$IANA" ]; then
+  NEXTACTION_TZ="$IANA" python3 "$ENGINE" --store "$STORE" digest
+else
+  python3 "$ENGINE" --store "$STORE" digest
+fi
+echo
+# Steps 4-6 run openclaw commands. When live chat is not ready
+# they are later steps, not next steps: a noob who runs them now
+# hits "command not found" and thinks setup broke.
+case "$LIVE_STATE" in
+  no-openclaw)
+    echo "Steps 4-6 need OpenClaw, which is not installed yet."
+    echo "Do not run them now. Install OpenClaw first (your accounts,"
+    echo "your keys), then rerun this setup; it walks you through:"
+    ;;
+  skipped)
+    echo "You skipped the OpenClaw install, so steps 4-6 are for"
+    echo "later, once OpenClaw is ready:"
+    ;;
+  install-failed)
+    echo "The skill install did not complete, so steps 4-6 are for"
+    echo "later, once the Gateway is configured:"
+    ;;
+esac
 echo "4. Connect Telegram: create your own bot with @BotFather (/newbot),"
 echo "   run openclaw channels add --channel telegram, approve your pairing."
 echo "5. Run $WIZARD_CMD. It checks everything and names what is left."
@@ -274,14 +314,30 @@ echo
 echo "Run $WIZARD_CMD once. It teaches new OpenClaw sessions to use"
 echo "NextAction for customer messages, and backs up AGENTS.md first."
 echo
-echo "Your data: this store starts empty and stays on this machine."
-echo "Your store starts empty. Sample people live only in the separate demo file, never in this store."
+if [ "${STORE_DEALS:-0}" -gt 0 ] || [ "${STORE_PEOPLE:-0}" -gt 0 ]; then
+  echo "Your data: $STORE_PEOPLE people and $STORE_DEALS deals already in this store, kept untouched, on this machine."
+  echo "Sample people live only in the separate demo file, never in this store."
+else
+  echo "Your data: this store starts empty and stays on this machine."
+  echo "Sample people live only in the separate demo file, never in this store."
+fi
 echo "No shared NextAction bot or account. Your bot, your machine."
 echo
 if [ "$LIVE_STATE" = "skill-installed" ]; then
   echo "Engine ready and skill installed. Run $WIZARD_CMD to"
   echo "check OpenClaw, model, chat, and the 8am list before forwarding"
   echo "your first message; it names any owner step left."
+elif [ "$LIVE_STATE" = "skipped" ]; then
+  echo "Engine store ready; live chat is not ready yet, so there is"
+  echo "nowhere to forward a message to. When OpenClaw is ready, rerun:"
+  echo "  $SETUP_CMD"
+  echo "  $WIZARD_CMD"
+elif [ "$LIVE_STATE" = "install-failed" ]; then
+  echo "Engine store ready; live chat is not ready yet, so there is"
+  echo "nowhere to forward a message to. Configure the Gateway, model"
+  echo "provider, and channel, then rerun:"
+  echo "  $SETUP_CMD"
+  echo "  $WIZARD_CMD"
 else
   echo "Engine store ready; live chat is not ready yet, so there is"
   echo "nowhere to forward a message to. Install OpenClaw, configure"

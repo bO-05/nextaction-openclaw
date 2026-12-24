@@ -61,9 +61,18 @@ def routing_block(tz=None):
 
 Customer or deal messages always go through NextAction, never
 generic task, reminder, cron, or memory tools. When the owner
-forwards or pastes a customer message, or asks what is due, queue,
-pipeline, digest, timeline, snooze, or who promised what: read
-`skills/nextaction/SKILL.md` first and follow it. Storage means
+forwards or pastes a customer message, or asks in natural words
+what is due, queue, pipeline, board, digest or morning list,
+search, timeline, review, snooze, correct, import, export,
+backup, restore, undo, draft a follow-up, save, list, approve,
+or reject a draft, set a draft sign-off name or profile name,
+or who promised what: read `skills/nextaction/SKILL.md` first
+and follow it, even when they never say NextAction. A draft is
+the engine stored draft in `nextaction-store.json`, never a
+file in a drafts folder. For board, digest, drafts, queue,
+search, timeline, and review, reply with the engine output or
+relay field exactly, every line, nothing summarized or claimed
+without pasting it. Storage means
 the engine CLI writing `nextaction-store.json` in this workspace
 root. After applying a message, run the engine `confirm
 --source-msg-id <id>` command; say stored only when it returns

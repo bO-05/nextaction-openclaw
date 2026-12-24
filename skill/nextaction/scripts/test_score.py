@@ -167,3 +167,23 @@ class TestTotalsGate(unittest.TestCase):
         r = scorer.score(events, EXPECTED)
         self.assertFalse(r["totals_exact"])
         self.assertFalse(r["claim_gate_pass"])
+
+class TestEvidenceGateAlignment(unittest.TestCase):
+    # 2026-12-24 bark: engine gate grew date/lost claims, scorer
+    # legacy detection did not, perfect input scored 39.58% and
+    # README's 10-of-10 / run-4-reproduces claims were false.
+    def test_perfect_events_carry_evidence_not_legacy(self):
+        r = scorer.score(scorer.expected_events(EXPECTED), EXPECTED)
+        self.assertEqual(r["legacy_replay_events"], 0)
+        self.assertEqual(r["rejected_events"], 0)
+        self.assertEqual(r["core_accuracy"], 1.0)
+
+    def test_date_only_pre_gate_event_is_legacy_replay(self):
+        ev = {"source_msg_id": "old-1", "person": "Maya Chen",
+              "company": "Northwind Bakery",
+              "deal_title": "Website redesign with online ordering",
+              "due_date": "2026-12-18"}
+        self.assertTrue(scorer._needs_evidence(ev))
+        r = scorer.score([ev], EXPECTED)
+        self.assertEqual(r["legacy_replay_events"], 1)
+        self.assertEqual(r["rejected_events"], 0)

@@ -17,7 +17,7 @@ Likely value: $13,450 of $32,300 open, by stage odds.
 
 One person, one promise, one amount, first. “Likely value” discounts open deals by stage. Nothing sends without you.
 
-**Live:** Telegram intake and 8am morning-list delivery proven 2026-12-22 on a real bot, mock customer data ([LIVE-PROOF.md](LIVE-PROOF.md)). **Try the sample:** download or clone this repo, open a terminal in the folder, run `python3 demo.py`. Invented people, no OpenClaw, account, or key, nothing sends. **Measured:** Engine tests 402 of 402, failures and limits in [BENCHMARK.md](BENCHMARK.md).
+**Live:** Telegram intake + 8am list proven on a real bot, mock data ([LIVE-PROOF.md](LIVE-PROOF.md)). **Try the sample:** no terminal, tap **Code → Download ZIP**, unzip, open `mockup/index.html` (labelled preview, invented people). With a terminal, clone and run `python3 demo.py`. No account or key; nothing sends. **Measured:** Engine tests 465 of 465, failures and limits in [BENCHMARK.md](BENCHMARK.md).
 
 A chat-first CRM that runs inside [OpenClaw](https://openclaw.ai). Forward a messy message about a person or a deal. NextAction pulls out who, how much, what you promised, and when it is due, checks important claims against the exact words in the message, and stores clear facts in one local file on your machine.
 
@@ -30,9 +30,13 @@ If NextAction is unsure, it asks one short question instead of guessing. Similar
 python3 demo.py
 ```
 
-That builds a sample pipeline in its own file and prints the sample morning list. `python3 demo.py --reset` rebuilds the sample, `python3 demo.py --remove` deletes it, and both refuse to touch any file that is not the marked sample store. Nothing sends. A clickable preview with sample data lives at [mockup/index.html](mockup/index.html); it is a preview only, not the product, and nothing you type there leaves your browser.
+That builds a sample pipeline in its own file and prints the sample morning list. `python3 demo.py --reset` rebuilds the sample, `python3 demo.py --remove` deletes it, and both refuse to touch any file that is not the marked sample store. Nothing sends. The preview page is `mockup/index.html` in the downloaded folder; open that downloaded file in your browser (the same path on GitHub shows the page's code, not the preview). It is a preview only, not the product, and nothing you type there leaves your browser.
 
-**Measured on mock data:** extraction reached 100% core accuracy in the latest fresh repeats on two fixtures. Earlier failures, sample limits, costs, and full tables are in [BENCHMARK.md](BENCHMARK.md). These were invented messages, not real customer threads.
+**Show one seller:** ask your bot to share, or run `python3 nextaction.py share`, and copy the card it prints. It carries counts only, never your customer names or amounts, plus the one-minute sample lines: invented people, no account, `python3 demo.py` with a terminal, or Download ZIP and open `mockup/index.html` without one. Ready-to-send invite and community copy, with the WhatsApp boundary stated plainly, lives in [LAUNCH-COPY.md](LAUNCH-COPY.md).
+
+**Tell us where it breaks:** tried the sample or setup? One line in [GitHub issues](https://github.com/bO-05/nextaction-openclaw/issues) helps more than a star: did the morning list make sense in five seconds, where did setup stop you, and what would your first real forward be?
+
+**Measured on mock data:** extraction reached 100% core accuracy in six fresh repeats across three fixtures, and in two fresh repeats on a messier adversarial fixture after earlier 75% to 90.91% failures. Earlier failures, sample limits, costs, and full tables are in [BENCHMARK.md](BENCHMARK.md). These were invented messages, not real customer threads.
 
 ## Why
 
@@ -109,7 +113,7 @@ python3 wizard.py            # or bash setup.sh --wizard
 python3 wizard.py --profile <name> --timezone Asia/Jakarta --add-cron
 ```
 
-Run the wizard after setup. It checks whether OpenClaw, your model, Telegram, and the morning list are ready. It also runs a safe test message in a separate test store. If something is missing, it prints the next step in plain words. It never asks for or prints your credentials. Engine ready is not the same as live chat ready, and the wizard says which one you have (wizard tests 26 of 26 with a fake CLI).
+Run the wizard after setup. It checks whether OpenClaw, your model, Telegram, and the morning list are ready. It also runs a safe test message in a separate test store. If something is missing, it prints the next step in plain words. It never asks for or prints your credentials. Engine ready is not the same as live chat ready, and the wizard says which one you have (wizard tests 29 of 29 with a fake CLI).
 
 The engine uses Python’s standard library only. There is nothing extra to install for the engine. Manual install, if you prefer:
 
@@ -181,7 +185,7 @@ Stage words map once, in the open. HubSpot's Appointment Scheduled lands in disc
 
 **Import rules in detail.** A bad row is reported by spreadsheet row number and skipped. A row carrying a `deal_id` restores under its own id. By default import never overwrites a stored amount, stage, date, or next action; a difference is reported and the stored value stays. When the file is the fresher record, re-run with `--update`: matched deals take the file’s values, every change is named, and one undo reverses the sync. A sync never reopens a deal already won or lost. An empty amount stays unset, never $0. A slash date that could read two ways is refused until you pass `--date-format mdy` or `--date-format dmy`.
 
-The CSV export can restore deals, contact emails, lost reasons, parked snoozes, and last-touched dates. It does not bring back aliases, amount history, the sales target, or waiting questions; the export names those losses, and the store JSON backup is the full restore.
+The CSV export can restore deals, contact emails, lost reasons, parked snoozes, and last-touched dates. It does not bring back aliases, amount history, the sourced quotes and timeline behind your deals, the sales target, or waiting questions; the export names those losses, and the store JSON backup is the full restore.
 
 ## Engine CLI
 
@@ -252,7 +256,7 @@ python3 skill/nextaction/scripts/score.py benchmark/run4-ministral8b-questionfix
 
 A third, fresh fixture (55 messages, 11 deals, no name, company, or amount overlap with the first two, ground truth written before extraction) validated the compact intake prompt against the full contract on data neither was tuned to: compact prompt core 97.73% at $0.001749, full contract core 97.73% at $0.003690 after rescoring its saved events under the current engine (first published as 90.91% before two general engine fixes; see BENCHMARK.md), batches of 10, totals exact under both. The compact prompt is therefore the documented intake prompt: same accuracy on this fixture at about half the cost. One fresh fixture is still a small sample, and batch numbers remain an upper bound.
 
-Engine tests: 402 of 402 passing. Scorer tests: 10 of 10 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
+Engine tests: 465 of 465 passing. Scorer tests: 12 of 12 passing. Eighteen of the engine tests are regression tests from a bounded adversarial review on 2026-12-20, twenty-one more from a second review on 2026-12-21, and seventeen more from owner-journey and backend bark rounds the same day (see BENCHMARK.md); the first review falsified the claim as first shipped, the second confirmed 15 further findings, and the bark rounds confirmed held-deal loss on the documented answer path, currency mixing in totals JSON, import double-counting against untitled chat deals, a forgeable owner-confirmation flag, and a roster delimiter that nesting could rebuild. The fixes for all of them are in this tree. The scorer command above reproduces the run 4 numbers in [BENCHMARK.md](BENCHMARK.md) from the published events, with no model call.
 
 `mockup/index.html` is a clickable preview with sample data. It is not the product. No model runs in it, nothing you type leaves your browser, and nothing on the page is a measured result.
 
@@ -267,7 +271,7 @@ Engine tests: 402 of 402 passing. Scorer tests: 10 of 10 passing. Eighteen of th
 - Accuracy was measured on invented messages. Real customer threads will be messier.
 - Setup still needs your OpenClaw, model provider, Telegram bot, and running Gateway.
 
-- Three mock fixtures, 60, 55, and 55 messages, written by the same author as the extraction contract. Real customer threads will be messier.
+- Five mock fixtures, 60, 55, 55, 46, and 46 messages; the first three were written by the same author as the extraction contract, the fourth by an independent generator, the fifth a messier adversarial pass. Real customer threads will be messier.
 - Batch-of-10 accuracy leaks context: in run 4, 19 of 56 events carry a full person name the individual message does not contain, expanded from neighbouring messages in the batch. Single-message accuracy is measured in [BENCHMARK.md](BENCHMARK.md). It started at 79.17% and 79.55% core on the first two fixtures, reached 90.91% on the held-out fixture with roster intake and the full contract, and scored 87.50% and 88.64% with roster plus the compact prompt. Identity fragmentation was the main weakness; the deterministic context resolver in BENCHMARK.md now handles person-as-email, person-as-company, placeholder, and surname-only shapes with unique-candidate corroboration, measured fresh at 93.75% and 100% core with zero duplicates, one run per fixture.
 - Registered alias merges were 1 of 6 in the best run. The model used canonical names, so duplicates stayed at zero, but an unregistered short form in a later message can split a person into two records until the owner confirms the alias. The engine now queues a same-person question when a full name arrives after a short-form contact, and a yes answer merges the records, but the split still exists until answered.
 - The scorer judges next actions by token overlap. A correct paraphrase can lose points.

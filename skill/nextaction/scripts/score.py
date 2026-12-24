@@ -97,6 +97,25 @@ def expected_events(expected):
         if d.get("lost_reason"):
             final["lost_reason"] = d["lost_reason"]
         events.append(final)
+    for ev in events:
+        # Perfect extraction carries quoted evidence like real
+        # intake; without it the current gate rightly rejects
+        # amount/date/terminal claims and the sanity check lies.
+        bits = [ev["person"]]
+        if ev.get("amount") is not None:
+            bits.append(f"amount ${ev['amount']:,}")
+        if ev.get("stage"):
+            bits.append("signed contract" if ev["stage"] == "won"
+                        else f"stage {ev['stage']}")
+        if ev.get("next_action"):
+            bits.append(ev["next_action"])
+        if ev.get("due_date"):
+            bits.append(f"due {ev['due_date']}")
+        if ev.get("lost_reason"):
+            bits.append(ev["lost_reason"])
+        text = ". ".join(bits) + "."
+        ev["evidence"] = text
+        ev["source_text"] = text
     return events
 
 
@@ -119,10 +138,21 @@ def _next_action_match(got, want):
 
 
 def _needs_evidence(ev):
-    return isinstance(ev, dict) and (
-        ev.get("amount") is not None or ev.get("stage") == "won"
-        or ev.get("payment_status") == "paid"
-        or ev.get("champion") or ev.get("economic_buyer"))
+    # Mirror the engine's claim list: amount, terminal stage, paid,
+    # roles, and any ISO date claim. A pre-gate published event
+    # carrying only a due date is legacy replay, not a rejection.
+    if not isinstance(ev, dict):
+        return False
+    if (ev.get("amount") is not None
+            or ev.get("stage") in ("won", "lost")
+            or ev.get("payment_status") == "paid"
+            or ev.get("champion") or ev.get("economic_buyer")):
+        return True
+    return any(isinstance(ev.get(f), str)
+               and len(ev[f].strip()) == 10
+               and ev[f].strip()[4] == "-" and ev[f].strip()[7] == "-"
+               for f in ("due_date", "close_date",
+                         "invoice_due_date"))
 
 
 def score(events, expected):
