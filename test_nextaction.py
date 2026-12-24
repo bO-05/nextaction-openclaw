@@ -6456,6 +6456,38 @@ class TestPipelineCoverageTarget(unittest.TestCase):
                       r["note"])
         self.assertNotIn("Target reached", r["note"])
 
+    def test_won_closing_after_target_date_not_counted(self):
+        # Bark 2026-12-24: a deal marked won today with a known
+        # close date next June counted toward the December month
+        # target, while an open deal closing after the target
+        # date was already excluded. Known dates after the
+        # target end exclude on both sides; a win closing inside
+        # the window still counts.
+        s = Store()
+        s.apply_event({"source_msg_id": "june-close",
+                       "person": "Maya Chen", "amount": 4500,
+                       "stage": "won", "close_date": "2027-06-01",
+                       "evidence": "signed $4,500, close 2027-06-01",
+                       "source_text": "signed $4,500, close "
+                                      "2027-06-01"},
+                      today="2026-12-24")
+        s.apply_event({"source_msg_id": "dec-close",
+                       "person": "Sam Lee", "amount": 2000,
+                       "stage": "won", "close_date": "2026-12-30",
+                       "evidence": "signed $2,000, close 2026-12-30",
+                       "source_text": "signed $2,000, close "
+                                      "2026-12-30"},
+                      today="2026-12-24")
+        r = s.set_target(amount=50000, period="month",
+                         today="2026-12-24")
+        c = r["coverage"]
+        self.assertEqual(
+            (c["won"], c["won_after_target_excluded"],
+             c["attainment_pct"], c["remaining"]),
+            (2000.0, 4500.0, 4.0, 48000.0))
+        self.assertIn("won after the target date is not counted",
+                      r["note"])
+
     def test_contradictory_target_period_and_date_refused(self):
         # Bark 2026-12-24: --period month --by 2027-02-02 stored
         # "this month by 02 Feb", pace $7,700/week instead of the
@@ -9710,6 +9742,51 @@ class ImportCashTruthTests(unittest.TestCase):
         self.assertEqual(s.totals("2026-12-23")["collected"],
                          6000)
 
+    def test_import_paid_cash_needs_won_stage_and_amount(self):
+        # Bark 2026-12-24: proposal $4,500 paid/4500 imported
+        # clean, digest chased Send quote on $4,500 open with
+        # collected $0; won with amount blank and 4500 paid
+        # imported clean with won/collected $0. Paid cash on a
+        # non-won stage, or with no deal amount, vanishes from
+        # collected, so the row refuses and names the fix.
+        s = Store()
+        r = s.import_csv(
+            "person,title,stage,amount,currency,payment_status,"
+            "amount_paid\n"
+            "Open Paid,Build,proposal,4500,USD,paid,4500\n"
+            "Lost Paid,Build,lost,4500,USD,invoiced,2000\n"
+            "No Amount,Build,won,,USD,paid,4500\n",
+            today="2026-12-24")
+        self.assertEqual(s.data["deals"], [])
+        self.assertIn("not won, so the cash would vanish",
+                      str(r))
+        self.assertIn("collected would vanish from the totals",
+                      str(r))
+        # Honest controls still land: won paid in full, and an
+        # open deal with no cash stated.
+        r = s.import_csv(
+            "person,title,stage,amount,currency,payment_status,"
+            "amount_paid\n"
+            "Open Paid,Build,won,4500,USD,paid,4500\n"
+            "Still Open,Build,proposal,4500,USD,,\n",
+            today="2026-12-24")
+        self.assertEqual(len(s.data["deals"]), 2, r)
+        t = s.totals("2026-12-24")
+        self.assertEqual((t["collected"], t["open_pipeline"]),
+                         (4500, 4500))
+        # Sync door: turning the won paid deal back to proposal
+        # while keeping its cash refuses, deal unchanged.
+        r = s.import_csv(
+            "person,title,stage,amount,currency,payment_status,"
+            "amount_paid\n"
+            "Open Paid,Build,proposal,4500,USD,paid,4500\n",
+            today="2026-12-24", update=True)
+        self.assertIn("not won, so the cash would vanish",
+                      str(r))
+        deal = [d for d in s.data["deals"]
+                if d["stage"] == "won"][0]
+        self.assertEqual(deal["amount_paid"], 4500)
+
 class TestMoneyCeiling(unittest.TestCase):
     def test_absurd_amount_never_poisons_totals_or_digest(self):
         # Bark 2026-12-23: 1e308 landed through apply, correct,
@@ -10976,8 +11053,8 @@ class TestCompetitorQuoteNotOurs20261224(unittest.TestCase):
         # pipeline; another-vendor, someone-else, rival-price
         # and Indonesian vendor-lain/kompetitor forms did the
         # same. Claiming ours, a budget after "competitor was
-        # cheaper", and a lone rival figure with no ours figure
-        # beside it all still store.
+        # cheaper" still store; a lone rival figure queues as
+        # context money (09:47 freeze bark), never pipeline.
         def apply(text, amt, cur="USD"):
             s = EngineStore()
             r = s.apply_event(
@@ -11011,12 +11088,15 @@ class TestCompetitorQuoteNotOurs20261224(unittest.TestCase):
                  "is $10,000", 10000),
                 ("Maya: competitor was cheaper, budget is "
                  "$10,000", 10000),
-                ("Maya: competitor quoted $8,000, send quote "
-                 "by 26 Dec 2026", 8000),
                 ("Maya: budget is $10,000", 10000)):
             s, r = apply(text, amt)
             self.assertTrue(r["ok"], (text, r))
             self.assertEqual(s.totals()["open_pipeline"], amt, text)
+        s, r = apply("Maya: competitor quoted $8,000, send "
+                     "quote by 26 Dec 2026", 8000)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["queued"], ["amount_context_money"])
+        self.assertEqual(s.totals()["open_pipeline"], 0)
 
 
 class TestImportBareAmountCurrency20261224(unittest.TestCase):
@@ -11362,3 +11442,429 @@ class TestSyncAbsentDealNamed20261224(unittest.TestCase):
                          import_report_markdown(r))
         r = s.import_csv(partial, today="2026-12-24")
         self.assertEqual(r["absent_from_file"], [])
+
+class TestHistoricalSpend20261224(unittest.TestCase):
+    def test_past_spend_never_books_as_current_pipeline(self):
+        # Freeze bark 2026-12-24: last year's spend booked as
+        # today's open pipeline, even beside a stated new
+        # budget. Past figure queues, plain yes cannot book
+        # it; current-budget and same-price controls store.
+        def raw(text, amt, cur="USD"):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": amt, "currency": cur,
+                 "stage": "proposal", "evidence": text,
+                 "source_text": text}, today="2026-12-24")
+            return s, r
+        for text, amt, cur in (
+                ("Last year we paid $5,000 for the old site, "
+                 "new project scope Friday.", 5000, "USD"),
+                ("Previously they spent $8,000 with another "
+                 "agency, send our proposal Friday.", 8000, "USD"),
+                ("Tahun lalu mereka bayar Rp50jt untuk website "
+                 "lama, proposal baru Jumat.", 50000000, "IDR"),
+                ("Last year we paid $5,000 for the old site, "
+                 "budget for the new one is $7,000.", 5000, "USD")):
+            s, r = raw(text, amt, cur)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+            self.assertEqual(r["queued"],
+                             ["amount_historical_spend"], text)
+            self.assertFalse(s.answer(1, yes=True)["ok"], text)
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+        for text in (
+                "Budget is $5,000 for the new site, send "
+                "proposal Friday.",
+                "Budget is $5,000 for the new site, last year "
+                "we spent $3,000.",
+                "Last year it was $5,000, same price again "
+                "this year, send contract."):
+            s, r = raw(text, 5000)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["amount"], 5000,
+                             text)
+
+class TestContextMoney20261224(unittest.TestCase):
+    def test_context_money_never_books_as_pipeline(self):
+        # Freeze bark 2026-12-24: competitor quote, friend's
+        # closed deal, example package, and annual revenue all
+        # booked as this deal's open pipeline. Context figure
+        # queues, plain yes cannot book it; budget and referral
+        # controls store.
+        def raw(text, amt, cur="USD"):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": amt, "currency": cur,
+                 "stage": "proposal", "evidence": text,
+                 "source_text": text}, today="2026-12-24")
+            return s, r
+        for text, amt, cur in (
+                ("Another agency quoted us $9,000 for this, "
+                 "can you do better? Send proposal Friday.",
+                 9000, "USD"),
+                ("Kompetitor nawar Rp80jt untuk proyek ini, "
+                 "bisa lebih murah? Kirim proposal Jumat.",
+                 80000000, "IDR"),
+                ("My friend just closed a $20,000 deal with a "
+                 "hotel, I want the same package, send details "
+                 "Friday.", 20000, "USD"),
+                ("For example a $10,000 package would include "
+                 "hosting, send the real price Friday.",
+                 10000, "USD"),
+                ("Our annual revenue is $500,000, we need a "
+                 "website, send proposal Friday.",
+                 500000, "USD")):
+            s, r = raw(text, amt, cur)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+            self.assertEqual(r["queued"],
+                             ["amount_context_money"], text)
+            self.assertFalse(s.answer(1, yes=True)["ok"], text)
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+        for text in (
+                "Budget is $9,000, another agency quoted "
+                "$12,000.",
+                "My friend Maya needs a website, budget "
+                "$9,000, send proposal Friday.",
+                "Budget is $9,000 for the new site, send "
+                "proposal Friday."):
+            s, r = raw(text, 9000)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["amount"], 9000,
+                             text)
+
+
+class TestCompanyFinanceContext20261224(unittest.TestCase):
+    def test_company_finance_never_books_as_pipeline(self):
+        # Freeze bark 2026-12-24 10:08 WIB: salary budget,
+        # raised funding, office rent, market size, and sales
+        # target all booked as this deal's open pipeline.
+        # Company-finance figure queues as context money,
+        # plain yes cannot book it; a stated budget beside
+        # the same figure stores.
+        def raw(text, amt, cur="USD"):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": amt, "currency": cur,
+                 "stage": "proposal", "evidence": text,
+                 "source_text": text}, today="2026-12-24")
+            return s, r
+        for text, amt, cur in (
+                ("Our team salary budget is $8,000 a month, "
+                 "send proposal Friday.", 8000, "USD"),
+                ("We just raised $2,000,000 in funding, send "
+                 "proposal Friday.", 2000000, "USD"),
+                ("Office rent is $2,000 a month, send proposal "
+                 "Friday.", 2000, "USD"),
+                ("The market size is $5,000,000, send proposal "
+                 "Friday.", 5000000, "USD"),
+                ("My sales target this year is $100,000, send "
+                 "proposal Friday.", 100000, "USD"),
+                ("Gaji tim Rp80jt per bulan, kirim proposal "
+                 "Jumat.", 80000000, "IDR")):
+            s, r = raw(text, amt, cur)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+            self.assertEqual(r["queued"],
+                             ["amount_context_money"], text)
+            self.assertFalse(s.answer(1, yes=True)["ok"], text)
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+        for text, amt in (
+                ("Budget is $9,000, we just raised $2,000,000 "
+                 "in funding.", 9000),
+                ("Budget is $8,000 for the website, salary "
+                 "budget is $8,000 a month.", 8000),
+                ("Budget is $9,000 for the new site, send "
+                 "proposal Friday.", 9000)):
+            s, r = raw(text, amt)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["amount"], amt,
+                             text)
+
+
+class TestRejectedQuote20261224(unittest.TestCase):
+    def test_rejected_quote_never_books_as_pipeline(self):
+        # Freeze bark 2026-12-24 10:18 WIB: too-expensive,
+        # rejected-quote, declined-price, no-budget, kemahalan,
+        # and ditolak figures all booked as open pipeline.
+        # Refused figure queues, plain yes cannot book it; a
+        # stated budget beside or after the refused figure
+        # stores.
+        def raw(text, amt, cur="USD"):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": amt, "currency": cur,
+                 "stage": "proposal", "evidence": text,
+                 "source_text": text}, today="2026-12-24")
+            return s, r
+        for text, amt, cur in (
+                ("$10,000 is too expensive for us, send a "
+                 "cheaper proposal Friday.", 10000, "USD"),
+                ("They rejected our $10,000 quote, send a "
+                 "cheaper proposal Friday.", 10000, "USD"),
+                ("Client declined the $10,000 price, asking "
+                 "for less Friday.", 10000, "USD"),
+                ("We have no budget of $10,000 for this, "
+                 "talk Friday.", 10000, "USD"),
+                ("Rp100 juta kemahalan untuk kami, kirim "
+                 "proposal Jumat.", 100000000, "IDR"),
+                ("Penawaran Rp100 juta ditolak klien, kirim "
+                 "proposal Jumat.", 100000000, "IDR")):
+            s, r = raw(text, amt, cur)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+            self.assertEqual(r["queued"],
+                             ["amount_rejected_quote"], text)
+            self.assertFalse(s.answer(1, yes=True)["ok"], text)
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+        for text, amt in (
+                ("Budget is $9,000, they rejected our "
+                 "$12,000 quote.", 9000),
+                ("Quote $10,000 rejected last month, now "
+                 "budget is $10,000 agreed.", 10000),
+                ("Budget is $10,000 for the website, send "
+                 "proposal Friday.", 10000)):
+            s, r = raw(text, amt)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["amount"], amt,
+                             text)
+
+    def test_non_deal_figure_never_books_as_pipeline(self):
+        # Freeze bark 2026-12-24 10:28 WIB: savings, discount,
+        # tax, penalty, loan, credit limit, insurance, grant,
+        # hemat/diskonnya/pajaknya all booked as pipeline.
+        # Figure queues, plain yes cannot book it; budget and
+        # discounted-price total controls store.
+        def raw(text, amt, cur="USD"):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": amt, "currency": cur,
+                 "stage": "proposal", "evidence": text,
+                 "source_text": text}, today="2026-12-24")
+            return s, r
+        for text, amt, cur in (
+                ("You save $10,000 a year with this, send "
+                 "proposal Friday.", 10000, "USD"),
+                ("Discount is $10,000 off list, send "
+                 "proposal Friday.", 10000, "USD"),
+                ("Tax on the project is $10,000, send "
+                 "proposal Friday.", 10000, "USD"),
+                ("Late penalty is $10,000 if we miss launch, "
+                 "send proposal Friday.", 10000, "USD"),
+                ("We took a $10,000 loan from the bank, send "
+                 "proposal Friday.", 10000, "USD"),
+                ("Our credit limit is $10,000, send "
+                 "proposal Friday.", 10000, "USD"),
+                ("Insurance covers $10,000 of damage, send "
+                 "proposal Friday.", 10000, "USD"),
+                ("We won a $10,000 grant, send proposal "
+                 "Friday.", 10000, "USD"),
+                ("Hemat Rp100 juta per tahun pakai ini, "
+                 "kirim proposal Jumat.", 100000000, "IDR"),
+                ("Diskonnya Rp100 juta, kirim proposal "
+                 "Jumat.", 100000000, "IDR"),
+                ("Pajaknya Rp100 juta, kirim proposal "
+                 "Jumat.", 100000000, "IDR")):
+            s, r = raw(text, amt, cur)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+            self.assertEqual(r["queued"],
+                             ["amount_non_deal_figure"], text)
+            self.assertFalse(s.answer(1, yes=True)["ok"], text)
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+        for text, amt in (
+                ("Budget is $9,000, tax is $1,000.", 9000),
+                ("Discounted price is $10,000 total, send "
+                 "proposal Friday.", 10000),
+                ("Budget is $10,000, you save time, send "
+                 "proposal Friday.", 10000),
+                ("Tax is $10,000, now budget is $10,000 "
+                 "agreed.", 10000)):
+            s, r = raw(text, amt)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["amount"], amt,
+                             text)
+
+    def test_count_figure_never_books_as_pipeline(self):
+        # Freeze bark 2026-12-24 10:38 WIB: a headcount
+        # (users/followers/downloads/employees, pengguna/
+        # pengikut) booked as $10,000 pipeline. Figure queues,
+        # plain yes cannot book it; money beside count stores.
+        def raw(text, amt=10000):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": amt, "currency": "USD",
+                 "stage": "proposal", "evidence": text,
+                 "source_text": text}, today="2026-12-24")
+            return s, r
+        for text in (
+                "We have 10,000 users, send proposal Friday.",
+                "We have 10,000 followers, send proposal Friday.",
+                "10,000 downloads so far, send proposal Friday.",
+                "10,000 employees, send proposal Friday.",
+                "Ada 10.000 pengguna, kirim proposal Jumat.",
+                "Ada 10.000 pengikut, kirim proposal Jumat."):
+            s, r = raw(text)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+            self.assertEqual(r["queued"],
+                             ["amount_count_figure"], text)
+            self.assertFalse(s.answer(1, yes=True)["ok"], text)
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+        for text in (
+                "Budget is $10,000 for 10,000 users, send "
+                "proposal Friday.",
+                "$10,000 package for our users, send proposal "
+                "Friday.",
+                "10,000 users, budget agreed $10,000, send "
+                "proposal Friday."):
+            s, r = raw(text)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["amount"],
+                             10000, text)
+
+
+    def test_bounded_figure_never_books_as_pipeline(self):
+        # Freeze bark 2026-12-24 10:48 WIB: a starting/list
+        # price (packages start at, starting from, mulai dari)
+        # booked as exact agreed pipeline. Figure queues, plain
+        # yes cannot book it; an exact occurrence stores, and a
+        # client budget ceiling still stores by design.
+        def raw(text, amt=10000, cur="USD"):
+            s = EngineStore()
+            r = s.apply_event(
+                {"source_msg_id": "m1", "person": "Maya Chen",
+                 "company": "Northwind", "deal_title": "Website",
+                 "amount": amt, "currency": cur,
+                 "stage": "proposal", "evidence": text,
+                 "source_text": text}, today="2026-12-24")
+            return s, r
+        for text in (
+                "Packages start at $10,000, send proposal Friday.",
+                "Starting from $10,000, send proposal Friday.",
+                "Our list price is $10,000, send proposal Friday."):
+            s, r = raw(text)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+            self.assertEqual(r["queued"],
+                             ["amount_bounded_figure"], text)
+            self.assertFalse(s.answer(1, yes=True)["ok"], text)
+            self.assertIsNone(s.data["deals"][0]["amount"], text)
+        s, r = raw("Paket mulai dari 100 juta, kirim proposal "
+                   "Jumat.", amt=100000000, cur="IDR")
+        self.assertTrue(r["ok"], r)
+        self.assertIsNone(s.data["deals"][0]["amount"])
+        self.assertEqual(r["queued"], ["amount_bounded_figure"])
+        self.assertFalse(s.answer(1, yes=True)["ok"])
+        for text in (
+                "Budget is $10,000, send proposal Friday.",
+                "Budget up to $10,000, send proposal Friday.",
+                "Agreed $10,000, packages start at $10,000, "
+                "send proposal Friday.",
+                "Starting Friday, budget $10,000 agreed, "
+                "send proposal."):
+            s, r = raw(text)
+            self.assertTrue(r["ok"], (text, r))
+            self.assertEqual(s.data["deals"][0]["amount"],
+                             10000, text)
+
+
+class TestOwnerCorrectedDateNeverRolls20261224(unittest.TestCase):
+    def test_owner_explicit_past_date_stored_as_typed_all_fields(self):
+        # Bark 2026-12-24 freeze probe: owner correcting a held
+        # invalid date to 2025-01-01 was silently stored as
+        # 2027-01-01 (yearless-roll applied to owner channel),
+        # hiding the overdue promise from the morning list.
+        for field in ("due_date", "close_date", "invoice_due_date"):
+            s = EngineStore()
+            ev = {"source_msg_id": "m1", "person": "Maya Chen",
+                  "company": "Northwind", "deal_title": "Website",
+                  "amount": 4500, "stage": "proposal",
+                  "next_action": "Send quote", field: "2027-02-30",
+                  "evidence": "budget is USD 4500, by 30 Feb 2027",
+                  "source_text": "budget is USD 4500, by 30 Feb 2027"}
+            r = s.apply_event(ev, today="2026-12-24")
+            self.assertTrue(r["ok"], (field, r))
+            a = s.answer(today="2026-12-24", **{field: "2025-01-01"})
+            self.assertTrue(a["ok"], (field, a))
+            self.assertEqual(s.data["deals"][0][field],
+                             "2025-01-01", field)
+
+
+class TestLostAndPaidDraftGuard20261224(unittest.TestCase):
+    def test_lost_deal_draft_refused_and_paid_ask_gated(self):
+        # Bark 2026-12-24 12:08: draft_packet refused a lost
+        # deal, but save_draft skipped the guard and the draft
+        # approved clean; a "please pay" draft with no figure
+        # on a paid-in-full deal also approved with no warning.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="lost",
+                         amount=4500), today="2026-12-24")
+        deal = s.data["deals"][0]
+        r = s.save_draft(deal["id"],
+                         "Hi Maya, ready to proceed?",
+                         today="2026-12-24")
+        self.assertFalse(r["ok"], r)
+        self.assertIn("lost", r["error"])
+        self.assertEqual(s.data.get("drafts", []), [])
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="won",
+                         amount=4500, payment_status="paid"),
+                      today="2026-12-24")
+        deal = s.data["deals"][0]
+        r = s.save_draft(deal["id"],
+                         "Hi Maya, please pay the invoice.",
+                         today="2026-12-24")
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(any("paid in full" in w
+                            for w in r["money_warnings"]), r)
+        a = s.decide_draft("dr001", "approved",
+                           today="2026-12-24")
+        self.assertFalse(a["ok"], a)
+        # Control: a thank-you draft on the same paid deal
+        # saves and approves clean.
+        r2 = s.save_draft(deal["id"],
+                          "Hi Maya, thank you, all received.",
+                          today="2026-12-24")
+        self.assertEqual(r2["money_warnings"], [], r2)
+        a2 = s.decide_draft("dr002", "approved",
+                            today="2026-12-24")
+        self.assertTrue(a2["ok"], a2)
+
+
+class TestZeroOwedQueueChase20261224(unittest.TestCase):
+    def test_corrected_to_zero_won_deal_not_chased_in_queue(self):
+        # Bark 2026-12-24 12:18: won invoiced $6,000 corrected
+        # to $0 queued "chase payment $0, 2d overdue" beside
+        # $0 outstanding. Queue must not chase nothing owed;
+        # the kickoff next action stays, and a real balance
+        # still chases.
+        s = Store()
+        s.apply_event(ev(source_msg_id="m1", stage="won",
+                         amount=6000, payment_status="invoiced",
+                         invoice_due_date="2026-12-22",
+                         next_action="Kickoff call",
+                         due_date="2026-12-25"),
+                      today="2026-12-24")
+        deal = s.data["deals"][0]
+        self.assertIn("chase payment",
+                      s.queue_markdown(today="2026-12-24"))
+        r = s.correct(deal["id"], 0, today="2026-12-24",
+                      confirm=deal["id"])
+        self.assertTrue(r["ok"], r)
+        q = s.queue_markdown(today="2026-12-24")
+        self.assertNotIn("chase payment", q)
+        self.assertNotIn("send invoice", q)
+        self.assertIn("Kickoff call", q)

@@ -254,6 +254,20 @@ FIELD_PHRASES = {
     "sale a commission percent is taken from, not the commission)",
     "amount_range": "the amount (that figure is one end of a "
     "range, not an agreed amount)",
+    "amount_historical_spend": "the amount (that figure is "
+    "past spend on an earlier project, not this deal)",
+    "amount_context_money": "the amount (that figure is "
+    "context money, a competitor quote, someone else's deal, "
+    "an example, or company finance, not this deal)",
+    "amount_rejected_quote": "the amount (that figure is a "
+    "price the client already refused, not an agreed amount)",
+    "amount_non_deal_figure": "the amount (that figure is "
+    "savings, a discount, tax, a penalty, a loan, a credit "
+    "limit, insurance, or a grant, not this deal's price)",
+    "amount_count_figure": "the amount (that figure is a "
+    "count of people or things, not money)",
+    "amount_bounded_figure": "the amount (that figure is a "
+    "starting or list price, not an agreed amount)",
     "next_action_stale_forward": "the next action (the update "
     "reads older than the stage already stored)",
     "due_date_stale_forward": "the due date (the update reads "
@@ -297,6 +311,12 @@ FIELD_BASE = {"amount_negative": "amount", "amount_invalid": "amount",
             "amount_rate_quantity": "amount",
             "amount_commission_base": "amount",
             "amount_range": "amount",
+            "amount_historical_spend": "amount",
+            "amount_context_money": "amount",
+            "amount_rejected_quote": "amount",
+            "amount_non_deal_figure": "amount",
+            "amount_count_figure": "amount",
+            "amount_bounded_figure": "amount",
             "next_action_stale_forward": "next_action",
             "due_date_stale_forward": "due_date",
             "close_date_stale_forward": "close_date",
@@ -1723,6 +1743,317 @@ def _amount_is_commission_base(text, amt):
     return found > 0 and based == found
 
 
+def _amount_is_historical_spend(text, amt):
+    """Adversarial bark 2026-12-24 (freeze): 'last year we paid
+    $5,000 for the old site, new project scope Friday' booked
+    $5,000 as current open pipeline, even beside 'budget for
+    the new one is $7,000'. Past spend is context a seller
+    forwards, not this deal's money. When every occurrence of
+    the claimed figure sits in a clause marked past (last or
+    previous year/project, previously, tahun lalu, old
+    site/vendor, spent with another agency), the deal and
+    promise store and the amount queues as one owner question;
+    plain yes cannot book it. A current occurrence of the same
+    figure ('budget is $5,000, last year we spent $3,000', or
+    'same price again') stores."""
+    t = _fold_quote(text or "")
+    if re.search(r"\b(same price|same amount|harga sama|"
+                 r"renew(s|ing|al)? at the same)\b", t):
+        return False
+    found = historical = 0
+    for match in re.finditer(
+            r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", t):
+        raw, suffix = match.group(1), match.group(2)
+        value = _number_token_value(raw)
+        if suffix in ("k", "ribu", "rb"):
+            value *= 1000
+        elif suffix in ("m", "juta", "jt"):
+            value *= 1000000
+        if abs(value - amt) >= 0.01:
+            continue
+        found += 1
+        start = max(t.rfind(c, 0, match.start(1))
+                    for c in ",;.\n") + 1
+        ends = [t.find(c, match.end(1)) for c in ",;.\n"]
+        ends = [e for e in ends if e >= 0]
+        clause = t[start:min(ends) if ends else len(t)]
+        if re.search(
+                r"\b(last|previous|prior|earlier) "
+                r"(year|month|project|contract|site|vendor|"
+                r"agency|time)\b"
+                r"|\b(previously|formerly|in the past|"
+                r"years ago|tahun lalu|bulan lalu|sebelumnya|"
+                r"dulu)\b"
+                r"|\bold (site|vendor|agency|contract|project|"
+                r"system|website)\b"
+                r"|\b(spent|paid|bayar|dibayar)\b[^.]{0,40}"
+                r"\b(another|other|old|lama|sebelumnya)\b"
+                r"|\b(website|site|situs) lama\b", clause):
+            historical += 1
+    return found > 0 and historical == found
+
+
+def _amount_is_context_money(text, amt):
+    """Adversarial bark 2026-12-24 (freeze): a competitor quote
+    ($9,000 / kompetitor Rp80jt), a friend's closed $20,000, an
+    example $10,000 package, and $500,000 annual revenue all
+    booked as this deal's open pipeline. Context money a buyer
+    forwards to pressure or illustrate is not this deal's
+    amount. When every occurrence of the claimed figure sits
+    in a clause marked competitor, third-party, example, or
+    revenue, the deal and promise store and the amount queues
+    as one owner question; plain yes cannot book it. A budget
+    or agreed occurrence of the same figure stores. Freeze
+    follow-up bark 2026-12-24 10:08 WIB: company finance
+    figures (salary budget, raised funding, office rent,
+    market size, sales target) booked the same way, so those
+    clauses queue too; a stated budget beside them still
+    stores."""
+    t = _fold_quote(text or "")
+    found = context = 0
+    for match in re.finditer(
+            r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", t):
+        raw, suffix = match.group(1), match.group(2)
+        value = _number_token_value(raw)
+        if suffix in ("k", "ribu", "rb"):
+            value *= 1000
+        elif suffix in ("m", "juta", "jt"):
+            value *= 1000000
+        if abs(value - amt) >= 0.01:
+            continue
+        found += 1
+        start = max(t.rfind(c, 0, match.start(1))
+                    for c in ",;.\n") + 1
+        ends = [t.find(c, match.end(1)) for c in ",;.\n"]
+        ends = [e for e in ends if e >= 0]
+        clause = t[start:min(ends) if ends else len(t)]
+        if re.search(
+                r"\b(competitor|kompetitor|pesaing)\b"
+                r"|\b(another|other) (agency|vendor|company|"
+                r"firm|freelancer|quote|offer|bidder)\b"
+                r"|\b(agensi|vendor|perusahaan) lain\b"
+                r"|\b(beat|match) (the|that|their|a) "
+                r"(quote|price|offer)\b"
+                r"|\bfor example\b|\bas an example\b"
+                r"|\bhypothetically\b|\bmisalnya\b"
+                r"|\bcontohnya\b"
+                r"|\b(revenue|omzet|omset|turnover)\b"
+                r"|\bannual sales\b|\bpenjualan tahunan\b"
+                r"|\b(salary|salaries|payroll|gaji|upah)\b"
+                r"|\b(office|kantor) (rent|sewa)\b"
+                r"|\b(rent|sewa) (is|sebesar|per)\b"
+                r"|\braised\b[^.]{0,40}\b(funding|seed|"
+                r"round|capital)\b"
+                r"|\b(funding|pendanaan|valuation|valuasi|"
+                r"market size|ukuran pasar)\b"
+                r"|\b(sales target|target penjualan|quota|"
+                r"kuota penjualan)\b"
+                r"|\b(my|a|his|her|their) friend\b[^.]{0,60}"
+                r"\b(closed|paid|spent|deal|charged|got)\b"
+                r"|\bteman (saya|ku)\b[^.]{0,60}"
+                r"\b(bayar|deal|tutup|dapat)\b", clause):
+            context += 1
+    return found > 0 and context == found
+
+
+def _amount_is_rejected_quote(text, amt):
+    """Adversarial bark 2026-12-24 (freeze): '$10,000 is too
+    expensive', 'they rejected our $10,000 quote', 'no budget
+    of $10,000', 'Rp100 juta kemahalan', and 'penawaran
+    Rp100 juta ditolak' all booked the refused price as open
+    pipeline. A price the client already turned down is not
+    forecast money. When every occurrence of the claimed
+    figure sits in a clause marked refused, too expensive,
+    or no budget, the deal and promise store and the amount
+    queues as one owner question; plain yes cannot book it.
+    An agreed or budget occurrence of the same figure, and a
+    different stated budget beside the refused figure, store."""
+    t = _fold_quote(text or "")
+    found = refused = 0
+    for match in re.finditer(
+            r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", t):
+        raw, suffix = match.group(1), match.group(2)
+        value = _number_token_value(raw)
+        if suffix in ("k", "ribu", "rb"):
+            value *= 1000
+        elif suffix in ("m", "juta", "jt"):
+            value *= 1000000
+        if abs(value - amt) >= 0.01:
+            continue
+        found += 1
+        start = max(t.rfind(c, 0, match.start(1))
+                    for c in ",;.\n") + 1
+        ends = [t.find(c, match.end(1)) for c in ",;.\n"]
+        ends = [e for e in ends if e >= 0]
+        clause = t[start:min(ends) if ends else len(t)]
+        if re.search(
+                r"\b(too expensive|too pricey|too much|"
+                r"over (our|the) budget|out of (our|the) "
+                r"budget|beyond (our|the) budget)\b"
+                r"|\b(rejected|declined|refused|turned down|"
+                r"passed on)\b[^.]{0,40}\b(quote|price|"
+                r"offer|proposal|penawaran|harga)\b"
+                r"|\b(quote|price|offer|proposal|penawaran|"
+                r"harga)\b[^.]{0,40}\b(rejected|declined|"
+                r"refused|turned down|ditolak)\b"
+                r"|\bno budget\b|\b(don't|do not|doesn't|"
+                r"does not|haven't|have not) have (a |the )?"
+                r"(budget|anggaran)\b"
+                r"|\b(kemahalan|terlalu mahal|di luar "
+                r"(budget|anggaran)|tidak ada (budget|"
+                r"anggaran)|nggak ada (budget|anggaran)|"
+                r"ditolak|menolak penawaran)\b", clause):
+            refused += 1
+    return found > 0 and refused == found
+
+
+def _amount_is_non_deal_figure(text, amt):
+    """Adversarial bark 2026-12-24 10:28 WIB (freeze): savings,
+    a discount, tax, a late penalty, a bank loan, a credit
+    limit, insurance cover, and a grant ($10,000 each;
+    hemat/diskon/pajak Rp100 juta) all booked as open
+    pipeline. A figure around a deal is not its price. When
+    every occurrence sits in a clause marked as one of those,
+    the deal and promise store and the amount queues; plain
+    yes cannot book it. A budget, agreed, or discounted-price
+    total occurrence of the same figure stores."""
+    t = _fold_quote(text or "")
+    found = marked = 0
+    for match in re.finditer(
+            r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", t):
+        raw, suffix = match.group(1), match.group(2)
+        value = _number_token_value(raw)
+        if suffix in ("k", "ribu", "rb"):
+            value *= 1000
+        elif suffix in ("m", "juta", "jt"):
+            value *= 1000000
+        if abs(value - amt) >= 0.01:
+            continue
+        found += 1
+        start = max(t.rfind(c, 0, match.start(1))
+                    for c in ",;.\n") + 1
+        ends = [t.find(c, match.end(1)) for c in ",;.\n"]
+        ends = [e for e in ends if e >= 0]
+        clause = t[start:min(ends) if ends else len(t)]
+        if re.search(
+                r"\b(discounted|after discount|harga setelah "
+                r"diskon)\b[^.]{0,30}\b(price|total|harga)\b"
+                r"|\b(price|total|harga)\b[^.]{0,20}"
+                r"\b(after discount|setelah diskon)\b", clause):
+            continue
+        # The agreed figure beside the marker stores: "agreed
+        # $10,000 after discount", "diskon dari Rp20jt jadi
+        # Rp16jt" (16jt), "20% discount on $5,000 package",
+        # "fee $10,000 plus 11% VAT". A percent marker names a
+        # rate, not this figure; jadi/agreed/pay before the
+        # figure names it the price.
+        rel = match.start(1) - start
+        before, after = clause[:rel], clause[rel:]
+        if re.search(
+                r"\b(agreed|total|jadi|pay|bayar|now|sekarang|"
+                r"final)\b[^,;.]{0,25}$", before):
+            continue
+        if re.search(r"^[^,;.]{0,40}\b(after discount|"
+                     r"setelah diskon)\b", after):
+            continue
+        if re.search(r"\d+\s*%\s*(discount|diskon|off|vat|"
+                     r"tax|pajak)\b", clause):
+            continue
+        if re.search(
+                r"\b(save|saves|saving|savings|hemat|"
+                r"penghematan|menghemat)(nya)?\b"
+                r"|\b(discount|diskon|potongan harga)(nya)?\b"
+                r"|\b(tax|vat|pajak|ppn)(nya)?\b"
+                r"|\b(penalty|penalties|denda)(nya)?\b"
+                r"|\b(loan|pinjaman|utang bank|hutang bank)(nya)?\b"
+                r"|\b(credit limit|limit kredit|plafon)\b"
+                r"|\b(insurance|asuransi)(nya)?\b"
+                r"|\b(grant|hibah|beasiswa)(nya)?\b", clause):
+            marked += 1
+    return found > 0 and marked == found
+
+
+def _amount_is_count_figure(text, amt):
+    """Adversarial bark 2026-12-24 10:38 WIB (freeze):
+    "10,000 users/followers/downloads/employees" and
+    "10.000 pengguna/pengikut" booked $10,000 open pipeline.
+    A headcount is not money. When every occurrence of the
+    claimed figure is immediately followed by a count noun
+    and none carries a currency marker, the deal and promise
+    store and the amount queues; plain yes cannot book it.
+    A money occurrence of the same figure beside the count
+    ("budget $10,000 for 10,000 users") stores."""
+    t = _fold_quote(text or "")
+    found = counted = 0
+    for match in re.finditer(
+            r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", t):
+        raw, suffix = match.group(1), match.group(2)
+        value = _number_token_value(raw)
+        if suffix in ("k", "ribu", "rb"):
+            value *= 1000
+        elif suffix in ("m", "juta", "jt"):
+            value *= 1000000
+        if abs(value - amt) >= 0.01:
+            continue
+        found += 1
+        before = t[max(0, match.start(1) - 12):match.start(1)]
+        after = t[match.end():match.end() + 24]
+        if re.search(r"(\$|rp|usd|idr|eur|sgd)\s*$", before):
+            continue
+        if re.match(
+                r"\s*(users?|followers?|downloads?|employees?|"
+                r"customers?|subscribers?|members?|students?|"
+                r"attendees?|visitors?|installs?|signups?|"
+                r"views?|seats?|units?|items?|people|orang|"
+                r"pengguna|pengikut|pelanggan|karyawan|"
+                r"unduhan|penonton|anggota|siswa|peserta)\b",
+                after):
+            counted += 1
+    return found > 0 and counted == found
+
+
+def _amount_is_bounded_figure(text, amt):
+    """Adversarial bark 2026-12-24 10:48 WIB (freeze):
+    "packages start at / starting from $10,000" and "mulai
+    dari 100 juta" booked as exact agreed pipeline. A
+    starting or list price is the seller's package floor,
+    not a client's agreed deal amount. When every occurrence
+    of the claimed figure carries a starting/list marker in
+    its own clause, the deal and promise store and the
+    amount queues; plain yes cannot book it. An exact
+    occurrence of the same figure ("agreed $10,000") stores."""
+    t = _fold_quote(text or "")
+    # Narrowed after the full suite: a client budget ceiling
+    # ("up to $5,000 budget") deliberately stores as pipeline
+    # estimate; only a starting/list price is the lie here.
+    bound = (r"\b(starting (at|from)|starts? (at|from)|"
+             r"list price|harga mulai|mulai dari)\b")
+    found = marked = 0
+    for match in re.finditer(
+            r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+            r"\s*(k|m|juta|jt|ribu|rb)?\b", t):
+        raw, suffix = match.group(1), match.group(2)
+        value = _number_token_value(raw)
+        if suffix in ("k", "ribu", "rb"):
+            value *= 1000
+        elif suffix in ("m", "juta", "jt"):
+            value *= 1000000
+        if abs(value - amt) >= 0.01:
+            continue
+        found += 1
+        before = t[max(0, match.start(1) - 40):match.start(1)]
+        clause = re.split(r"[,;.]", before)[-1]
+        after = t[match.end():match.end() + 16]
+        if re.search(bound, clause):
+            marked += 1
+    return found > 0 and marked == found
+
+
 _MONTH_NUM = {}
 for _i, _names in enumerate((
         ("january", "jan", "januari"), ("february", "feb", "februari"),
@@ -2316,6 +2647,20 @@ def validate_event(ev, evidence_checked=False, owner_channel=False,
                     or _amount_is_rate_with_quantity(
                         source_text or evidence or "", amt)
                     or _amount_is_commission_base(
+                        source_text or evidence or "", amt)
+                    or _amount_is_historical_spend(
+                        source_text or evidence or "", amt)
+                    or _amount_is_context_money(
+                        source_text or evidence or "", amt)
+                    or (out.get("stage") != "lost"
+                        and _amount_is_rejected_quote(
+                            source_text or evidence or "",
+                            amt))
+                    or _amount_is_non_deal_figure(
+                        source_text or evidence or "", amt)
+                    or _amount_is_count_figure(
+                        source_text or evidence or "", amt)
+                    or _amount_is_bounded_figure(
                         source_text or evidence or "", amt)):
                 # A range, or a rate with its quantity stated, is
                 # not the deal amount: store the deal and promise,
@@ -5156,6 +5501,24 @@ class Store:
                     and not _amount_is_commission_base(
                         ev.get("source_text") or ev["evidence"],
                         amt_val) \
+                    and not _amount_is_historical_spend(
+                        ev.get("source_text") or ev["evidence"],
+                        amt_val) \
+                    and not _amount_is_context_money(
+                        ev.get("source_text") or ev["evidence"],
+                        amt_val) \
+                    and not _amount_is_rejected_quote(
+                        ev.get("source_text") or ev["evidence"],
+                        amt_val) \
+                    and not _amount_is_non_deal_figure(
+                        ev.get("source_text") or ev["evidence"],
+                        amt_val) \
+                    and not _amount_is_count_figure(
+                        ev.get("source_text") or ev["evidence"],
+                        amt_val) \
+                    and not _amount_is_bounded_figure(
+                        ev.get("source_text") or ev["evidence"],
+                        amt_val) \
                     and any(abs(v - amt_val) < 0.01 for v in stated) \
                     and not _amount_is_conditional(ev["evidence"]):
                 uncertain = [f for f in uncertain if f != "amount"]
@@ -5680,6 +6043,24 @@ class Store:
                     reason = "amount_commission_base"
                 elif _amount_is_range(held_text, held_amt):
                     reason = "amount_range"
+                elif _amount_is_historical_spend(held_text,
+                                                 held_amt):
+                    reason = "amount_historical_spend"
+                elif _amount_is_context_money(held_text,
+                                              held_amt):
+                    reason = "amount_context_money"
+                elif _amount_is_rejected_quote(held_text,
+                                               held_amt):
+                    reason = "amount_rejected_quote"
+                elif _amount_is_non_deal_figure(held_text,
+                                                held_amt):
+                    reason = "amount_non_deal_figure"
+                elif _amount_is_count_figure(held_text,
+                                             held_amt):
+                    reason = "amount_count_figure"
+                elif _amount_is_bounded_figure(held_text,
+                                               held_amt):
+                    reason = "amount_bounded_figure"
             queued.append(reason)
         elif ev.get("amount") is not None:
             amt = None
@@ -5850,9 +6231,13 @@ class Store:
                 queued.append("terminal_deal_change")
         elif ev.get("due_date"):
             try:
-                due_d = _roll_yearless_past(
-                    parse_date(ev["due_date"]), today,
-                    ev.get("evidence"))
+                # Owner-channel dates are explicit ISO the owner
+                # typed or confirmed; rolling one hid a corrected
+                # 2025-01-01 as 2027-01-01 (bark 2026-12-24).
+                due_d = parse_date(ev["due_date"]) if owner_channel \
+                    else _roll_yearless_past(
+                        parse_date(ev["due_date"]), today,
+                        ev.get("evidence"))
                 due = due_d.isoformat()
             except (ValueError, TypeError):
                 queued.append("due_date_invalid")
@@ -5883,9 +6268,13 @@ class Store:
                 queued.append("terminal_deal_change")
         elif ev.get("close_date"):
             try:
-                close_d = _roll_yearless_past(
-                    parse_date(ev["close_date"]), today,
-                    ev.get("evidence"))
+                # Owner-channel dates are explicit ISO the owner
+                # typed or confirmed; rolling one hid a corrected
+                # 2025-01-01 as 2027-01-01 (bark 2026-12-24).
+                close_d = parse_date(ev["close_date"]) if owner_channel \
+                    else _roll_yearless_past(
+                        parse_date(ev["close_date"]), today,
+                        ev.get("evidence"))
                 close = close_d.isoformat()
             except (ValueError, TypeError):
                 queued.append("close_date_invalid")
@@ -5971,9 +6360,13 @@ class Store:
             queued.append("invoice_due_date")
         elif ev.get("invoice_due_date"):
             try:
-                inv_d = _roll_yearless_past(
-                    parse_date(ev["invoice_due_date"]), today,
-                    ev.get("evidence"))
+                # Owner-channel dates are explicit ISO the owner
+                # typed or confirmed; rolling one hid a corrected
+                # 2025-01-01 as 2027-01-01 (bark 2026-12-24).
+                inv_d = parse_date(ev["invoice_due_date"]) if owner_channel \
+                    else _roll_yearless_past(
+                        parse_date(ev["invoice_due_date"]), today,
+                        ev.get("evidence"))
                 inv = inv_d.isoformat()
             except (ValueError, TypeError):
                 queued.append("invoice_due_date_invalid")
@@ -6606,7 +6999,23 @@ class Store:
                          "the sale a commission percent is "
                          "taken from",
                          "amount_range":
-                         "one end of a range"}
+                         "one end of a range",
+                         "amount_historical_spend":
+                         "past spend on an earlier project",
+                         "amount_context_money":
+                         "context money (a competitor quote, "
+                         "someone else's deal, an example, or "
+                         "company finance)",
+                         "amount_rejected_quote":
+                         "a price the client already refused",
+                         "amount_non_deal_figure":
+                         "savings, a discount, tax, a penalty, "
+                         "a loan, a credit limit, insurance, "
+                         "or a grant",
+                         "amount_count_figure":
+                         "a count of people or things",
+                         "amount_bounded_figure":
+                         "a starting or list price"}
         for _code, _what in _held_reasons.items():
             if _code in fields:
                 amount_note = (
@@ -7239,6 +7648,24 @@ class Store:
         rewrites the text."""
         if deal is None:
             return []
+        # Bark 2026-12-24 12:08: the packet guards a paid deal
+        # ("must not ask for payment"), yet a saved draft saying
+        # "please pay the invoice" with no figure carried no
+        # warning and approved clean, because this check only
+        # looked at figures. A payment ask on a deal with
+        # nothing owed warns and gates approval the same way.
+        nothing_owed = deal.get("payment_status") == "paid" or (
+            deal.get("amount") is not None
+            and _outstanding_amount(deal) == 0
+            and _amount_paid(deal) > 0)
+        if nothing_owed and re.search(
+                r"\b(please pay|pay the|pay your|payment (is )?due|"
+                r"balance (is )?owed|outstanding balance|"
+                r"settle (the )?invoice|bayar tagihan|"
+                r"tolong bayar|mohon pembayaran)\b",
+                text or "", re.I):
+            return ["draft asks for payment but this deal is "
+                    "paid in full, nothing is owed"]
         cur = deal.get("currency", "USD")
         allowed = []
         if deal.get("amount") is not None:
@@ -7280,6 +7707,14 @@ class Store:
             deal, err = self._deal_or_error(deal_id)
             if err:
                 return err
+            # Bark 2026-12-24 12:08: draft_packet refuses a
+            # lost deal, but save_draft skipped that guard, so
+            # a follow-up on a lost deal saved and approved
+            # clean. Same refusal on every draft surface.
+            if deal["stage"] == "lost":
+                return {"ok": False, "error":
+                        "that deal is lost, so there is no "
+                        "follow-up to draft; nothing was saved"}
             clean = str(text or "").strip()
             if not clean:
                 return {"ok": False, "error": "draft text is empty; nothing was saved"}
@@ -7460,6 +7895,15 @@ class Store:
             if draft["state"] != "pending":
                 return {"ok": False, "error": f"draft {draft_id} is already {draft['state']}; nothing was changed"}
             if state == "approved":
+                deal_now = next((x for x in self.data["deals"]
+                                 if x["id"] == draft["deal_id"]),
+                                None)
+                if deal_now is not None and \
+                        deal_now["stage"] == "lost":
+                    return {"ok": False, "error":
+                            "that deal is lost, so this draft "
+                            "cannot be approved; nothing was "
+                            "approved or sent. Reject it instead."}
                 changes = self._draft_changes(draft)
                 if changes:
                     return {"ok": False, "stale": True,
@@ -8271,7 +8715,13 @@ class Store:
         q = questions[number - 1]
         if yes and amount is None and (
                 {"amount_rate_quantity", "amount_commission_base",
-                 "amount_range"} & set(q.get("fields") or [])):
+                 "amount_range", "amount_historical_spend",
+                 "amount_context_money",
+                 "amount_rejected_quote",
+                 "amount_non_deal_figure",
+                 "amount_count_figure",
+                 "amount_bounded_figure"}
+                & set(q.get("fields") or [])):
             # Confirming the held figure is not confirming it as
             # the whole deal: a rate, commission base, or range
             # endpoint booked by plain yes understates or
@@ -8279,8 +8729,15 @@ class Store:
             return {"ok": False, "error":
                     "yes alone cannot book that figure as the "
                     "whole-deal amount, because it was held as a "
-                    "rate, a commission base, or one end of a "
-                    "range. Reply with the whole-deal total "
+                    "rate, a commission base, one end of a "
+                    "range, past spend, context money, a "
+                    "refused price, a non-deal figure "
+                    "(savings, discount, tax, penalty, loan, "
+                    "credit limit, insurance, or grant), or "
+                    "a count of people or things, or a "
+                    "starting or list price. "
+                    "Reply with the "
+                    "whole-deal total "
                     "instead, or dismiss to leave the amount "
                     "unset. Nothing was changed. Still waiting: "
                     + q["question"]}
@@ -9425,8 +9882,14 @@ class Store:
                     continue
                 # A win dated after the target end belongs to the
                 # next period; counting it read a December target
-                # reached on a January signature.
-                if by and since and since > by:
+                # reached on a January signature. The known close
+                # date binds the same way: a deal marked won today
+                # but closing next June flattered December
+                # attainment while an open deal closing after the
+                # target date was already excluded above.
+                if by and ((since and since > by)
+                           or (d.get("close_date")
+                               and d["close_date"] > by)):
                     won_after += amt
                     continue
                 won += amt
@@ -9955,23 +10418,34 @@ class Store:
         One source for queue/search/timeline so an overdue invoice
         chase can never hide behind a future kickoff on one surface
         while leading another."""
+        # Bark 2026-12-24 12:18: a won invoiced deal corrected
+        # to $0 still queued "chase payment $0, 2d overdue"
+        # beside totals showing $0 outstanding. The digest money
+        # lens already skipped nothing-owed deals; the queue
+        # obligation source did not. A known amount fully
+        # covered is no money chase on any surface; an
+        # amount-not-set win still is, the owner must set it.
+        nothing_owed = d.get("amount") is not None and \
+            _outstanding_amount(d) == 0
         obs = []
         if d.get("due_date") and not (
                 d.get("payment_status") == "paid"
                 and _is_payment_chase(d.get("next_action"))):
             obs.append((d["due_date"], d.get("next_action") or (
                 "send invoice" if d["stage"] == "won"
+                and not nothing_owed
                 and d.get("payment_status") not in ("paid", "invoiced")
                 else None), "next_action"))
         if d.get("payment_status") == "invoiced" \
-                and d.get("invoice_due_date"):
+                and d.get("invoice_due_date") and not nothing_owed:
             obs.append((d["invoice_due_date"], "chase payment",
                         "invoice"))
         obs.sort(key=lambda o: o[0])
-        if not obs and d["stage"] == "won" \
+        if not obs and d["stage"] == "won" and not nothing_owed \
                 and d.get("payment_status") not in ("paid", "invoiced"):
             obs.append((None, "send invoice", "invoice"))
         if len(obs) == 1 and d["stage"] == "won" \
+                and not nothing_owed \
                 and d.get("payment_status") not in ("paid", "invoiced") \
                 and obs[0][1] != "send invoice":
             obs.append((None, "send invoice", "invoice"))
@@ -11653,6 +12127,34 @@ class Store:
                     f"the amount paid {raw['amount_paid']!r} "
                     f"is more than the deal amount, so "
                     f"collected would overclaim")
+            if amount_paid and amount is None:
+                # Bark 2026-12-24: won, amount blank, amount_paid
+                # 4500 imported clean and collected read $0; the
+                # overclaim check above needs an amount, so cash
+                # with no deal amount vanished from every total.
+                problems.append(
+                    f"the amount paid {raw['amount_paid']!r} "
+                    f"states cash collected but the row states "
+                    f"no deal amount, so collected would vanish "
+                    f"from the totals; add the deal amount")
+            if stage != "won" and (payment_status == "paid"
+                                   or amount_paid):
+                # Bark 2026-12-24: proposal $4,500, paid, 4500
+                # paid imported clean; digest chased Send quote
+                # on $4,500 open with collected $0. Recorded
+                # cash only counts on a won deal, so paid cash
+                # on any other stage is chased again or lost.
+                problems.append(
+                    f"the row states cash collected "
+                    f"(payment status "
+                    f"{raw.get('payment_status') or 'not stated'!r}, "
+                    f"amount paid "
+                    f"{raw.get('amount_paid') or 'not stated'!r}) "
+                    f"but the stage is {stage}, not won, so the "
+                    f"cash would vanish from collected and the "
+                    f"deal would be chased as open; set the "
+                    f"stage to won if it was paid, or clear the "
+                    f"payment columns")
             invoice_due_date, inv_error = _parse_import_date(
                 raw.get("invoice_due_date"), date_format)
             if inv_error:

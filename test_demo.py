@@ -54,7 +54,7 @@ class DemoTest(unittest.TestCase):
                        "Sample morning list, invented people", "python3 demo.py",
                        "nothing sends", "Telegram intake",
                        "WhatsApp intake is not proven yet",
-                       "465 of 465"):
+                       "477 of 477"):
             self.assertIn(needle, first_screen)
         code, out = run(["--store", self.store,
                          "--today", "2026-12-23"])
